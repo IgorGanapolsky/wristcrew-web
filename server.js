@@ -3,6 +3,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  A2AChannelRouter,
+  isEmergencyNumber,
+  verifyMetaHubSignature,
+  verifySlackSignature,
+} from './a2a-router.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -13,6 +19,24 @@ function safeCompare(a, b) {
   const bufB = Buffer.from(String(b || ''));
   if (bufA.length !== bufB.length || bufA.length === 0) return false;
   return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function readBody(req, maxBytes = 65536) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('payload_too_large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
 }
 
 function renderLegalPage({ title, heading, updated, bodyHtml }) {
@@ -45,12 +69,22 @@ function renderLegalPage({ title, heading, updated, bodyHtml }) {
 </html>`;
 }
 
-export function createServer({ adminToken = process.env.WRISTCREW_ADMIN_TOKEN || '', clarityId = process.env.CLARITY_PROJECT_ID || '' } = {}) {
+export function createServer({
+  adminToken = process.env.WRISTCREW_ADMIN_TOKEN || '',
+  clarityId = process.env.CLARITY_PROJECT_ID || '',
+  a2aSecret = process.env.A2A_WEBHOOK_SECRET || '',
+  slackSigningSecret = process.env.SLACK_SIGNING_SECRET || '',
+  whatsappVerifyToken = process.env.WHATSAPP_VERIFY_TOKEN || '',
+  whatsappAppSecret = process.env.WHATSAPP_APP_SECRET || '',
+  allowlistedPeers = (process.env.A2A_PEER_ALLOWLIST || '').split(',').map((s) => s.trim()).filter(Boolean),
+} = {}) {
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const llmsTxt = fs.readFileSync(path.join(PUBLIC_DIR, 'llms.txt'), 'utf8');
   const sitemapXml = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
+  const agentCardJson = fs.readFileSync(path.join(PUBLIC_DIR, '.well-known', 'agent-card.json'), 'utf8');
+  const router = new A2AChannelRouter({ allowlistedPeers });
 
-  return http.createServer((req, res) => {
+  return http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = url.pathname;
 
@@ -63,12 +97,173 @@ export function createServer({ adminToken = process.env.WRISTCREW_ADMIN_TOKEN ||
       res.end(JSON.stringify({
         ok: true,
         service: 'wristcrew-web',
-        version: '1.0.0',
+        version: '1.1.0',
         startedAt: STARTED_AT,
         uptimeSeconds: Math.floor(process.uptime()),
         revenuecatProject: 'c9bc310c',
         bundleId: 'com.iganapolsky.projectdesk',
+        a2aAgentCard: '/.well-known/agent-card.json',
       }));
+      return;
+    }
+
+    if (pathname === '/.well-known/agent-card.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(agentCardJson);
+      return;
+    }
+
+    if (pathname === '/api/a2a/channels') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({
+        agentId: 'wristcrew-orchestrator',
+        allowlistedPeersCount: router.allowlistedPeers.size,
+        maxAutomatedHops: router.maxHops,
+        airgapEnforced: true,
+        channels: {
+          agentCard: { status: 'live', path: '/.well-known/agent-card.json' },
+          email: { status: a2aSecret ? 'armed' : 'awaiting_secret_and_inbox', path: '/api/a2a/email/inbound', providers: ['AgentMail', 'Cloudflare Email Routing'] },
+          slack: { status: slackSigningSecret ? 'armed' : 'ready_for_slack_manifest', path: '/api/a2a/slack/events' },
+          whatsapp: { status: whatsappVerifyToken ? 'armed' : 'ready_for_meta_cloud_api', path: '/api/a2a/whatsapp/webhook' },
+          sms: { status: 'ready_for_twilio_a2p_10dlc', path: '/api/a2a/twilio/sms' },
+          voice: { status: 'ready_for_twilio_voice', path: '/api/a2a/twilio/voice' },
+        },
+      }));
+      return;
+    }
+
+    if (pathname === '/api/a2a/email/inbound' && req.method === 'POST') {
+      const provided = req.headers['x-a2a-secret'] || '';
+      if (!a2aSecret || !safeCompare(provided, a2aSecret)) {
+        res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'unauthorized', message: 'Valid X-A2A-Secret required.' }));
+        return;
+      }
+      try {
+        const raw = await readBody(req);
+        const payload = JSON.parse(raw || '{}');
+        const result = router.evaluateInbound({
+          channel: 'email',
+          sender: payload.from || payload.sender,
+          threadId: payload.threadId || payload.inReplyTo || payload.messageId,
+          subject: payload.subject || '',
+          body: payload.text || payload.body || '',
+          loopCounter: payload.loopCounter ?? payload.headers?.['x-loop-counter'] ?? 0,
+          intentHash: payload.intentHash ?? payload.headers?.['x-intent-hash'] ?? '',
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(result));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'invalid_json' }));
+      }
+      return;
+    }
+
+    if (pathname === '/api/a2a/slack/events' && req.method === 'POST') {
+      try {
+        const raw = await readBody(req);
+        const payload = JSON.parse(raw || '{}');
+        if (payload.type === 'url_verification' && typeof payload.challenge === 'string') {
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ challenge: payload.challenge }));
+          return;
+        }
+        if (slackSigningSecret) {
+          const valid = verifySlackSignature({
+            signingSecret: slackSigningSecret,
+            timestamp: req.headers['x-slack-request-timestamp'],
+            rawBody: raw,
+            signature: req.headers['x-slack-signature'],
+          });
+          if (!valid) {
+            res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ error: 'invalid_slack_signature' }));
+            return;
+          }
+        } else {
+          res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'slack_signing_secret_not_configured' }));
+          return;
+        }
+        const ev = payload.event || {};
+        if (ev.bot_id || ev.subtype === 'bot_message') {
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ decision: 'ignored_bot_self_echo' }));
+          return;
+        }
+        const result = router.evaluateInbound({
+          channel: 'slack',
+          sender: `slack:${ev.user || 'unknown'}`,
+          threadId: ev.thread_ts || ev.ts || ev.channel,
+          subject: ev.channel || 'slack',
+          body: ev.text || '',
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(result));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'invalid_slack_payload' }));
+      }
+      return;
+    }
+
+    if (pathname === '/api/a2a/whatsapp/webhook') {
+      if (req.method === 'GET') {
+        const mode = url.searchParams.get('hub.mode');
+        const token = url.searchParams.get('hub.verify_token') || '';
+        const challenge = url.searchParams.get('hub.challenge') || '';
+        if (mode === 'subscribe' && whatsappVerifyToken && safeCompare(token, whatsappVerifyToken)) {
+          res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end(challenge);
+          return;
+        }
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'whatsapp_verify_failed' }));
+        return;
+      }
+      if (req.method === 'POST') {
+        const raw = await readBody(req);
+        if (!whatsappAppSecret || !verifyMetaHubSignature({
+          appSecret: whatsappAppSecret,
+          rawBody: raw,
+          signatureHeader: req.headers['x-hub-signature-256'],
+        })) {
+          res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'invalid_meta_signature' }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ received: true }));
+        return;
+      }
+    }
+
+    if ((pathname === '/api/a2a/twilio/sms' || pathname === '/api/a2a/twilio/voice') && req.method === 'POST') {
+      const raw = await readBody(req);
+      const params = new URLSearchParams(raw);
+      const from = params.get('From') || '';
+      const body = params.get('Body') || '';
+      if (isEmergencyNumber(from) || isEmergencyNumber(params.get('To') || '')) {
+        res.writeHead(403, { 'Content-Type': 'text/xml; charset=utf-8' });
+        res.end('<?xml version="1.0" encoding="UTF-8"?><Response><Say>Emergency numbers are not supported. Dial directly from your phone.</Say></Response>');
+        return;
+      }
+      const decision = router.evaluateInbound({
+        channel: pathname.endsWith('/sms') ? 'sms' : 'voice',
+        sender: `phone:${from}`,
+        threadId: params.get('CallSid') || params.get('MessageSid') || from,
+        body,
+      });
+      res.writeHead(200, { 'Content-Type': 'text/xml; charset=utf-8' });
+      if (pathname.endsWith('/sms')) {
+        const replyText = decision.autoReplyAllowed
+          ? 'Wristcrew received your message and logged it for crew coordination.'
+          : 'Wristcrew queued your message for Igor Ganapolsky.';
+        res.end(`<?xml version="1.0" encoding="UTF-8"?><Response><Message>${replyText}</Message></Response>`);
+      } else {
+        res.end('<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Joanna">Wristcrew orchestrator is online. Please state your update after the tone, or approve actions in the Wristcrew app.</Say></Response>');
+      }
       return;
     }
 
@@ -149,6 +344,8 @@ export function createServer({ adminToken = process.env.WRISTCREW_ADMIN_TOKEN ||
         offering: 'default',
         entitlement: 'pro',
         sentryProject: 'max-smith-kdp-llc/wristcrew',
+        clarityProject: clarityId || null,
+        a2aAllowlistedPeers: router.allowlistedPeers.size,
         startedAt: STARTED_AT,
       }));
       return;

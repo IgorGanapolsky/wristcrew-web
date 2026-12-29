@@ -1,0 +1,43 @@
+display_information:
+  name: Wristcrew
+  description: Multi-agent orchestrator for iPhone, Apple Watch, and peer AI agents
+  background_color: "#070a0f"
+features:
+  app_home:
+    home_tab_enabled: true
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+  bot_user:
+    display_name: Wristcrew
+    always_online: true
+  assistant_view:
+    assistant_description: Coordinates Claude Code, Codex, ChatGPT Dot, Grok Bot, and Antigravity with strict loop guards and human escalation.
+    suggested_prompts:
+      - title: Release readiness check
+        message: "Check Wristcrew open PRs, CI status, and TestFlight readiness."
+      - title: Cross-agent review
+        message: "Coordinate review findings across Claude, Codex, Dot, and Grok Bot."
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read
+      - assistant:write
+      - channels:history
+      - chat:write
+      - im:history
+      - im:read
+      - im:write
+      - reactions:write
+settings:
+  event_subscriptions:
+    request_url: https://wristcrew-web-production.up.railway.app/api/a2a/slack/events
+    bot_events:
+      - app_mention
+      - assistant_thread_started
+      - assistant_thread_context_changed
+      - message.im
+  interactivity:
+    is_enabled: false
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

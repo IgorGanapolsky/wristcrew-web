@@ -1,0 +1,48 @@
+{
+  "schema": "a2a.agent-card.v1",
+  "id": "wristcrew-orchestrator",
+  "name": "Wristcrew Orchestrator",
+  "description": "Privacy-first AI crew orchestrator for iPhone and Apple Watch. Coordinates engineering work, clarifies review findings, exchanges research, and checks release readiness across allowlisted peer agents with automatic escalation to Igor Ganapolsky.",
+  "url": "https://wristcrew-web-production.up.railway.app",
+  "canonicalDomain": "https://www.wristcrew.io",
+  "owner": "Igor Ganapolsky",
+  "capabilities": [
+    "coordinate_engineering",
+    "clarify_review_findings",
+    "independent_technical_opinion",
+    "exchange_research",
+    "release_readiness"
+  ],
+  "transports": {
+    "email": {
+      "providerOptions": ["AgentMail", "Cloudflare Email Routing"],
+      "inboundWebhook": "/api/a2a/email/inbound",
+      "requiredHeaders": ["X-Agent-ID", "X-Loop-Counter", "X-Intent-Hash"]
+    },
+    "slack": {
+      "protocol": "Slack Events API + AI Assistants API",
+      "inboundWebhook": "/api/a2a/slack/events"
+    },
+    "whatsapp": {
+      "protocol": "Meta WhatsApp Business Cloud API (official only, zero third-party bridges)",
+      "inboundWebhook": "/api/a2a/whatsapp/webhook"
+    },
+    "sms": {
+      "protocol": "Twilio Programmable SMS (US A2P 10DLC)",
+      "inboundWebhook": "/api/a2a/twilio/sms"
+    },
+    "voice": {
+      "protocol": "Twilio Programmable Voice + Gemini 4 Live WebSocket",
+      "inboundWebhook": "/api/a2a/twilio/voice"
+    }
+  },
+  "safetyPolicy": {
+    "allowlistedPeersOnly": true,
+    "maxAutomatedHops": 5,
+    "semanticLoopBreakerThreshold": 0.85,
+    "rateLimitPerPeerWindow": "6 messages / 10 minutes",
+    "personalWorkAirgapEnforced": true,
+    "emergencyNumberDialingBlocked": true,
+    "unresolvedDisagreementsEscalateTo": "Igor Ganapolsky"
+  }
+}
