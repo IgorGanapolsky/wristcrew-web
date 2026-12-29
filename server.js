@@ -45,7 +45,7 @@ function renderLegalPage({ title, heading, updated, bodyHtml }) {
 </html>`;
 }
 
-export function createServer({ adminToken = process.env.WRISTCREW_ADMIN_TOKEN || '' } = {}) {
+export function createServer({ adminToken = process.env.WRISTCREW_ADMIN_TOKEN || '', clarityId = process.env.CLARITY_PROJECT_ID || '' } = {}) {
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const llmsTxt = fs.readFileSync(path.join(PUBLIC_DIR, 'llms.txt'), 'utf8');
   const sitemapXml = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
@@ -156,7 +156,11 @@ export function createServer({ adminToken = process.env.WRISTCREW_ADMIN_TOKEN ||
 
     if (pathname === '/' || pathname === '/index.html') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(indexHtml);
+      const safeClarity = /^[a-zA-Z0-9]{6,20}$/.test(clarityId) ? clarityId : '';
+      const outHtml = safeClarity
+        ? indexHtml.replace('</head>', `  <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${safeClarity}");</script>\n</head>`)
+        : indexHtml;
+      res.end(outHtml);
       return;
     }
 

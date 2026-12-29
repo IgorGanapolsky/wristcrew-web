@@ -55,3 +55,15 @@ test('GET /admin fails closed with 401 without valid owner bearer token', async 
     assert.equal(data.northStarDailyNetUSD, 300);
   });
 });
+
+test('GET / injects Microsoft Clarity only when valid clarityId is configured', async () => {
+  await withServer({ clarityId: 'ab12cd34ef' }, async (base) => {
+    const html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /clarity\.ms\/tag\//);
+    assert.match(html, /"clarity","script","ab12cd34ef"/);
+  });
+  await withServer({ clarityId: 'invalid<script>' }, async (base) => {
+    const html = await (await fetch(`${base}/`)).text();
+    assert.doesNotMatch(html, /clarity\.ms\/tag/);
+  });
+});
