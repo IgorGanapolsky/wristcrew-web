@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wristcrew — Your AI Crew on iPhone &amp; Apple Watch</title>
+  <meta name="description" content="Talk naturally from your Apple Watch or iPhone. Wristcrew coordinates your AI agents, captures private on-device voice memory, surfaces proactive Suggestions, and requires your tap before high-stakes actions." />
+  <link rel="canonical" href="https://www.wristcrew.io/" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Wristcrew",
+    "operatingSystem": "iOS 27, watchOS 27",
+    "applicationCategory": "ProductivityApplication",
+    "description": "Hands-free AI crew coordinator and private on-device voice memory for iPhone and Apple Watch.",
+    "offers": [
+      { "@type": "Offer", "name": "Wristcrew Pro Annual", "price": "39.99", "priceCurrency": "USD" },
+      { "@type": "Offer", "name": "Wristcrew Pro Monthly", "price": "6.99", "priceCurrency": "USD" }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0f;
+      --surface: #101620;
+      --surface-2: #161f2d;
+      --text: #f4f7fb;
+      --muted: #9eb0c4;
+      --lime: #bff84f;
+      --lime-ink: #0a1204;
+      --border: rgba(255, 255, 255, 0.11);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 20% 0%, rgba(191, 248, 79, 0.08), transparent 45%), var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      background: rgba(7, 10, 15, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; color: var(--text); letter-spacing: -0.02em; }
+    .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; }
+    .nav-links { display: flex; gap: 20px; align-items: center; font-size: 0.95rem; }
+    .nav-links a { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .cta {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 46px; padding: 0 20px; border-radius: 999px;
+      background: var(--lime); color: var(--lime-ink); font-weight: 700; font-size: 0.96rem;
+    }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .hero { padding: 76px 0 56px; text-align: center; }
+    .pill {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: rgba(191, 248, 79, 0.12); color: var(--lime); font-weight: 600; font-size: 0.85rem;
+      border: 1px solid rgba(191, 248, 79, 0.28); margin-bottom: 18px;
+    }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.7rem); line-height: 1.08; letter-spacing: -0.03em; margin: 0 auto 18px; max-width: 820px; }
+    .sub { color: var(--muted); font-size: clamp(1.05rem, 2vw, 1.25rem); max-width: 680px; margin: 0 auto 30px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 36px 0 64px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px; }
+    .card h2, .card h3 { margin: 0 0 10px; font-size: 1.15rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.96rem; }
+    .section-title { font-size: 1.8rem; letter-spacing: -0.02em; margin: 0 0 8px; }
+    .section-sub { color: var(--muted); margin: 0 0 24px; }
+    .pricing { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; margin-bottom: 64px; }
+    .plan { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+    .plan.featured { border-color: var(--lime); box-shadow: 0 0 0 1px rgba(191, 248, 79, 0.35); }
+    .price { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; }
+    .timeline { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; color: var(--muted); font-size: 0.94rem; }
+    .timeline strong { color: var(--text); }
+    details.engineers { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px 24px; margin-bottom: 64px; }
+    details.engineers summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; min-height: 44px; display: flex; align-items: center; }
+    footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/"><span class="mark" aria-hidden="true">W</span> Wristcrew</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#engineers">For Engineers</a>
+        <a class="cta" href="mailto:ig5973700@gmail.com?subject=Wristcrew%20Beta%20Access">Request Beta Access</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="pill">Built for iOS 27 &amp; watchOS 27 · Privacy-First</span>
+      <h1>Run your AI crew straight from your wrist — with you in control.</h1>
+      <p class="sub">Speak naturally on Apple Watch or iPhone. Wristcrew tracks your projects, captures private voice thoughts on-device, surfaces smart Suggestions, and asks your tap before high-stakes actions.</p>
+      <div class="actions">
+        <a class="cta" href="mailto:ig5973700@gmail.com?subject=Wristcrew%20TestFlight%20Invite">Join Private Beta</a>
+        <a class="cta secondary" href="#pricing">See Transparent Pricing</a>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title">Designed for real daily leverage</h2>
+      <p class="section-sub">Fast glanceable controls on Apple Watch, deep context on iPhone, and zero noisy chat walls.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>Hands-Free Voice Crew</h3>
+          <p>Double-pinch on Apple Watch or say &ldquo;Hey Siri, Crew&rdquo; to start a live two-way voice briefing with real project state and instant approvals.</p>
+        </article>
+        <article class="card">
+          <h3>Private On-Device Memory Graph</h3>
+          <p>Turn spoken ideas into durable memory with Core/Cascade replay, automatic birthday-noise muting, and hard Personal vs. Ventures privacy compartments.</p>
+        </article>
+        <article class="card">
+          <h3>Proactive Suggestions &amp; Live Activities</h3>
+          <p>See what needs your decision right now on the Lock Screen, Dynamic Island, and Watch Smart Stack — dismissable, collapsible, and grounded in live data.</p>
+        </article>
+        <article class="card">
+          <h3>Human-Approved Outreach &amp; Safety Gates</h3>
+          <p>Draft emails, research vendors, and run bounded agent work while keeping destructive actions and outbound calls behind explicit confirmation.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <h2 class="section-title">Simple, transparent pricing</h2>
+      <p class="section-sub">Try the core voice experience first. Upgrade only when Wristcrew saves you hours every week.</p>
+      <div class="pricing">
+        <div class="plan featured">
+          <span class="pill" style="align-self:flex-start;margin:0;">Best Value · Highlighted</span>
+          <h3>Annual Pro</h3>
+          <div class="price">$39.99 / year</div>
+          <ul class="timeline">
+            <li><strong>Today:</strong> Full access to Watch talk, Suggestions, and Private Memory Graph.</li>
+            <li><strong>Day 3:</strong> Reminder 24 hours before trial ends.</li>
+            <li><strong>Day 4:</strong> Billing starts at $39.99/year. Cancel anytime in Apple Subscriptions.</li>
+          </ul>
+          <a class="cta" href="mailto:ig5973700@gmail.com?subject=Wristcrew%20Annual%20Pro%20Beta">Start 4-Day Free Trial (Beta)</a>
+        </div>
+        <div class="plan">
+          <h3>Monthly Pro</h3>
+          <div class="price">$6.99 / month</div>
+          <ul class="timeline">
+            <li><strong>Today:</strong> Full access on iPhone and Apple Watch.</li>
+            <li><strong>Day 2:</strong> Reminder 24 hours before trial ends.</li>
+            <li><strong>Day 3:</strong> Billing starts at $6.99/month. Cancel anytime in Apple Subscriptions.</li>
+          </ul>
+          <a class="cta secondary" href="mailto:ig5973700@gmail.com?subject=Wristcrew%20Monthly%20Pro%20Beta">Start 3-Day Free Trial (Beta)</a>
+        </div>
+      </div>
+    </section>
+
+    <details id="engineers" class="engineers">
+      <summary>For Engineers: Architecture, Privacy &amp; 2027 Apple Platform Spec</summary>
+      <div style="margin-top:14px;color:var(--muted);">
+        <p><strong>Platforms:</strong> Native SwiftUI built with Xcode 27.3 (iOS 27.3 + watchOS 27.3 SDKs), Liquid Glass floating chrome with opaque high-contrast content surfaces, and full EAA / WCAG 2.1 AA Dynamic Type &amp; 44pt target compliance.</p>
+        <p><strong>Privacy &amp; GraphRAG:</strong> Local SQLite WAL + FTS5 + typed property graph (Okapi BM25 + Thompson Sampling routing bandit), structural secret redaction before sync, and JSON bridge snapshots (<code>wristcrew.memory.bridge.v1</code>) for Claude Code, Codex, and Antigravity.</p>
+        <p><strong>Endpoints:</strong> <a href="/health">/health</a> · <a href="/llms.txt">/llms.txt</a> · <a href="/privacy">/privacy</a> · <a href="/terms">/terms</a> · Owner console at <code>/admin</code> (bearer-token protected).</p>
+      </div>
+    </details>
+  </main>
+
+  <footer class="wrap">
+    <div>&copy; 2026 Wristcrew · Igor Ganapolsky</div>
+    <div style="display:flex;gap:18px;">
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms of Use</a>
+      <a href="/health">Status</a>
+      <a href="mailto:ig5973700@gmail.com">Support</a>
+    </div>
+  </footer>
+</body>
+</html>

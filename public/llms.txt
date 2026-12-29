@@ -1,0 +1,13 @@
+# Wristcrew
+> Hands-free AI crew coordinator and private on-device voice memory for iPhone (iOS 27) and Apple Watch (watchOS 27).
+
+## Key Pages
+- Home: https://www.wristcrew.io/
+- Privacy Policy: https://www.wristcrew.io/privacy
+- Terms of Use: https://www.wristcrew.io/terms
+- Live Health: https://www.wristcrew.io/health
+
+## Pricing
+- Annual Pro: $39.99/year (4-day introductory free trial)
+- Monthly Pro: $6.99/month (3-day introductory free trial)
+- Subscriptions managed via Apple App Store (StoreKit 2 + RevenueCat).

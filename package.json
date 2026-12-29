@@ -1,0 +1,13 @@
+{
+  "name": "wristcrew-web",
+  "version": "1.0.0",
+  "description": "Wristcrew consumer-first landing page, /admin console, /terms, /privacy, /llms.txt, and /health",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
