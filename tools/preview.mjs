@@ -11,7 +11,7 @@ const browser = await chromium.launch();
 let wide = 0;
 for (const [name, options] of [['phone', devices['iPhone 14 Pro']], ['desktop', { viewport: { width: 1280, height: 800 } }]]) {
   const page = await (await browser.newContext(options)).newPage();
-  for (const path of ['/', '/terms', '/privacy']) {
+  for (const path of ['/', '/whats-new', '/terms', '/privacy']) {
     const res = await page.goto(base + path);
     if (!res.ok()) throw new Error(`${path} answered ${res.status()}`);
     if (name === 'phone' && await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) {

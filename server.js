@@ -79,6 +79,9 @@ export function createServer({
   allowlistedPeers = (process.env.A2A_PEER_ALLOWLIST || '').split(',').map((s) => s.trim()).filter(Boolean),
 } = {}) {
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  // What's new shares the home page's styles.
+  const whatsNewHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'whats-new.html'), 'utf8')
+    .replace('<!--STYLE-->', indexHtml.match(/<style>[\s\S]*?<\/style>/)[0]);
   const llmsTxt = fs.readFileSync(path.join(PUBLIC_DIR, 'llms.txt'), 'utf8');
   const sitemapXml = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
   const agentCardJson = fs.readFileSync(path.join(PUBLIC_DIR, '.well-known', 'agent-card.json'), 'utf8');
@@ -282,6 +285,12 @@ export function createServer({
     if (pathname === '/sitemap.xml') {
       res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8' });
       res.end(sitemapXml);
+      return;
+    }
+
+    if (pathname === '/whats-new') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(whatsNewHtml);
       return;
     }
 

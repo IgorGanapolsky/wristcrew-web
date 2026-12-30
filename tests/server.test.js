@@ -87,3 +87,16 @@ test('header waitlist button stays on one line and fits a phone', async () => {
     assert.doesNotMatch(html, /\.nav-links a \{[^}]*color:/);
   });
 });
+
+test("What's new page lists changes, says nobody can install yet, and is linked", async () => {
+  await withServer({}, async (base) => {
+    const res = await fetch(`${base}/whats-new`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /You can&rsquo;t install Wristcrew yet/);
+    assert.match(html, /\.nav-links a \{ white-space: nowrap; \}/); // same styles as the home page
+    assert.doesNotMatch(html, /39\.99|6\.99|free trial/i);
+    assert.match(await (await fetch(`${base}/`)).text(), /href="\/whats-new"/);
+    assert.match(await (await fetch(`${base}/sitemap.xml`)).text(), /\/whats-new</);
+  });
+});
