@@ -3,7 +3,7 @@
 // address and browser string are never forwarded.
 import crypto from 'node:crypto';
 
-const BOT = /bot|crawl|spider|preview|curl|wget|python|headless|monitor|uptime|fetch/i;
+const BOT = /bot|crawl|spider|preview|curl|wget|python|headless|monitor|uptime|fetch|http-client|claude|chatgpt|perplexity/i;
 const UTM = ['utm_source', 'utm_medium', 'utm_campaign'];
 
 export function optedOut(req) {

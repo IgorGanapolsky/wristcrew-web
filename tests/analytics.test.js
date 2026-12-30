@@ -40,6 +40,10 @@ test('health checks, unknown paths and opted-out browsers are not counted; bots 
     assert.equal(events.length, 0);
     await fetch(`${base}/whats-new`, { headers: { 'user-agent': 'Googlebot/2.1' } });
     assert.equal(events[0].properties.automated, true);
+    // seen on the live site the day counting started
+    await fetch(`${base}/`, { headers: { 'user-agent': 'Go-http-client/1.1' } });
+    await fetch(`${base}/`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Claude-User/1.0)' } });
+    assert.deepEqual(events.slice(1).map((e) => e.properties.automated), [true, true]);
   });
 });
 
