@@ -275,7 +275,7 @@ export function createServer({
 
     if (pathname === '/robots.txt') {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://www.wristcrew.io/sitemap.xml\n');
+      res.end('User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://wristcrew-web-production.up.railway.app/sitemap.xml\n');
       return;
     }
 
@@ -296,8 +296,8 @@ export function createServer({
           <p>Wristcrew is engineered for on-device privacy. Raw voice capture in Private Memory Vault is transcribed on your Apple device and audio is never stored on third-party servers. Secrets and PII are structurally redacted before sync.</p>
           <h2>Compartmentalized Memory</h2>
           <p>Personal, Ventures, and Private Vault compartments remain isolated. Corporate and third-party workplace data is never ingested into personal memory.</p>
-          <h2>Subscriptions &amp; Billing</h2>
-          <p>iOS subscriptions are processed securely through Apple App Store / StoreKit 2 and RevenueCat (no raw payment card data is stored by Wristcrew). Contact <a href="mailto:ig5973700@gmail.com">ig5973700@gmail.com</a> for deletion or privacy requests.</p>
+          <h2>Billing</h2>
+          <p>Nothing is for sale today, so no payment details are collected. Contact <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a> for deletion or privacy requests.</p>
         `,
       }));
       return;
@@ -310,8 +310,8 @@ export function createServer({
         heading: 'Wristcrew Terms of Use',
         updated: 'December 29, 2026',
         bodyHtml: `
-          <h2>Subscriptions &amp; Free Trials</h2>
-          <p>Wristcrew Pro is offered as an auto-renewable Annual subscription ($39.99/year with a 4-day introductory free trial) or Monthly subscription ($6.99/month with a 3-day introductory free trial). Payment is charged to your Apple ID account at confirmation after the trial period unless canceled at least 24 hours before renewal in Apple Subscriptions.</p>
+          <h2>Beta</h2>
+          <p>Wristcrew is in private testing. Nothing is for sale: there is no subscription, trial or charge today.</p>
           <h2>Human-in-the-Loop Safety</h2>
           <p>You remain responsible for approving outbound calls, messages, and agent actions. Wristcrew blocks emergency number dialing and requires explicit confirmation before high-impact external actions.</p>
         `,

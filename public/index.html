@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Wristcrew — Your AI Crew on iPhone &amp; Apple Watch</title>
   <meta name="description" content="Talk naturally from your Apple Watch or iPhone. Wristcrew coordinates your AI agents, captures private on-device voice memory, surfaces proactive Suggestions, and requires your tap before high-stakes actions." />
-  <link rel="canonical" href="https://www.wristcrew.io/" />
+  <link rel="canonical" href="https://wristcrew-web-production.up.railway.app/" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -13,11 +13,7 @@
     "name": "Wristcrew",
     "operatingSystem": "iOS 27, watchOS 27",
     "applicationCategory": "ProductivityApplication",
-    "description": "Hands-free AI crew coordinator and private on-device voice memory for iPhone and Apple Watch.",
-    "offers": [
-      { "@type": "Offer", "name": "Wristcrew Pro Annual", "price": "39.99", "priceCurrency": "USD" },
-      { "@type": "Offer", "name": "Wristcrew Pro Monthly", "price": "6.99", "priceCurrency": "USD" }
-    ]
+    "description": "Hands-free AI crew coordinator and private on-device voice memory for iPhone and Apple Watch."
   }
   </script>
   <style>
@@ -93,9 +89,8 @@
       <a class="brand" href="/"><span class="mark" aria-hidden="true">W</span> Wristcrew</a>
       <nav class="nav-links" aria-label="Primary">
         <a href="#features">Features</a>
-        <a href="#pricing">Pricing</a>
         <a href="#engineers">For Engineers</a>
-        <a class="cta" href="mailto:ig5973700@gmail.com?subject=Wristcrew%20Beta%20Access">Request Beta Access</a>
+        <a class="cta" href="#waitlist">Join the waitlist</a>
       </nav>
     </div>
   </header>
@@ -106,14 +101,13 @@
       <h1>Run your AI crew straight from your wrist — with you in control.</h1>
       <p class="sub">Speak naturally on Apple Watch or iPhone. Wristcrew tracks your projects, captures private voice thoughts on-device, surfaces smart Suggestions, and asks your tap before high-stakes actions.</p>
       <div class="actions">
-        <a class="cta" href="mailto:ig5973700@gmail.com?subject=Wristcrew%20TestFlight%20Invite">Join Private Beta</a>
-        <a class="cta secondary" href="#pricing">See Transparent Pricing</a>
+        <a class="cta" href="#waitlist">Join the beta waitlist</a>
       </div>
     </section>
 
     <section id="features">
-      <h2 class="section-title">Designed for real daily leverage</h2>
-      <p class="section-sub">Fast glanceable controls on Apple Watch, deep context on iPhone, and zero noisy chat walls.</p>
+      <h2 class="section-title">What we are building</h2>
+      <p class="section-sub">Wristcrew is in development. These are its goals, not a list of what you can use today.</p>
       <div class="grid">
         <article class="card">
           <h3>Hands-Free Voice Crew</h3>
@@ -134,38 +128,20 @@
       </div>
     </section>
 
-    <section id="pricing">
-      <h2 class="section-title">Simple, transparent pricing</h2>
-      <p class="section-sub">Try the core voice experience first. Upgrade only when Wristcrew saves you hours every week.</p>
-      <div class="pricing">
-        <div class="plan featured">
-          <span class="pill" style="align-self:flex-start;margin:0;">Best Value · Highlighted</span>
-          <h3>Annual Pro</h3>
-          <div class="price">$39.99 / year</div>
-          <ul class="timeline">
-            <li><strong>Today:</strong> Full access to Watch talk, Suggestions, and Private Memory Graph.</li>
-            <li><strong>Day 3:</strong> Reminder 24 hours before trial ends.</li>
-            <li><strong>Day 4:</strong> Billing starts at $39.99/year. Cancel anytime in Apple Subscriptions.</li>
-          </ul>
-          <a class="cta" href="mailto:ig5973700@gmail.com?subject=Wristcrew%20Annual%20Pro%20Beta">Start 4-Day Free Trial (Beta)</a>
-        </div>
-        <div class="plan">
-          <h3>Monthly Pro</h3>
-          <div class="price">$6.99 / month</div>
-          <ul class="timeline">
-            <li><strong>Today:</strong> Full access on iPhone and Apple Watch.</li>
-            <li><strong>Day 2:</strong> Reminder 24 hours before trial ends.</li>
-            <li><strong>Day 3:</strong> Billing starts at $6.99/month. Cancel anytime in Apple Subscriptions.</li>
-          </ul>
-          <a class="cta secondary" href="mailto:ig5973700@gmail.com?subject=Wristcrew%20Monthly%20Pro%20Beta">Start 3-Day Free Trial (Beta)</a>
-        </div>
+    <section id="waitlist">
+      <h2 class="section-title">Join the Crew Beta waitlist</h2>
+      <p class="section-sub">Crew Beta is a small, private test for iPhone. It is not on the App Store, and there is nothing to buy.</p>
+      <div class="card" style="margin-bottom:64px;">
+        <p>The test version is much smaller than the plan above: you sign in with Apple, ask a question about your own project notes, and get an answer. It does not connect to your email, files or agents. Testers must be 18 or older. Places are very limited.</p>
+        <p style="margin-top:14px;">To join, email <a href="mailto:igor+wristcrew@igorganapolsky.com?subject=Crew%20Beta%20waitlist">igor+wristcrew@igorganapolsky.com</a>. Igor will write back when there is a place.</p>
+        <p style="margin-top:18px;"><a class="cta" href="mailto:igor+wristcrew@igorganapolsky.com?subject=Crew%20Beta%20waitlist">Email to join the waitlist</a></p>
       </div>
     </section>
 
     <details id="engineers" class="engineers">
       <summary>For Engineers: Architecture, Privacy &amp; 2027 Apple Platform Spec</summary>
       <div style="margin-top:14px;color:var(--muted);">
-        <p><strong>Platforms:</strong> Native SwiftUI built with Xcode 27.3 (iOS 27.3 + watchOS 27.3 SDKs), Liquid Glass floating chrome with opaque high-contrast content surfaces, and full EAA / WCAG 2.1 AA Dynamic Type &amp; 44pt target compliance.</p>
+        <p><strong>Platforms:</strong> Native SwiftUI built with Xcode 27.3 (iOS 27.3 + watchOS 27.3 SDKs), Liquid Glass floating chrome with opaque high-contrast content surfaces.</p>
         <p><strong>Privacy &amp; GraphRAG:</strong> Local SQLite WAL + FTS5 + typed property graph (Okapi BM25 + Thompson Sampling routing bandit), structural secret redaction before sync, and JSON bridge snapshots (<code>wristcrew.memory.bridge.v1</code>) for Claude Code, Codex, and Antigravity.</p>
         <p><strong>Endpoints:</strong> <a href="/health">/health</a> · <a href="/llms.txt">/llms.txt</a> · <a href="/privacy">/privacy</a> · <a href="/terms">/terms</a> · Owner console at <code>/admin</code> (bearer-token protected).</p>
       </div>
@@ -178,7 +154,7 @@
       <a href="/privacy">Privacy Policy</a>
       <a href="/terms">Terms of Use</a>
       <a href="/health">Status</a>
-      <a href="mailto:ig5973700@gmail.com">Support</a>
+      <a href="mailto:igor+wristcrew@igorganapolsky.com">Support</a>
     </div>
   </footer>
 </body>

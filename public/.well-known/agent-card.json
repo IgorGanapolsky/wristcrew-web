@@ -4,7 +4,7 @@
   "name": "Wristcrew Orchestrator",
   "description": "Privacy-first AI crew orchestrator for iPhone and Apple Watch. Coordinates engineering work, clarifies review findings, exchanges research, and checks release readiness across allowlisted peer agents with automatic escalation to Igor Ganapolsky.",
   "url": "https://wristcrew-web-production.up.railway.app",
-  "canonicalDomain": "https://www.wristcrew.io",
+  "canonicalDomain": "https://wristcrew-web-production.up.railway.app",
   "owner": "Igor Ganapolsky",
   "capabilities": [
     "coordinate_engineering",
