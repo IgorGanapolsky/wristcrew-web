@@ -13,13 +13,14 @@ async function withServer(opts, fn) {
   }
 }
 
-test('GET / returns consumer-first landing page with pricing and legal links', async () => {
+test('GET / returns the beta waitlist and legal links', async () => {
   await withServer({}, async (base) => {
     const res = await fetch(`${base}/`);
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.match(html, /Wristcrew/);
-    assert.match(html, /\$39\.99 \/ year/);
+    assert.match(html, /id="waitlist"/);
+    assert.match(html, /mailto:igor\+wristcrew@igorganapolsky\.com/);
     assert.match(html, /\/privacy/);
     assert.match(html, /\/terms/);
   });
@@ -65,5 +66,14 @@ test('GET / injects Microsoft Clarity only when valid clarityId is configured', 
   await withServer({ clarityId: 'invalid<script>' }, async (base) => {
     const html = await (await fetch(`${base}/`)).text();
     assert.doesNotMatch(html, /clarity\.ms\/tag/);
+  });
+});
+
+test('no page offers a price or trial, or points at a domain we do not own', async () => {
+  await withServer({}, async (base) => {
+    for (const p of ['/', '/terms', '/privacy', '/llms.txt', '/sitemap.xml', '/robots.txt', '/.well-known/agent-card.json']) {
+      const text = await (await fetch(`${base}${p}`)).text();
+      assert.doesNotMatch(text, /39\.99|6\.99|free trial|introductory|wristcrew\.io|ig5973700/i, p);
+    }
   });
 });
