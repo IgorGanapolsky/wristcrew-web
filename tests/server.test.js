@@ -77,3 +77,13 @@ test('no page offers a price or trial, or points at a domain we do not own', asy
     }
   });
 });
+
+test('header waitlist button stays on one line and fits a phone', async () => {
+  await withServer({}, async (base) => {
+    const html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /\.nav-links a \{ white-space: nowrap; \}/);
+    assert.match(html, /@media \(max-width: 600px\) \{ \.nav-links a:not\(\.cta\) \{ display: none; \}/);
+    // the muted link colour must not override the button's dark-on-lime text
+    assert.doesNotMatch(html, /\.nav-links a \{[^}]*color:/);
+  });
+});
