@@ -97,6 +97,40 @@
     .faq h3 { margin: 22px 0 4px; font-size: 1.05rem; }
     .faq p { margin: 0; color: var(--muted); }
     @media (max-width: 760px) { .split { grid-template-columns: 1fr; text-align: center; padding: 48px 0; } .split .actions { justify-content: center; } .split .sub { margin-left: auto; } .getit { display: block; } .qr, .scan { display: none; } }
+    /* The Mac design preview is one illustration, with no active controls or scripts. */
+    .mac { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.77fr); align-items: center;
+      gap: 40px; margin: 0 0 64px; padding-block: 56px; border-block: 1px solid var(--border); scroll-margin-top: 68px; }
+    .mac .pill { margin-bottom: 12px; }
+    .mac .section-sub { margin-bottom: 16px; }
+    .mac-contact { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+    .mac figure { container-type: inline-size; }
+    .mac-window { display: grid; grid-template-columns: 28% 1fr; overflow: hidden; border-radius: 3cqi;
+      border: 1px solid #43464a; background: #181a1d; box-shadow: 0 16px 36px #0004;
+      font-size: clamp(.61rem, 2.1cqi, .94rem); line-height: 1.35; text-align: left; }
+    .mac-side { background: #24272a; border-right: 1px solid #3a3d40; padding: 3cqi 1.8cqi 5cqi;
+      display: grid; align-content: start; gap: 1.6cqi; color: #d4d7db; }
+    .mac-side > * { padding-inline: 1.1cqi; }
+    .mac-lights { display: flex; gap: 1cqi; margin-bottom: 2.3cqi; }
+    .mac-lights i { width: 1.6cqi; height: 1.6cqi; border-radius: 50%; background: #ff685e; }
+    .mac-lights i:nth-child(2) { background: #fabe44; }
+    .mac-lights i:last-child { background: #42cb5a; }
+    .mac-new { color: var(--text); background: #36393d; padding-block: 1.1cqi; border-radius: 1.2cqi; }
+    .mac-side strong { font-size: .93em; color: #b6bac0; margin-top: 2.8cqi; }
+    .mac-project::before { content: ""; display: inline-block; width: .62em; height: .62em;
+      background: var(--lime); border-radius: 50%; margin-right: .56em; vertical-align: .05em; }
+    .mac-project + .mac-project::before { background: #98bafa; }
+    .mac-main { display: flex; align-items: center; justify-content: center; flex-direction: column;
+      background: radial-gradient(ellipse at 50% 32%, #bff84f0a, transparent 55%); }
+    .mac-icon { width: 9cqi; }
+    .mac-title { font-size: clamp(.92rem, 4cqi, 1.75rem); letter-spacing: -.035em; line-height: 1.13;
+      font-weight: 650; max-width: 8.4em; text-align: center; margin: 2.8cqi 0 5cqi; }
+    .mac-field { background: #292b2e; color: #b6bac0; border-radius: 2.4cqi; border: 1px solid #424448;
+      width: 86%; padding: 1.45cqi 1.45cqi 1.45cqi 2.7cqi; display: flex; align-items: center; justify-content: space-between; }
+    .mac-field svg { width: 5.8cqi; height: 5.8cqi; }
+    @media (max-width: 880px) {
+      .mac { grid-template-columns: 1fr; gap: 24px; text-align: center; padding-block: 40px; }
+      .mac > * { width: min(100%, 620px); margin-inline: auto; }
+    }
     footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
   </style>
 </head>
@@ -106,6 +140,7 @@
       <a class="brand" href="/"><span class="mark" aria-hidden="true">W</span> Wristcrew</a>
       <nav class="nav-links" aria-label="Primary">
         <a href="#features">Features</a>
+        <a href="#mac">Mac</a>
         <a href="/whats-new">What&rsquo;s new</a>
         <a class="cta" href="#waitlist">Join the waitlist</a>
       </nav>
@@ -145,6 +180,46 @@
           <p>Answers draw on the project notes you keep, not only on general knowledge. Like any AI, it can be wrong.</p>
         </article>
       </div>
+    </section>
+
+    <section id="mac" class="mac" aria-labelledby="mac-title">
+      <div>
+        <span class="pill">In development</span>
+        <h2 class="section-title" id="mac-title">Wristcrew for Mac</h2>
+        <p class="section-sub">We&rsquo;re building a Mac app where you can search project notes and conversation history locally. Use the keyboard to find where you left off, or connect to Wristcrew for AI answers and voice input.</p>
+        <p class="section-sub">The Mac app isn&rsquo;t available yet. The beta waitlist is for iPhone.</p>
+        <a class="mac-contact" href="mailto:igor+wristcrew@igorganapolsky.com?subject=Wristcrew%20for%20Mac">Email Igor about the Mac app <span aria-hidden="true">&nbsp;↗</span></a>
+      </div>
+      <figure>
+        <div class="mac-window" role="img" aria-label="Mac design concept with projects and recent chats in a sidebar, a New chat button, a question field and a voice control.">
+          <div class="mac-side">
+            <span class="mac-lights"><i></i><i></i><i></i></span>
+            <span class="mac-new">＋ New chat</span>
+            <strong>Projects</strong>
+            <span class="mac-project">Studio</span>
+            <span class="mac-project">Website</span>
+            <strong>Recent</strong>
+            <span>Site launch</span>
+            <span>Studio plans</span>
+            <span>Next steps</span>
+          </div>
+          <div class="mac-main">
+            <svg class="mac-icon" viewBox="0 0 64 64" aria-hidden="true">
+              <rect width="64" height="64" rx="16" fill="var(--lime)"/>
+              <g fill="#131719"><circle cx="15" cy="21" r="5"/><circle cx="32" cy="19" r="5.5"/><circle cx="49" cy="21" r="5"/></g>
+              <path d="M15 32 24 46 32 33 40 46 49 32" stroke="#131719" stroke-linecap="round" stroke-linejoin="round" stroke-width="8" fill="none"/>
+            </svg>
+            <span class="mac-title">What needs your attention?</span>
+            <span class="mac-field">Ask a question
+              <svg viewBox="0 0 36 36" aria-hidden="true">
+                <circle cx="18" cy="18" r="18" fill="var(--lime)"/>
+                <path d="M10 16v4m4-8v12m4-15v18m4-14v10m4-7v4" stroke="#131719" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+            </span>
+          </div>
+        </div>
+        <figcaption>Design preview with sample projects.</figcaption>
+      </figure>
     </section>
 
     <section id="waitlist">

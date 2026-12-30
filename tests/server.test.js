@@ -116,3 +116,20 @@ test('home shows the app screenshot, links the public repo, and every page has a
     }
   });
 });
+
+test('Mac concept links only to contact while the beta list remains iPhone-only', async () => {
+  await withServer({}, async (base) => {
+    const html = await (await fetch(base + '/')).text();
+    assert.match(html, /href="#mac"/);
+    const mac = html.match(/<section id="mac"[^>]*>([\s\S]*?)<\/section>/)?.[1] || '';
+    for (const label of ['In development', 'Wristcrew for Mac', 'Projects', 'Recent', 'New chat',
+      'What needs your attention?', 'conversation history', 'keyboard', 'voice', 'Design preview']) {
+      assert.ok(mac.includes(label), label);
+    }
+    assert.match(mac, /role="img" aria-label="[^"]+"/);
+    assert.doesNotMatch(mac, /<(?:input|button|form|script)\b|\bdownload=|apps\.apple\.com/i);
+    assert.deepEqual([...mac.matchAll(/href="([^"]+)"/g)].map(match => match[1]),
+      ['mailto:igor+wristcrew@igorganapolsky.com?subject=Wristcrew%20for%20Mac']);
+    assert.match(html, /id="waitlist"[\s\S]+private iPhone test/);
+  });
+});
