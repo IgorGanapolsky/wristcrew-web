@@ -1,5 +1,5 @@
 # Wristcrew
-> Hands-free AI crew coordinator and private on-device voice memory for iPhone (iOS 27) and Apple Watch (watchOS 27).
+> An iPhone app in development for asking about your own projects, by voice or by typing.
 
 ## Key Pages
 - Home: https://wristcrew-web-production.up.railway.app/
@@ -9,4 +9,4 @@
 
 ## Status
 - In development. Not on the App Store; nothing is for sale.
-- Small private beta for iPhone, by waitlist: igor+wristcrew@igorganapolsky.com
+- A small private iPhone test is being prepared. Waitlist: igor+wristcrew@igorganapolsky.com
