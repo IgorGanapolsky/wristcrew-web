@@ -47,7 +47,7 @@ function renderLegalPage({ path: pagePath, title, heading, updated, bodyHtml }) 
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
   <title>${title} — Wristcrew</title>
-  <link rel="canonical" href="https://wristcrew-web-production.up.railway.app${pagePath}" />
+  <link rel="canonical" href="https://wristcrew.app${pagePath}" />
   <style>
     :root { color-scheme: dark; --bg: #080b10; --card: #11161f; --text: #f3f6fb; --muted: #9aa7b8; --lime: #bff84f; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
@@ -281,7 +281,7 @@ export function createServer({
 
     if (pathname === '/robots.txt') {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://wristcrew-web-production.up.railway.app/sitemap.xml\n');
+      res.end('User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://wristcrew.app/sitemap.xml\n');
       return;
     }
 
