@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
   <title>Wristcrew — Your AI crew, one tap away</title>
   <meta name="description" content="An iPhone app in development for asking about your own projects, by voice or by typing. A private test is being prepared; join the waitlist." />
   <link rel="canonical" href="https://wristcrew-web-production.up.railway.app/" />
@@ -13,6 +14,7 @@
     "name": "Wristcrew",
     "operatingSystem": "iOS",
     "applicationCategory": "ProductivityApplication",
+    "screenshot": "https://wristcrew-web-production.up.railway.app/app-home.webp",
     "description": "An iPhone app in development for asking about your own projects by voice or by typing."
   }
   </script>
@@ -86,11 +88,7 @@
     .split { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center; padding: 64px 0; }
     .split .actions { justify-content: flex-start; }
     .split .sub { margin-left: 0; }
-    .phone { width: min(300px, 100%); margin: 0 auto; border: 1px solid var(--border); border-radius: 40px; background: var(--surface); padding: 22px 16px 18px; display: grid; gap: 12px; font-size: 0.92rem; }
-    .bubble { padding: 10px 14px; border-radius: 18px; background: var(--surface-2); max-width: 88%; }
-    .bubble.me { justify-self: end; background: var(--lime); color: var(--lime-ink); }
-    .talkbar { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border); border-radius: 999px; padding: 8px 8px 8px 16px; color: var(--muted); margin-top: 24px; }
-    .talkbar b { background: var(--lime); color: var(--lime-ink); border-radius: 999px; padding: 6px 14px; }
+    .shot { display: block; width: min(300px, 100%); height: auto; margin: 0 auto; border: 1px solid var(--border); border-radius: 36px; }
     figure { margin: 0; } figcaption { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
     .getit { display: flex; gap: 28px; align-items: center; margin-bottom: 64px; }
     .qr { flex: none; width: 150px; background: #fff; border-radius: 14px; padding: 6px; }
@@ -98,7 +96,7 @@
     .faq { margin-bottom: 64px; }
     .faq h3 { margin: 22px 0 4px; font-size: 1.05rem; }
     .faq p { margin: 0; color: var(--muted); }
-    @media (max-width: 760px) { .split { grid-template-columns: 1fr; text-align: center; padding: 48px 0; } .split .actions { justify-content: center; } .split .sub { margin-left: auto; } .phone { text-align: left; } .getit { display: block; } .qr, .scan { display: none; } }
+    @media (max-width: 760px) { .split { grid-template-columns: 1fr; text-align: center; padding: 48px 0; } .split .actions { justify-content: center; } .split .sub { margin-left: auto; } .getit { display: block; } .qr, .scan { display: none; } }
     footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
   </style>
 </head>
@@ -125,12 +123,8 @@
         </div>
       </div>
       <figure>
-        <div class="phone" aria-label="Example of a Wristcrew conversation">
-          <div class="bubble me">What needs me on the garden project?</div>
-          <div class="bubble">Your notes say the fence quote is waiting for a yes, and the soil delivery has no date yet.</div>
-          <div class="talkbar"><span>Ask Wristcrew</span><b>Talk</b></div>
-        </div>
-        <figcaption>Illustration with a made-up project, not a screenshot.</figcaption>
+        <img class="shot" src="/app-home.webp" width="402" height="871" alt="Wristcrew home screen: project cards, a large button to tap and talk, three suggested questions, and buttons to type, record a note or add a photo">
+        <figcaption>The home screen on a simulated iPhone, with made-up projects. The newest build may look a little different.</figcaption>
       </figure>
     </section>
 
@@ -181,10 +175,11 @@
 
   <footer class="wrap">
     <div>&copy; 2026 Wristcrew · Igor Ganapolsky</div>
-    <div style="display:flex;gap:18px;">
+    <div style="display:flex;gap:18px;flex-wrap:wrap;">
       <a href="/whats-new">What&rsquo;s new</a>
       <a href="/privacy">Privacy Policy</a>
       <a href="/terms">Terms of Use</a>
+      <a href="https://github.com/IgorGanapolsky/wristcrew">Demo code on GitHub</a>
       <a href="/health">Status</a>
       <a href="mailto:igor+wristcrew@igorganapolsky.com">Support</a>
     </div>

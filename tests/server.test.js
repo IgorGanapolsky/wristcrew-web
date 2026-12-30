@@ -100,3 +100,19 @@ test("What's new page lists changes, says nobody can install yet, and is linked"
     assert.match(await (await fetch(`${base}/sitemap.xml`)).text(), /\/whats-new</);
   });
 });
+
+test('home shows the app screenshot, links the public repo, and every page has a canonical address', async () => {
+  await withServer({}, async (base) => {
+    const html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /<img[^>]+src="\/app-home\.webp"[^>]+alt="[^"]+"/);
+    assert.match(html, /simulated iPhone, with made-up projects/);
+    assert.match(html, /https:\/\/github\.com\/IgorGanapolsky\/wristcrew"/);
+    const img = await fetch(`${base}/app-home.webp`);
+    assert.equal(img.headers.get('content-type'), 'image/webp');
+    assert.ok((await img.arrayBuffer()).byteLength < 60000);
+    for (const p of ['/', '/whats-new', '/privacy', '/terms']) {
+      const text = await (await fetch(`${base}${p}`)).text();
+      assert.match(text, /<link rel="canonical" href="https:\/\/wristcrew-web-production\.up\.railway\.app\//, p);
+    }
+  });
+});

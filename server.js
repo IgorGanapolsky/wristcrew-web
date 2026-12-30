@@ -39,13 +39,15 @@ function readBody(req, maxBytes = 65536) {
   });
 }
 
-function renderLegalPage({ title, heading, updated, bodyHtml }) {
+function renderLegalPage({ path: pagePath, title, heading, updated, bodyHtml }) {
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
   <title>${title} — Wristcrew</title>
+  <link rel="canonical" href="https://wristcrew-web-production.up.railway.app${pagePath}" />
   <style>
     :root { color-scheme: dark; --bg: #080b10; --card: #11161f; --text: #f3f6fb; --muted: #9aa7b8; --lime: #bff84f; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
@@ -82,6 +84,7 @@ export function createServer({
   // What's new shares the home page's styles.
   const whatsNewHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'whats-new.html'), 'utf8')
     .replace('<!--STYLE-->', indexHtml.match(/<style>[\s\S]*?<\/style>/)[0]);
+  const appShot = fs.readFileSync(path.join(PUBLIC_DIR, 'app-home.webp'));
   const llmsTxt = fs.readFileSync(path.join(PUBLIC_DIR, 'llms.txt'), 'utf8');
   const sitemapXml = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
   const agentCardJson = fs.readFileSync(path.join(PUBLIC_DIR, '.well-known', 'agent-card.json'), 'utf8');
@@ -288,6 +291,12 @@ export function createServer({
       return;
     }
 
+    if (pathname === '/app-home.webp') {
+      res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=86400' });
+      res.end(appShot);
+      return;
+    }
+
     if (pathname === '/whats-new') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(whatsNewHtml);
@@ -297,6 +306,7 @@ export function createServer({
     if (pathname === '/privacy') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(renderLegalPage({
+        path: '/privacy',
         title: 'Privacy Policy',
         heading: 'Wristcrew Privacy Policy',
         updated: 'December 29, 2026',
@@ -315,6 +325,7 @@ export function createServer({
     if (pathname === '/terms') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(renderLegalPage({
+        path: '/terms',
         title: 'Terms of Use',
         heading: 'Wristcrew Terms of Use',
         updated: 'December 29, 2026',
