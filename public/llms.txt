@@ -2,11 +2,11 @@
 > An iPhone app in development for asking about your own projects, by voice or by typing.
 
 ## Key Pages
-- [Home](https://wristcrew-web-production.up.railway.app/)
-- [Privacy Policy](https://wristcrew-web-production.up.railway.app/privacy)
-- [Terms of Use](https://wristcrew-web-production.up.railway.app/terms)
-- [Live Health](https://wristcrew-web-production.up.railway.app/health)
-- [What's new](https://wristcrew-web-production.up.railway.app/whats-new)
+- [Home](https://wristcrew.app/)
+- [Privacy Policy](https://wristcrew.app/privacy)
+- [Terms of Use](https://wristcrew.app/terms)
+- [Live Health](https://wristcrew.app/health)
+- [What's new](https://wristcrew.app/whats-new)
 - [Demo code](https://github.com/IgorGanapolsky/wristcrew)
 
 ## Status

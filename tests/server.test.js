@@ -112,7 +112,7 @@ test('home shows the app screenshot, links the public repo, and every page has a
     assert.ok((await img.arrayBuffer()).byteLength < 60000);
     for (const p of ['/', '/whats-new', '/privacy', '/terms']) {
       const text = await (await fetch(`${base}${p}`)).text();
-      assert.match(text, /<link rel="canonical" href="https:\/\/wristcrew-web-production\.up\.railway\.app\//, p);
+      assert.match(text, /<link rel="canonical" href="https:\/\/wristcrew\.app\//, p);
     }
   });
 });
