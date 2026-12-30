@@ -1,6 +1,6 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY package.json server.js a2a-router.js ./
+COPY package.json server.js a2a-router.js analytics.js ./
 COPY public ./public
 ENV NODE_ENV=production
 EXPOSE 3000
