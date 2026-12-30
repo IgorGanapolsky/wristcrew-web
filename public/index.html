@@ -49,14 +49,17 @@
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; color: var(--text); letter-spacing: -0.02em; }
     .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; }
     .nav-links { display: flex; gap: 20px; align-items: center; font-size: 0.95rem; }
-    .nav-links a { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
-    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .nav-links a { white-space: nowrap; }
+    .nav-links a:not(.cta) { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
+    .nav-links a:not(.cta):hover { color: var(--text); }
+    .nav-links a:hover { text-decoration: none; }
     .cta {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
       min-height: 46px; padding: 0 20px; border-radius: 999px;
       background: var(--lime); color: var(--lime-ink); font-weight: 700; font-size: 0.96rem;
     }
     .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    @media (max-width: 600px) { .nav-links a:not(.cta) { display: none; } .nav-links .cta { min-height: 44px; } }
     .hero { padding: 76px 0 56px; text-align: center; }
     .pill {
       display: inline-block; padding: 6px 14px; border-radius: 999px;
