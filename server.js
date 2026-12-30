@@ -9,6 +9,14 @@ import {
   verifyMetaHubSignature,
   verifySlackSignature,
 } from './a2a-router.js';
+import {
+  Sentry,
+  initSentry,
+  isSentryActive,
+  resolveSentryRelease,
+  startChannelsCronHeartbeat,
+  withRequestSpan,
+} from './sentry.js';
 import { buildEvent, optedOut, posthogSender } from './analytics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -107,6 +115,8 @@ export function createServer({
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
+    try {
+      await withRequestSpan(req, res, pathname, async () => {
     if (req.method === 'GET' && COUNTED_PAGES.has(pathname)) count(req, url, 'site_page_view');
 
     if (req.method === 'POST' && TAPS[pathname]) {
@@ -115,18 +125,20 @@ export function createServer({
       res.end();
       return;
     }
-
     if (pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({
         ok: true,
         service: 'wristcrew-web',
         version: '1.1.0',
+        release: resolveSentryRelease(),
         startedAt: STARTED_AT,
         uptimeSeconds: Math.floor(process.uptime()),
         revenuecatProject: 'c9bc310c',
         bundleId: 'com.iganapolsky.projectdesk',
         a2aAgentCard: '/.well-known/agent-card.json',
+        sentryProject: 'max-smith-kdp-llc/wristcrew',
+        sentryConfigured: isSentryActive(),
       }));
       return;
     }
@@ -403,12 +415,31 @@ export function createServer({
 
     res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ error: 'not_found', path: pathname }));
+      });
+    } catch {
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'internal_server_error' }));
+      }
+    }
   });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const sentryState = initSentry();
+  if (sentryState.enabled) {
+    process.on('uncaughtException', (err) => {
+      Sentry.captureException(err);
+    });
+    process.on('unhandledRejection', (reason) => {
+      Sentry.captureException(reason instanceof Error ? reason : new Error(String(reason)));
+    });
+  }
   const port = Number(process.env.PORT || 3000);
   createServer().listen(port, '0.0.0.0', () => {
-    console.log(`wristcrew-web listening on :${port}`);
+    console.log(`wristcrew-web listening on :${port} (sentry=${sentryState.enabled ? 'on' : 'off'}, release=${sentryState.release})`);
+    startChannelsCronHeartbeat({
+      checkFn: () => ({ ok: true }),
+    });
   });
 }
