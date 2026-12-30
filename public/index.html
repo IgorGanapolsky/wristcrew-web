@@ -7,6 +7,12 @@
   <title>Wristcrew — Your AI crew, one tap away</title>
   <meta name="description" content="An iPhone app in development for asking about your own projects, by voice or by typing. A private test is being prepared; join the waitlist." />
   <link rel="canonical" href="https://wristcrew.app/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Wristcrew — Your AI crew, one tap away" />
+  <meta property="og:description" content="An iPhone app in development for asking about your own projects, by voice or by typing. A private test is being prepared; join the waitlist." />
+  <meta property="og:url" content="https://wristcrew.app/" />
+  <meta property="og:image" content="https://wristcrew.app/app-home.webp" />
+  <meta name="twitter:card" content="summary" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -259,5 +265,13 @@
       <a href="mailto:igor+wristcrew@igorganapolsky.com">Support</a>
     </div>
   </footer>
+  <script>
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href^="mailto:"]');
+      if (!a || !navigator.sendBeacon) return;
+      var name = /Crew%20Beta%20waitlist/.test(a.href) ? 'waitlist' : /Wristcrew%20for%20Mac/.test(a.href) ? 'mac' : '';
+      if (name) navigator.sendBeacon('/e/' + name);
+    });
+  </script>
 </body>
 </html>

@@ -12,6 +12,8 @@ const KNOWN_ROUTES = new Set([
   '/robots.txt',
   '/sitemap.xml',
   '/app-home.webp',
+  '/e/waitlist',
+  '/e/mac',
   '/.well-known/agent-card.json',
   '/api/a2a/channels',
   '/api/a2a/email/inbound',

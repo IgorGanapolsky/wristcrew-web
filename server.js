@@ -17,6 +17,7 @@ import {
   startChannelsCronHeartbeat,
   withRequestSpan,
 } from './sentry.js';
+import { buildEvent, optedOut, posthogSender } from './analytics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -87,7 +88,15 @@ export function createServer({
   whatsappVerifyToken = process.env.WHATSAPP_VERIFY_TOKEN || '',
   whatsappAppSecret = process.env.WHATSAPP_APP_SECRET || '',
   allowlistedPeers = (process.env.A2A_PEER_ALLOWLIST || '').split(',').map((s) => s.trim()).filter(Boolean),
+  posthogKey = process.env.POSTHOG_KEY || '',
+  track = posthogKey ? posthogSender(posthogKey) : () => {},
 } = {}) {
+  const safeClarity = /^[a-zA-Z0-9]{6,20}$/.test(clarityId) ? clarityId : '';
+  const count = (req, url, event) => {
+    if (posthogKey && !optedOut(req)) track(buildEvent(req, url, event));
+  };
+  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms']);
+  const TAPS = { '/e/waitlist': 'waitlist_click', '/e/mac': 'mac_contact_click' };
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   // What's new shares the home page's styles.
   const whatsNewHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'whats-new.html'), 'utf8')
@@ -108,6 +117,14 @@ export function createServer({
 
     try {
       await withRequestSpan(req, res, pathname, async () => {
+    if (req.method === 'GET' && COUNTED_PAGES.has(pathname)) count(req, url, 'site_page_view');
+
+    if (req.method === 'POST' && TAPS[pathname]) {
+      if (req.headers['sec-fetch-site'] === 'same-origin') count(req, url, TAPS[pathname]);
+      res.writeHead(204);
+      res.end();
+      return;
+    }
     if (pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({
@@ -322,12 +339,15 @@ export function createServer({
         path: '/privacy',
         title: 'Privacy Policy',
         heading: 'Wristcrew Privacy Policy',
-        updated: 'December 29, 2026',
+        updated: 'December 30, 2026',
         bodyHtml: `
           <h2>Privacy-First Architecture</h2>
           <p>Wristcrew is engineered for on-device privacy. Raw voice capture in Private Memory Vault is transcribed on your Apple device and audio is never stored on third-party servers. Secrets and PII are structurally redacted before sync.</p>
           <h2>Compartmentalized Memory</h2>
           <p>Personal, Ventures, and Private Vault compartments remain isolated. Corporate and third-party workplace data is never ingested into personal memory.</p>
+          <h2>This website</h2>
+          <p>We count page views and taps on the email buttons, using PostHog. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted.</p>
+          ${safeClarity ? '<p>The home page also uses Microsoft Clarity, which records how the page is used (such as taps and scrolling) and may set cookies. It is not loaded for browsers that send Do Not Track or Global Privacy Control. See <a href="https://privacy.microsoft.com/privacystatement">Microsoft\'s privacy statement</a>.</p>' : ''}
           <h2>Billing</h2>
           <p>Nothing is for sale today, so no payment details are collected. Contact <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a> for deletion or privacy requests.</p>
         `,
@@ -386,8 +406,7 @@ export function createServer({
 
     if (pathname === '/' || pathname === '/index.html') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      const safeClarity = /^[a-zA-Z0-9]{6,20}$/.test(clarityId) ? clarityId : '';
-      const outHtml = safeClarity
+      const outHtml = safeClarity && !optedOut(req)
         ? indexHtml.replace('</head>', `  <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${safeClarity}");</script>\n</head>`)
         : indexHtml;
       res.end(outHtml);
