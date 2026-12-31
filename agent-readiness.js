@@ -1,7 +1,7 @@
 const SITE_MCP_TOOLS = [
   {
     name: 'get_wristcrew_beta_overview',
-    description: 'Return Wristcrew Beta overview, iPhone TestFlight and Mac beta status, Sign in with Apple privacy controls, and waitlist URL.',
+    description: 'Return Wristcrew Beta overview, iPhone and Mac beta status, sign-in, and waitlist URL.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -18,7 +18,7 @@ const SITE_MCP_TOOLS = [
 
 export const HOME_MARKDOWN = `# Wristcrew Beta — Ask about your projects by voice or text
 
-> Wristcrew Beta is in active development for iPhone (TestFlight first) and Mac (macOS)—built with Sign in with Apple, explicit consent before anything is sent to Google Gemini, and per-user data isolation.
+> Wristcrew Beta is in active development for iPhone (TestFlight first) and Mac (macOS)—in private testing on iPhone, where it signs in with Google and asks for access to Google Drive, Gmail and Calendar.
 
 ## Platforms
 - **iPhone (TestFlight first):** Voice orb, typed chat, project cards, and explicit privacy controls. Planned via Apple TestFlight before App Store launch.
@@ -90,7 +90,7 @@ export function handleSiteMcpRequest(payload) {
           mac: 'macOS beta in development',
           watch: 'planned',
         },
-        privacy: 'Sign in with Apple, explicit consent before Google Gemini requests, per-user isolation, optional device permissions off by default.',
+        privacy: 'The iPhone beta signs in with Google and asks for access to Google Drive, Gmail and Calendar. Website privacy policy: https://wristcrew.app/privacy',
         pricing: 'Nothing for sale today; no subscription or trial.',
         waitlistUrl: 'https://wristcrew.app/#waitlist',
         demoRepo: 'https://github.com/IgorGanapolsky/wristcrew',

@@ -147,3 +147,11 @@ test('both platforms are discoverable as previews in HTML and public Markdown', 
     for (const app of ['mac', 'iphone']) assert.ok(html.includes('data-pick="' + app + '"'));
   });
 });
+
+test('public pages do not describe the retired sign-in beta', async () => {
+  const fs = await import('node:fs/promises');
+  for (const file of ['server.js', 'agent-readiness.js']) {
+    const source = await fs.readFile(new URL(`../${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /Sign in with Apple|wristcrew-beta-560670228696/);
+  }
+});
