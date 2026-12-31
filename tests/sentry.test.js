@@ -67,9 +67,15 @@ test('GET /health reports sentryConfigured boolean and release without leaking s
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.sentryConfigured, false);
-    assert.equal(body.sentryProject, 'max-smith-kdp-llc/wristcrew');
+    assert.equal(body.sentryProject, undefined);
     assert.match(body.release, /^wristcrew-web@/);
   } finally {
     await new Promise((resolve) => srv.close(resolve));
   }
+});
+
+test('waitlist diagnostics omit form, referring URL and query data', () => {
+  const event = scrubEventHeaders({ request: { url: '/waitlist?email=private', data: 'private',
+    query_string: 'private', headers: { Referer: 'https://example.org/?private' } } });
+  assert.deepEqual(event.request, { url: '/waitlist', headers: {} });
 });

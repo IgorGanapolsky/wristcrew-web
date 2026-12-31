@@ -12,6 +12,7 @@ const KNOWN_ROUTES = new Set([
   '/robots.txt',
   '/sitemap.xml',
   '/app-home.webp',
+  '/waitlist',
   '/e/waitlist',
   '/e/mac',
   '/.well-known/agent-card.json',
@@ -62,10 +63,15 @@ export function normalizeRoute(pathname) {
 
 export function scrubEventHeaders(event) {
   if (!event || typeof event !== 'object') return event;
+  if (event.request) {
+    delete event.request.data;
+    delete event.request.query_string;
+    if (typeof event.request.url === 'string') event.request.url = event.request.url.split(/[?#]/)[0];
+  }
   if (event.request && event.request.headers && typeof event.request.headers === 'object') {
     const clean = {};
     for (const [k, v] of Object.entries(event.request.headers)) {
-      if (!REDACTED_HEADERS.has(k.toLowerCase())) {
+      if (k.toLowerCase() !== 'referer' && !REDACTED_HEADERS.has(k.toLowerCase())) {
         clean[k] = v;
       }
     }

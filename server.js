@@ -129,6 +129,17 @@ export function createServer({
 
     try {
       await withRequestSpan(req, res, pathname, async () => {
+    if (pathname === '/' || pathname === '/index.html') {
+      res.setHeader('Vary', 'Accept, DNT, Sec-GPC');
+      res.setHeader('Link', '</llms.txt>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"; type="application/xml"');
+      const acceptsMarkdown = (req.headers.accept || '').split(',').some(item =>
+        /^text\/markdown(?:\s*;.*)?$/i.test(item.trim()) && !/;\s*q=0(?:\.0*)?(?:\s*;|\s*$)/i.test(item));
+      if (acceptsMarkdown && ['HEAD', 'GET'].includes(req.method)) {
+        res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8' });
+        res.end(llmsTxt);
+        return;
+      }
+    }
     if (req.method === 'GET' && COUNTED_PAGES.has(pathname)) count(req, url, 'site_page_view');
 
     if (req.method === 'POST' && TAPS[pathname]) {
@@ -166,11 +177,15 @@ export function createServer({
       try {
         await saveSignup({ ...signup, at: new Date().toISOString() });
       } catch (err) {
-        if (isSentryActive()) Sentry.captureException(err);
-        console.error('waitlist save failed:', err.message);
+        if (isSentryActive()) Sentry.captureMessage('Waitlist storage unavailable', 'error');
+        console.error('Waitlist storage unavailable');
         return answer(502, false, down);
       }
-      count(req, url, 'waitlist_signup');
+      const referral = new URL('https://wristcrew.app/waitlist');
+      if (url.searchParams.get('utm_source') === 'igorganapolsky.com') {
+        referral.search = 'utm_source=igorganapolsky.com&utm_medium=referral&utm_campaign=portfolio';
+      }
+      count(req, referral, 'waitlist_signup');
       return answer(200, true, thanks);
     }
     if (pathname === '/health') {
@@ -182,10 +197,6 @@ export function createServer({
         release: resolveSentryRelease(),
         startedAt: STARTED_AT,
         uptimeSeconds: Math.floor(process.uptime()),
-        revenuecatProject: 'c9bc310c',
-        bundleId: 'com.iganapolsky.projectdesk',
-        a2aAgentCard: '/.well-known/agent-card.json',
-        sentryProject: 'max-smith-kdp-llc/wristcrew',
         sentryConfigured: isSentryActive(),
         waitlistConfigured: Boolean(saveSignup),
       }));
@@ -390,12 +401,11 @@ export function createServer({
         heading: 'Wristcrew Privacy Policy',
         updated: 'December 30, 2026',
         bodyHtml: `
-          <h2>Privacy-First Architecture</h2>
-          <p>Wristcrew is engineered for on-device privacy. Raw voice capture in Private Memory Vault is transcribed on your Apple device and audio is never stored on third-party servers. Secrets and PII are structurally redacted before sync.</p>
-          <h2>Compartmentalized Memory</h2>
-          <p>Personal, Ventures, and Private Vault compartments remain isolated. Corporate and third-party workplace data is never ingested into personal memory.</p>
+          <h2>Wristcrew Beta for iPhone</h2>
+          <p>Joining the waitlist gives us no access to your projects. The current iPhone beta design keeps your notes on your device. When you ask a question, your question and project notes go to the Wristcrew server and Google Gemini for an answer. Gemini may use Google Search. Speech is transcribed on your iPhone.</p>
+          <p>The <a href="https://wristcrew-beta-560670228696.us-east1.run.app/privacy">iPhone beta privacy notice</a> explains the account information and daily usage count the server keeps, and how to delete your account. The Mac app is in development.</p>
           <h2>This website</h2>
-          <p>We count page views, taps on the email buttons and completed sign-ups, using PostHog. Your email address is never sent to it. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted.</p>
+          <p>We count page views, waitlist link clicks and successful signup submissions, using PostHog. Your email address is never sent to it. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted.</p>
           ${safeClarity ? '<p>The home page also uses Microsoft Clarity, which records how the page is used (such as taps and scrolling) and may set cookies. It is not loaded for browsers that send Do Not Track or Global Privacy Control. See <a href="https://privacy.microsoft.com/privacystatement">Microsoft\'s privacy statement</a>.</p>' : ''}
           <h2>Waitlist</h2>
           <p>If you join the waitlist, we keep your email address, the apps you picked (iPhone, Mac) and the date. We use it only to email you about testing and launching Wristcrew. We do not sell or share it. It is stored in a private file store run by Railway, our web host. To be removed, email <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a>.</p>
