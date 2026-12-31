@@ -450,11 +450,10 @@ export function createServer({
         path: '/privacy',
         title: 'Privacy Policy',
         heading: 'Wristcrew Privacy Policy',
-        updated: 'December 30, 2026',
+        updated: 'December 31, 2026',
         bodyHtml: `
           <h2>Wristcrew Beta for iPhone</h2>
-          <p>Joining the waitlist gives us no access to your projects. The current iPhone beta design keeps your notes on your device. When you ask a question, your question and project notes go to the Wristcrew server and Google Gemini for an answer. Gemini may use Google Search. Speech is transcribed on your iPhone.</p>
-          <p>The <a href="https://wristcrew-beta-560670228696.us-east1.run.app/privacy">iPhone beta privacy notice</a> explains the account information and daily usage count the server keeps, and how to delete your account. The Mac app is in development.</p>
+          <p>Joining the waitlist gives us no access to your projects or accounts. The iPhone beta is in private testing. It signs in with Google and asks for access to Google Drive, Gmail and Calendar. This policy does not yet describe how the beta handles that data; for questions, email <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a>. The Mac app is in development.</p>
           <h2>This website</h2>
           <p>We count page views, waitlist link clicks and successful signup submissions, using PostHog and cookie-free Cloudflare Web Analytics. Your email address is never sent to analytics. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted by PostHog.</p>
           ${safeClarity ? '<p>The home page also uses Microsoft Clarity, which records how the page is used (such as taps and scrolling) and may set cookies. It is not loaded for browsers that send Do Not Track or Global Privacy Control. See <a href="https://privacy.microsoft.com/privacystatement">Microsoft\'s privacy statement</a>.</p>' : ''}
