@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from '../server.js';
-import { bucketStore, rateLimiter, signupKey } from '../waitlist.js';
+import { bucketStore, rateLimiter, removeListed, signupKey } from '../waitlist.js';
 
 async function withServer(opts, fn) {
   const saved = [];
@@ -84,4 +84,16 @@ test('the home page has the form and the privacy page explains it', async () => 
     assert.match(html, /<form id="signup" action="\/waitlist" method="post" data-clarity-mask="true">/);
     assert.match(await (await fetch(`${base}/privacy`)).text(), /<h2>Waitlist<\/h2>/);
   });
+});
+
+test('listed addresses are deleted, by email or file hash', async () => {
+  const sent = [];
+  const store = bucketStore({
+    WAITLIST_BUCKET: 'b', WAITLIST_ENDPOINT: 'https://storage.example.com',
+    WAITLIST_ACCESS_KEY_ID: 'id', WAITLIST_SECRET_ACCESS_KEY: 'secret',
+  }, async (req) => { sent.push(`${req.method} ${new URL(req.url).pathname}`); return new Response(null, { status: 204 }); });
+  const hash = signupKey('c@d.co').slice('signups/'.length, -'.json'.length);
+  assert.equal(await removeListed(store, ` A@b.co, ${hash}`), 2);
+  assert.deepEqual(sent, [`DELETE /${signupKey('a@b.co')}`, `DELETE /${signupKey('c@d.co')}`]);
+  assert.equal(await removeListed(store, undefined), 0);
 });
