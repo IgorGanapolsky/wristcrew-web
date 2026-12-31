@@ -117,7 +117,7 @@ test('home shows the app screenshot, links the public repo, and every page has a
   });
 });
 
-test('Mac concept links only to contact while the beta list remains iPhone-only', async () => {
+test('Mac concept offers only the waitlist, with no download or store link', async () => {
   await withServer({}, async (base) => {
     const html = await (await fetch(base + '/')).text();
     assert.match(html, /href="#mac"/);
@@ -128,8 +128,6 @@ test('Mac concept links only to contact while the beta list remains iPhone-only'
     }
     assert.match(mac, /role="img" aria-label="[^"]+"/);
     assert.doesNotMatch(mac, /<(?:input|button|form|script)\b|\bdownload=|apps\.apple\.com/i);
-    assert.deepEqual([...mac.matchAll(/href="([^"]+)"/g)].map(match => match[1]),
-      ['mailto:igor+wristcrew@igorganapolsky.com?subject=Wristcrew%20for%20Mac']);
-    assert.match(html, /id="waitlist"[\s\S]+private iPhone test/);
+    assert.deepEqual([...mac.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['#waitlist']);
   });
 });

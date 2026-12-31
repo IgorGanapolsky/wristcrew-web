@@ -11,4 +11,4 @@
 
 ## Status
 - In development. Not on the App Store; nothing is for sale.
-- A small private iPhone test is being prepared. Waitlist: igor+wristcrew@igorganapolsky.com
+- A small private iPhone test is being prepared, and a Mac app is in development. Waitlist: https://wristcrew.app/#waitlist
