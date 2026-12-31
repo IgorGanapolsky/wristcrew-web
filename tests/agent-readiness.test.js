@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createServer } from '../server.js';
+
+test('Dockerfile copies every local JS module imported by server.js', () => {
+  const serverSrc = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const dockerfile = fs.readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
+  const imports = [...serverSrc.matchAll(/from '\.\/([^']+\.js)'/g)].map((m) => m[1]);
+  assert.ok(imports.length >= 4);
+  for (const mod of imports) {
+    assert.ok(dockerfile.includes(mod), `Dockerfile must COPY ${mod}`);
+  }
+});
 
 async function withServer(fn) {
   const srv = createServer();
