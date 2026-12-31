@@ -1,0 +1,28 @@
+{
+  "schema_version": "2026-07-28",
+  "name": "wristcrew-site",
+  "title": "Wristcrew Beta",
+  "description": "Public read-only MCP server for Wristcrew Beta (iPhone TestFlight & Mac app waitlist, features, and release updates).",
+  "endpoint": "https://wristcrew.app/mcp",
+  "transport": "streamable-http",
+  "authentication": {
+    "type": "none",
+    "scope": "public-read-only"
+  },
+  "documentation": "https://wristcrew.app/llms.txt",
+  "agent_card": "https://wristcrew.app/.well-known/agent-card.json",
+  "tools": [
+    {
+      "name": "get_wristcrew_beta_overview",
+      "description": "Return Wristcrew Beta overview, iPhone TestFlight & Mac beta status, privacy controls, and waitlist link."
+    },
+    {
+      "name": "get_wristcrew_whats_new",
+      "description": "Return recent Wristcrew Beta development updates and their testing scope."
+    },
+    {
+      "name": "get_wristcrew_waitlist_info",
+      "description": "Return how to join the Wristcrew Beta waitlist for iPhone and Mac."
+    }
+  ]
+}
