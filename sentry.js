@@ -24,13 +24,9 @@ const KNOWN_ROUTES = new Set([
   '/api/a2a/twilio/voice',
 ]);
 
-const REDACTED_HEADERS = new Set([
-  'authorization',
-  'cookie',
-  'set-cookie',
-  'x-a2a-secret',
-  'x-slack-signature',
-  'x-hub-signature-256',
+const SPAN_ATTRIBUTES = new Set([
+  'sentry.op', 'sentry.origin', 'sentry.kind', 'sentry.sample_rate',
+  'http.request.method', 'http.route', 'http.response.status_code',
 ]);
 
 let sentryActive = false;
@@ -64,26 +60,19 @@ export function normalizeRoute(pathname) {
 export function scrubEventHeaders(event) {
   if (!event || typeof event !== 'object') return event;
   if (event.request) {
-    delete event.request.data;
-    delete event.request.query_string;
-    if (typeof event.request.url === 'string') event.request.url = event.request.url.split(/[?#]/)[0];
-  }
-  if (event.request && event.request.headers && typeof event.request.headers === 'object') {
-    const clean = {};
-    for (const [k, v] of Object.entries(event.request.headers)) {
-      if (k.toLowerCase() !== 'referer' && !REDACTED_HEADERS.has(k.toLowerCase())) {
-        clean[k] = v;
-      }
+    const { method, url } = event.request;
+    event.request = {};
+    if (method) event.request.method = method;
+    if (typeof url === 'string') {
+      try { event.request.url = normalizeRoute(new URL(url, 'https://wristcrew.app').pathname); }
+      catch { event.request.url = '/*'; }
     }
-    event.request.headers = clean;
   }
-  if (event.request && 'cookies' in event.request) {
-    delete event.request.cookies;
-  }
+  delete event.user;
   return event;
 }
 
-export function initSentry(env = process.env) {
+export function initSentry(env = process.env, { transport } = {}) {
   const dsn = String(env.SENTRY_DSN || '').trim();
   const release = resolveSentryRelease(env);
   const environment = String(
@@ -98,16 +87,27 @@ export function initSentry(env = process.env) {
 
   Sentry.init({
     dsn,
+    ...(transport && { transport }),
     environment,
     release,
     tracesSampleRate,
     enableLogs: env.SENTRY_LOGS_ENABLED !== 'false',
-    sendDefaultPii: false,
-    beforeSend(event) {
-      return scrubEventHeaders(event);
+    dataCollection: {
+      userInfo: false, cookies: false, httpHeaders: false, httpBodies: [],
+      urlQueryParams: false, stackFrameVariables: false, hostName: false,
     },
-    beforeSendTransaction(event) {
-      return scrubEventHeaders(event);
+    beforeSend: scrubEventHeaders,
+    // v11 streams spans independently of error events, including automatic HTTP spans.
+    beforeSendSpan(span) {
+      const attrs = span.attributes;
+      span.attributes = Object.fromEntries(
+        Object.entries(attrs).filter(([key]) => SPAN_ATTRIBUTES.has(key))
+      );
+      if (attrs['http.route']) span.attributes['http.route'] = normalizeRoute(attrs['http.route']);
+      if (attrs['http.request.method']) {
+        span.name = [attrs['http.request.method'], span.attributes['http.route']].filter(Boolean).join(' ');
+      }
+      return span;
     },
   });
 
