@@ -18,7 +18,7 @@ import {
   withRequestSpan,
 } from './sentry.js';
 import { buildEvent, optedOut, posthogSender } from './analytics.js';
-import { bucketStore, parseSignup, rateLimiter } from './waitlist.js';
+import { bucketStore, parseSignup, rateLimiter, removeListed } from './waitlist.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -487,6 +487,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     });
   }
   const port = Number(process.env.PORT || 3000);
+  removeListed(bucketStore(), process.env.WAITLIST_REMOVE)
+    .then((n) => { if (n) console.log(`waitlist: removed ${n} listed entries`); })
+    .catch((err) => console.error('waitlist removal failed:', err.message));
   createServer().listen(port, '0.0.0.0', () => {
     console.log(`wristcrew-web listening on :${port} (sentry=${sentryState.enabled ? 'on' : 'off'}, release=${sentryState.release})`);
     startChannelsCronHeartbeat({

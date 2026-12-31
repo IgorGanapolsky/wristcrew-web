@@ -27,15 +27,28 @@ export function bucketStore(env = process.env, fetchImpl) {
   const client = new AwsClient({ accessKeyId, secretAccessKey, region, service: 's3' });
   const base = new URL(endpoint);
   base.hostname = `${bucket}.${base.hostname}`;
-  return async (record) => {
-    const request = await client.sign(new URL(signupKey(record.email), base).href, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(record),
-    });
+  const call = async (key, init) => {
+    const request = await client.sign(new URL(key, base).href, init);
     const res = await (fetchImpl || fetch)(request, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`waitlist store answered ${res.status}`);
   };
+  const save = (record) => call(signupKey(record.email), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(record),
+  });
+  save.remove = (key) => call(key, { method: 'DELETE' });
+  return save;
+}
+
+// Removal requests: list the addresses (or their file hashes) in WAITLIST_REMOVE
+// and redeploy. Returns how many files were deleted.
+export async function removeListed(store, list = '') {
+  if (!store) return 0;
+  const keys = list.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+    .map((s) => (/^[0-9a-f]{64}$/.test(s) ? `signups/${s}.json` : signupKey(s)));
+  for (const key of keys) await store.remove(key);
+  return keys.length;
 }
 
 // A small in-memory brake on floods: per address and overall. Addresses are only
