@@ -18,6 +18,7 @@ import {
   withRequestSpan,
 } from './sentry.js';
 import { buildEvent, optedOut, posthogSender } from './analytics.js';
+import { bucketStore, parseSignup, rateLimiter } from './waitlist.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -46,6 +47,15 @@ function readBody(req, maxBytes = 65536) {
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
+}
+
+// The answer to a sign-up sent without JavaScript.
+function renderSignupResult(ok, message) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Waitlist — Wristcrew</title>
+<style>:root{color-scheme:dark}body{font-family:-apple-system,sans-serif;background:#080b10;color:#f3f6fb;max-width:560px;margin:0 auto;padding:64px 20px;line-height:1.6}a{color:#bff84f}</style>
+</head><body><h1>${ok ? "You're on the list" : 'Not saved'}</h1><p>${message}</p><p><a href="/#waitlist">Back to Wristcrew</a></p></body></html>`;
 }
 
 function renderLegalPage({ path: pagePath, title, heading, updated, bodyHtml }) {
@@ -90,6 +100,8 @@ export function createServer({
   allowlistedPeers = (process.env.A2A_PEER_ALLOWLIST || '').split(',').map((s) => s.trim()).filter(Boolean),
   posthogKey = process.env.POSTHOG_KEY || '',
   track = posthogKey ? posthogSender(posthogKey) : () => {},
+  saveSignup = bucketStore(),
+  allowSignup = rateLimiter(),
 } = {}) {
   const safeClarity = /^[a-zA-Z0-9]{6,20}$/.test(clarityId) ? clarityId : '';
   const count = (req, url, event) => {
@@ -125,6 +137,42 @@ export function createServer({
       res.end();
       return;
     }
+    if (req.method === 'POST' && pathname === '/waitlist') {
+      const wantsJson = String(req.headers.accept || '').includes('application/json');
+      const answer = (status, ok, message) => {
+        res.writeHead(status, {
+          'Content-Type': wantsJson ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(wantsJson ? JSON.stringify({ ok, message }) : renderSignupResult(ok, message));
+      };
+      const thanks = "You're on the list. We'll email you when there's something to try.";
+      const down = 'We could not save that. Email igor+wristcrew@igorganapolsky.com instead.';
+      // Browsers say where a form was sent from; refuse other sites.
+      if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return answer(403, false, down);
+      let fields;
+      try {
+        fields = new URLSearchParams(await readBody(req, 4096));
+      } catch {
+        return;
+      }
+      // A field people never see; only scripts fill it in.
+      if (fields.get('company')) return answer(200, true, thanks);
+      const signup = parseSignup(fields);
+      if (signup.error) return answer(400, false, signup.error);
+      const client = req.headers['x-real-ip'] || req.socket.remoteAddress || '';
+      if (!allowSignup(client)) return answer(429, false, 'Too many tries. Please try again in an hour.');
+      if (!saveSignup) return answer(503, false, down);
+      try {
+        await saveSignup({ ...signup, at: new Date().toISOString() });
+      } catch (err) {
+        if (isSentryActive()) Sentry.captureException(err);
+        console.error('waitlist save failed:', err.message);
+        return answer(502, false, down);
+      }
+      count(req, url, 'waitlist_signup');
+      return answer(200, true, thanks);
+    }
     if (pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({
@@ -139,6 +187,7 @@ export function createServer({
         a2aAgentCard: '/.well-known/agent-card.json',
         sentryProject: 'max-smith-kdp-llc/wristcrew',
         sentryConfigured: isSentryActive(),
+        waitlistConfigured: Boolean(saveSignup),
       }));
       return;
     }
@@ -346,8 +395,10 @@ export function createServer({
           <h2>Compartmentalized Memory</h2>
           <p>Personal, Ventures, and Private Vault compartments remain isolated. Corporate and third-party workplace data is never ingested into personal memory.</p>
           <h2>This website</h2>
-          <p>We count page views and taps on the email buttons, using PostHog. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted.</p>
+          <p>We count page views, taps on the email buttons and completed sign-ups, using PostHog. Your email address is never sent to it. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted.</p>
           ${safeClarity ? '<p>The home page also uses Microsoft Clarity, which records how the page is used (such as taps and scrolling) and may set cookies. It is not loaded for browsers that send Do Not Track or Global Privacy Control. See <a href="https://privacy.microsoft.com/privacystatement">Microsoft\'s privacy statement</a>.</p>' : ''}
+          <h2>Waitlist</h2>
+          <p>If you join the waitlist, we keep your email address, the apps you picked (iPhone, Mac) and the date. We use it only to email you about testing and launching Wristcrew. We do not sell or share it. It is stored in a private file store run by Railway, our web host. To be removed, email <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a>.</p>
           <h2>Billing</h2>
           <p>Nothing is for sale today, so no payment details are collected. Contact <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a> for deletion or privacy requests.</p>
         `,
