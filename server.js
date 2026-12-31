@@ -19,6 +19,7 @@ import {
 } from './sentry.js';
 import { buildEvent, optedOut, posthogSender } from './analytics.js';
 import { bucketStore, parseSignup, rateLimiter, removeListed } from './waitlist.js';
+import { estimateMarkdownTokens, handleSiteMcpRequest } from './agent-readiness.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -117,6 +118,7 @@ export function createServer({
   const llmsTxt = fs.readFileSync(path.join(PUBLIC_DIR, 'llms.txt'), 'utf8');
   const sitemapXml = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
   const agentCardJson = fs.readFileSync(path.join(PUBLIC_DIR, '.well-known', 'agent-card.json'), 'utf8');
+  const mcpCardJson = fs.readFileSync(path.join(PUBLIC_DIR, '.well-known', 'mcp.json'), 'utf8');
   const router = new A2AChannelRouter({ allowlistedPeers });
 
   return http.createServer(async (req, res) => {
@@ -129,14 +131,18 @@ export function createServer({
 
     try {
       await withRequestSpan(req, res, pathname, async () => {
-    if (pathname === '/' || pathname === '/index.html') {
+    if (pathname === '/' || pathname === '/index.html' || pathname === '/index.md') {
       res.setHeader('Vary', 'Accept, DNT, Sec-GPC');
-      res.setHeader('Link', '</llms.txt>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"; type="application/xml"');
-      const acceptsMarkdown = (req.headers.accept || '').split(',').some(item =>
+      res.setHeader('Content-Signal', 'ai-train=no, search=yes, ai-input=yes');
+      res.setHeader('Link', '</llms.txt>; rel="alternate"; type="text/markdown", </.well-known/mcp.json>; rel="mcp", </sitemap.xml>; rel="sitemap"; type="application/xml"');
+      const acceptsMarkdown = pathname === '/index.md' || (req.headers.accept || '').split(',').some(item =>
         /^text\/markdown(?:\s*;.*)?$/i.test(item.trim()) && !/;\s*q=0(?:\.0*)?(?:\s*;|\s*$)/i.test(item));
       if (acceptsMarkdown && ['HEAD', 'GET'].includes(req.method)) {
-        res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8' });
-        res.end(llmsTxt);
+        res.writeHead(200, {
+          'Content-Type': 'text/markdown; charset=utf-8',
+          'x-markdown-tokens': String(estimateMarkdownTokens(llmsTxt)),
+        });
+        res.end(req.method === 'HEAD' ? '' : llmsTxt);
         return;
       }
     }
@@ -203,9 +209,54 @@ export function createServer({
       return;
     }
 
+    if (pathname === '/download') {
+      res.writeHead(302, { Location: '/#waitlist' });
+      res.end();
+      return;
+    }
+
+    if (pathname === '/changelog') {
+      res.writeHead(302, { Location: '/whats-new' });
+      res.end();
+      return;
+    }
+
     if (pathname === '/.well-known/agent-card.json') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(agentCardJson);
+      return;
+    }
+
+    if (pathname === '/.well-known/mcp.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(mcpCardJson);
+      return;
+    }
+
+    if (pathname === '/mcp') {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, MCP-Protocol-Version');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+      if (req.method !== 'POST') {
+        res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', Allow: 'POST, OPTIONS' });
+        res.end(JSON.stringify({ error: 'method_not_allowed', hint: 'POST JSON-RPC 2.0 Streamable HTTP to /mcp' }));
+        return;
+      }
+      try {
+        const raw = await readBody(req, 16384);
+        const payload = JSON.parse(raw || '{}');
+        const out = handleSiteMcpRequest(payload);
+        res.writeHead(out.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(out.body ? JSON.stringify(out.body) : '');
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }));
+      }
       return;
     }
 
@@ -405,7 +456,7 @@ export function createServer({
           <p>Joining the waitlist gives us no access to your projects. The current iPhone beta design keeps your notes on your device. When you ask a question, your question and project notes go to the Wristcrew server and Google Gemini for an answer. Gemini may use Google Search. Speech is transcribed on your iPhone.</p>
           <p>The <a href="https://wristcrew-beta-560670228696.us-east1.run.app/privacy">iPhone beta privacy notice</a> explains the account information and daily usage count the server keeps, and how to delete your account. The Mac app is in development.</p>
           <h2>This website</h2>
-          <p>We count page views, waitlist link clicks and successful signup submissions, using PostHog. Your email address is never sent to it. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted.</p>
+          <p>We count page views, waitlist link clicks and successful signup submissions, using PostHog and cookie-free Cloudflare Web Analytics. Your email address is never sent to analytics. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted by PostHog.</p>
           ${safeClarity ? '<p>The home page also uses Microsoft Clarity, which records how the page is used (such as taps and scrolling) and may set cookies. It is not loaded for browsers that send Do Not Track or Global Privacy Control. See <a href="https://privacy.microsoft.com/privacystatement">Microsoft\'s privacy statement</a>.</p>' : ''}
           <h2>Waitlist</h2>
           <p>If you join the waitlist, we keep your email address, the apps you picked (iPhone, Mac) and the date. We use it only to email you about testing and launching Wristcrew. We do not sell or share it. It is stored in a private file store run by Railway, our web host. To be removed, email <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a>.</p>
