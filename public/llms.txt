@@ -1,5 +1,5 @@
-# Wristcrew
-> An iPhone app in development for asking about your own projects, by voice or by typing.
+# Wristcrew Beta
+> An app in development for iPhone and Mac for asking about your own projects, by voice or by typing.
 
 ## Key Pages
 - [Home](https://wristcrew.app/)
@@ -10,5 +10,5 @@
 - [Demo code](https://github.com/IgorGanapolsky/wristcrew)
 
 ## Status
-- In development. Not on the App Store; nothing is for sale.
-- A small private iPhone test is being prepared, and a Mac app is in development. Waitlist: https://wristcrew.app/#waitlist
+- In development. Not on the App Store. Nothing is for sale.
+- Adults 18+ can [join the waitlist](https://wristcrew.app/#waitlist) for iPhone, Mac or both. TestFlight invitations are planned.

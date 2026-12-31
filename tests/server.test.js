@@ -32,7 +32,8 @@ test('GET /health, /privacy, /terms, /llms.txt return 200', async () => {
     assert.equal(health.status, 200);
     const body = await health.json();
     assert.equal(body.ok, true);
-    assert.equal(body.revenuecatProject, 'c9bc310c');
+    assert.equal(body.revenuecatProject, undefined);
+    assert.equal(body.bundleId, undefined);
 
     for (const p of ['/privacy', '/terms', '/llms.txt', '/sitemap.xml', '/robots.txt']) {
       const r = await fetch(`${base}${p}`);
@@ -129,5 +130,20 @@ test('Mac concept offers only the waitlist, with no download or store link', asy
     assert.match(mac, /role="img" aria-label="[^"]+"/);
     assert.doesNotMatch(mac, /<(?:input|button|form|script)\b|\bdownload=|apps\.apple\.com/i);
     assert.deepEqual([...mac.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['#waitlist']);
+  });
+});
+
+test('both platforms are discoverable as previews in HTML and public Markdown', async () => {
+  await withServer({}, async (base) => {
+    const res = await fetch(base, { headers: { accept: 'text/markdown' } });
+    assert.match(res.headers.get('content-type'), /text\/markdown/);
+    assert.match(res.headers.get('vary'), /Accept/);
+    assert.match(res.headers.get('link'), /sitemap.xml/);
+    const md = await res.text();
+    for (const text of ['Wristcrew Beta', 'iPhone', 'Mac', '#waitlist']) assert.ok(md.includes(text));
+    const html = await (await fetch(base, { headers: { accept: 'text/html, text/markdown;q=0' } })).text();
+    assert.match(html, /Wristcrew Beta/);
+    assert.doesNotMatch(html, /<input[^>]*name="app"[^>]*checked|apps\.apple\.com|testflight\.apple\.com/);
+    for (const app of ['mac', 'iphone']) assert.ok(html.includes('data-pick="' + app + '"'));
   });
 });

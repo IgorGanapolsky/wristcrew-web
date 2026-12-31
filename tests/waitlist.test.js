@@ -97,3 +97,18 @@ test('listed addresses are deleted, by email or file hash', async () => {
   assert.deepEqual(sent, [`DELETE /${signupKey('a@b.co')}`, `DELETE /${signupKey('c@d.co')}`]);
   assert.equal(await removeListed(store, undefined), 0);
 });
+
+test('portfolio attribution only counts a saved form and respects global privacy control', async () => {
+  await withServer({}, async ({ base, saved, events }) => {
+    const url = base + '/waitlist?utm_source=igorganapolsky.com&utm_term=private&email=secret';
+    for (const headers of [{}, { 'sec-gpc': '1' }]) {
+      const r = await fetch(url, { method:'POST', headers, body:new URLSearchParams(good) });
+      assert.equal(r.status, 200);
+    }
+    assert.equal(saved.length, 2);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].properties.utm_source, 'igorganapolsky.com');
+    assert.equal(events[0].properties.utm_campaign, 'portfolio');
+    assert.doesNotMatch(JSON.stringify(events), /private|secret|ann@/);
+  });
+});
