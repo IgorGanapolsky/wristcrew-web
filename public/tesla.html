@@ -112,7 +112,7 @@
     .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .field { display: grid; gap: 5px; }
     .field.full { grid-column: 1 / -1; }
-    .field label { font-size: 0.84rem; color: var(--muted); font-weight: 600; min-height: 0; }
+    .field label { font-size: 0.84rem; color: var(--muted); font-weight: 600; }
     .field input, .field select {
       width: 100%; min-width: 0; min-height: 44px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
@@ -263,19 +263,19 @@
         <form id="turnover-form" class="form-grid" novalidate>
           <div class="field">
             <label for="tw-vehicle">Vehicle name</label>
-            <input id="tw-vehicle" name="vehicleName" type="text" value="2025 Model Y Long Range" required />
+            <input id="tw-vehicle" name="vehicleName" type="text" value="2025 Model Y Long Range" />
           </div>
           <div class="field">
             <label for="tw-vin">VIN</label>
-            <input id="tw-vin" name="vin" type="text" value="7SAYGDEE4SF412088" required />
+            <input id="tw-vin" name="vin" type="text" value="7SAYGDEE4SF412088" />
           </div>
           <div class="field">
             <label for="tw-guest">Guest name</label>
-            <input id="tw-guest" name="guestName" type="text" value="Marcus Vance" required />
+            <input id="tw-guest" name="guestName" type="text" value="Marcus Vance" />
           </div>
           <div class="field">
             <label for="tw-trip-id">Turo trip ID</label>
-            <input id="tw-trip-id" name="tripId" type="text" value="TURO-MIA-8492" required />
+            <input id="tw-trip-id" name="tripId" type="text" value="TURO-MIA-8492" />
           </div>
           <div class="field">
             <label for="tw-days">Trip days</label>
@@ -321,7 +321,7 @@
 
         <div class="output-box" aria-live="polite">
           <div class="status-header">
-            <span id="packet-readiness-badge" class="badge blocked">blocked_safety_alert</span>
+            <span id="packet-readiness-badge" class="badge blocked">Blocked: Safety Alert</span>
             <span id="packet-key-meta" style="font-size:0.84rem;color:var(--muted);">Revoke at trip end + 15 min grace | $0.001 cmd | 0 wakes</span>
           </div>
 
@@ -674,11 +674,16 @@
       applyCheckoutUrls(fleetUrl, sprintUrl);
     }).catch(function () {});
 
-    fetch('/api/tesla/status').then(function (r) { return r.json(); }).then(function (s) {
-      if (s && s.checkoutUrl) {
-        applyCheckoutUrls(s.checkoutUrl, null);
-      }
-    }).catch(function () {});
+    var READINESS_LABELS = {
+      ready_for_next_guest: 'Ready for Next Guest',
+      needs_charge_or_service: 'Needs Charge or Service',
+      blocked_safety_alert: 'Blocked: Safety Alert'
+    };
+
+    function optionalNum(id) {
+      var raw = document.getElementById(id).value.trim();
+      return raw === '' ? '' : Number(raw);
+    }
 
     function readTurnoverForm() {
       return {
@@ -686,18 +691,18 @@
         vin: document.getElementById('tw-vin').value,
         guestName: document.getElementById('tw-guest').value,
         tripId: document.getElementById('tw-trip-id').value,
-        tripDays: Number(document.getElementById('tw-days').value),
-        startSocPct: Number(document.getElementById('tw-start-soc').value),
-        endSocPct: Number(document.getElementById('tw-end-soc').value),
-        superchargingUsd: Number(document.getElementById('tw-sc-usd').value),
-        superchargingKwh: Number(document.getElementById('tw-sc-kwh').value),
-        tollUsd: Number(document.getElementById('tw-tolls').value),
-        whPerMile: Number(document.getElementById('tw-wh').value),
+        tripDays: optionalNum('tw-days'),
+        startSocPct: optionalNum('tw-start-soc'),
+        endSocPct: optionalNum('tw-end-soc'),
+        superchargingUsd: optionalNum('tw-sc-usd'),
+        superchargingKwh: optionalNum('tw-sc-kwh'),
+        tollUsd: optionalNum('tw-tolls'),
+        whPerMile: optionalNum('tw-wh'),
         tirePressurePsi: {
-          fl: Number(document.getElementById('tw-psi-fl').value),
-          fr: Number(document.getElementById('tw-psi-fr').value),
-          rl: Number(document.getElementById('tw-psi-rl').value),
-          rr: Number(document.getElementById('tw-psi-rr').value)
+          fl: optionalNum('tw-psi-fl'),
+          fr: optionalNum('tw-psi-fr'),
+          rl: optionalNum('tw-psi-rl'),
+          rr: optionalNum('tw-psi-rr')
         },
         returnAtIso: activeReturnIso
       };
@@ -725,7 +730,7 @@
     function renderPacket(packet) {
       latestPacket = packet;
       var badge = document.getElementById('packet-readiness-badge');
-      badge.textContent = packet.readinessState;
+      badge.textContent = READINESS_LABELS[packet.readinessState] || packet.readinessState;
       badge.className = 'badge ' + (
         packet.readinessState === 'ready_for_next_guest'
           ? 'ready'
@@ -768,17 +773,25 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(readTurnoverForm())
       })
-        .then(function (r) { return r.json(); })
-        .then(function (packet) {
-          if (packet && packet.ok) {
-            renderPacket(packet);
+        .then(function (r) {
+          return r.json().then(function (body) { return { ok: r.ok, body: body }; });
+        })
+        .then(function (res) {
+          if (res.ok && res.body && res.body.ok) {
+            renderPacket(res.body);
             status.textContent = '';
+          } else {
+            status.textContent = 'Invalid turnover input. Check the numbers and try again.';
           }
         })
         .catch(function () {
           status.textContent = 'Could not generate turnover packet right now.';
         });
     }
+
+    document.getElementById('turnover-form').addEventListener('input', function () {
+      activeReturnIso = null;
+    });
 
     document.querySelectorAll('.preset-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -880,11 +893,13 @@
           document.getElementById('fl-tax-saved').textContent = fmtUsd(fl.tradeTaxSavingsUsd);
           document.getElementById('fl-breakeven').textContent = fmtUsd(fl.thirdPartyBreakEvenUsd);
           var routeLabel = fl.bestDispositionRoute === 'third_party_sale'
-            ? 'Recommended: third_party_sale beats dealer trade-in by ' + fmtUsd(fl.dispositionAdvantageUsd) + ' after Florida ' + fl.taxYear + ' tax credit.'
-            : 'Recommended: dealer_trade_in beats or matches 3rd-party sale by ' + fmtUsd(fl.dispositionAdvantageUsd) + ' after Florida ' + fl.taxYear + ' tax credit.';
+            ? 'Recommended: Third-party sale beats dealer trade-in by ' + fmtUsd(fl.dispositionAdvantageUsd) + ' after Florida ' + fl.taxYear + ' tax credit.'
+            : 'Recommended: Dealer trade-in beats or matches third-party sale by ' + fmtUsd(fl.dispositionAdvantageUsd) + ' after Florida ' + fl.taxYear + ' tax credit.';
           document.getElementById('fl-disposition-note').textContent = routeLabel;
         })
-        .catch(function () {});
+        .catch(function () {
+          document.getElementById('fleet-econ-out').textContent = 'Could not load ROI estimate right now. Refresh or adjust values to retry.';
+        });
     }
 
     roiInputs.forEach(function (id) {

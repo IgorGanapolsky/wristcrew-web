@@ -25,14 +25,16 @@ const TURNOVER_READINESS_STATES = Object.freeze({
   READY: 'ready_for_next_guest',
 });
 
+const TURNOVER_READINESS_LABELS = Object.freeze({
+  blocked_safety_alert: 'blocked for safety inspection',
+  needs_charge_or_service: 'needs charging or service',
+  ready_for_next_guest: 'ready for the next guest',
+});
+
 const TURO_TURNOVER_CSV_HEADER = 'trip_id,vehicle,vin,guest,supercharging_usd,tolls_usd,recharge_fee_usd,total_claim_usd,end_soc_pct,readiness_state';
 
 const FL_STATE_TAX_RATE = 0.06;
 const BROWARD_SURTAX_CAP_USD = 5000;
-const BROWARD_SURTAX_TIERS = Object.freeze([
-  Object.freeze({ minYear: 2027, rate: 0.0125 }),
-  Object.freeze({ minYear: 0, rate: 0.01 }),
-]);
 
 const NAIVE_POLLING_BASELINE = Object.freeze({
   signalsPerVehiclePerDay: 180,
@@ -61,13 +63,13 @@ function escapeCsvCell(value) {
 
 function computeFloridaBrowardTax(taxableBaseUsd, taxYear) {
   const base = Math.max(0, taxableBaseUsd);
-  const surtaxTier = BROWARD_SURTAX_TIERS.find((tier) => taxYear >= tier.minYear) || BROWARD_SURTAX_TIERS[BROWARD_SURTAX_TIERS.length - 1];
+  const countySurtaxRate = taxYear >= 2027 ? 0.0125 : 0.01;
   const stateTaxUsd = roundCents(base * FL_STATE_TAX_RATE);
-  const countySurtaxUsd = roundCents(Math.min(base, BROWARD_SURTAX_CAP_USD) * surtaxTier.rate);
+  const countySurtaxUsd = roundCents(Math.min(base, BROWARD_SURTAX_CAP_USD) * countySurtaxRate);
   return {
     taxableBaseUsd: roundCents(base),
     stateTaxRate: FL_STATE_TAX_RATE,
-    countySurtaxRate: surtaxTier.rate,
+    countySurtaxRate,
     countySurtaxCapUsd: BROWARD_SURTAX_CAP_USD,
     stateTaxUsd,
     countySurtaxUsd,
@@ -252,7 +254,7 @@ export function evaluateFleetTelemetryAnomaly(payload = {}) {
   }
   const whPerMile = Number(payload.wh_per_mile ?? payload.whPerMile);
   if (Number.isFinite(whPerMile) && whPerMile > 380) {
-    anomalies.push({ code: 'efficiency_drop', severity: 'medium', detail: `High energy consumption (${whPerMile} Wh/mi) — inspect tires/alignment/HVAC` });
+    anomalies.push({ code: 'efficiency_drop', severity: 'medium', detail: `High energy consumption (${whPerMile} Wh/mi), inspect tires, alignment, or HVAC` });
   }
 
   const turnoverActions = [];
@@ -318,14 +320,10 @@ export function buildTuroTurnoverPacket(input = {}) {
   const returnAtIso = parsedReturn && !Number.isNaN(parsedReturn.getTime()) ? parsedReturn.toISOString() : null;
 
   const telemetry = evaluateFleetTelemetryAnomaly({
-    vehicleId: vin || vehicleName,
-    event: 'turo_trip_end',
     battery_level: endSocPct,
     plugged_in: Boolean(input.pluggedIn),
     tire_pressure_psi: tirePressurePsi,
     ...(whPerMile !== null ? { wh_per_mile: whPerMile } : {}),
-    supercharging_cost_usd: superchargingUsd,
-    toll_cost_usd: tollUsd,
   });
 
   const matchedRechargeTier = endSocPct < startSocPct - 10
@@ -363,11 +361,11 @@ export function buildTuroTurnoverPacket(input = {}) {
     `Battery moved from ${startSocPct}% at start to ${endSocPct}% at return${returnAtIso ? ` on ${returnAtIso}` : ''}.`,
     `Itemized charges include Supercharging ${chargeText}, tolls $${tollUsd.toFixed(2)}, and EV recharge fee $${lowReturnBatteryFeeUsd.toFixed(2)}.`,
     `Total reimbursement claim is $${totalClaimUsd.toFixed(2)}.`,
-    `Vehicle readiness is ${readinessState}, and guest virtual key access revokes at trip end plus 15 min grace.`,
+    `Vehicle status is ${TURNOVER_READINESS_LABELS[readinessState]}, and guest virtual key access revokes at trip end plus 15 min grace.`,
   ];
   if (telemetry.anomalies.length > 0) {
-    const flags = telemetry.anomalies.map((anomaly) => `${anomaly.code} (${anomaly.severity})`).join(', ');
-    summaryLines.push(`Inspection alerts found: ${flags}.`);
+    const flags = telemetry.anomalies.map((anomaly) => `${anomaly.detail} (${anomaly.severity})`).join('; ');
+    summaryLines.push(`Inspection alerts: ${flags}.`);
   }
   const turoClaimSummary = summaryLines.join('\n');
 
@@ -446,10 +444,10 @@ export function evaluateFleetExpansionEconomics(input = {}) {
   });
 
   const monthlyPollingWasteAvoidedUsd = roundCents(
-    Math.max(0, naivePolling.monthlyCostBreakdownUsd.netApi - zeroWake.monthlyCostBreakdownUsd.netApi),
+    naivePolling.monthlyCostBreakdownUsd.netApi - zeroWake.monthlyCostBreakdownUsd.netApi,
   );
   const monthlyGrossPollingWasteAvoidedUsd = roundCents(
-    Math.max(0, naivePolling.monthlyCostBreakdownUsd.grossApi - zeroWake.monthlyCostBreakdownUsd.grossApi),
+    naivePolling.monthlyCostBreakdownUsd.grossApi - zeroWake.monthlyCostBreakdownUsd.grossApi,
   );
 
   const taxWithoutTrade = computeFloridaBrowardTax(purchasePriceUsd + dealerFeesUsd, taxYear);

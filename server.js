@@ -227,7 +227,15 @@ export function createServer({
       let fields;
       try {
         fields = new URLSearchParams(await readBody(req, 4096));
-      } catch {
+      } catch (err) {
+        if (err && err.message === 'payload_too_large') {
+          res.writeHead(413, {
+            'Content-Type': wantsJson ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store',
+            Connection: 'close',
+          });
+          res.end(wantsJson ? JSON.stringify({ ok: false, message: 'Submission too large.' }) : renderSignupResult(false, 'Submission too large.'));
+        }
         return;
       }
       // A field people never see; only scripts fill it in.
@@ -412,27 +420,7 @@ export function createServer({
     }
 
     if (pathname === '/api/tesla/fleet/expansion-roi' && req.method === 'GET') {
-      const queryKeys = [
-        'vehicles',
-        'tripsPerCarPerMonth',
-        'missedReimbursementPerTripUsd',
-        'hoursSavedPerCarPerMonth',
-        'operatorHourlyRateUsd',
-        'purchasePriceUsd',
-        'dealerFeesUsd',
-        'tradeInUsd',
-        'thirdPartyOfferUsd',
-        'taxYear',
-        'monthlyRentalGrossPerCarUsd',
-        'monthlyInsurancePerCarUsd',
-        'monthlyLoanOrLeasePerCarUsd',
-        'monthlyChargingAndMaintenanceUsd',
-      ];
-      const input = {};
-      for (const key of queryKeys) {
-        if (url.searchParams.has(key)) input[key] = url.searchParams.get(key);
-      }
-      const report = evaluateFleetExpansionEconomics(input);
+      const report = evaluateFleetExpansionEconomics(Object.fromEntries(url.searchParams));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(report));
       return;
@@ -442,22 +430,21 @@ export function createServer({
       let raw = '';
       try {
         raw = await readBody(req, 16384);
-      } catch {
-        res.writeHead(413, {
+      } catch (err) {
+        const isTooLarge = err && err.message === 'payload_too_large';
+        res.writeHead(isTooLarge ? 413 : 400, {
           'Content-Type': 'application/json; charset=utf-8',
           'Cache-Control': 'no-store',
           Connection: 'close',
         });
-        res.end(JSON.stringify({ ok: false, error: 'payload_too_large' }));
+        res.end(JSON.stringify({ ok: false, error: isTooLarge ? 'payload_too_large' : 'request_read_error' }));
         return;
       }
       let payload;
       try {
         payload = JSON.parse(raw || '{}');
       } catch {
-        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
-        return;
+        payload = null;
       }
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -475,7 +462,7 @@ export function createServer({
       try {
         raw = await readBody(req, 16384);
       } catch {
-        res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
         res.end(JSON.stringify({ error: 'payload_too_large' }));
         return;
       }
@@ -517,7 +504,7 @@ export function createServer({
       try {
         raw = await readBody(req, 16384);
       } catch {
-        res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
         res.end(JSON.stringify({ error: 'payload_too_large' }));
         return;
       }

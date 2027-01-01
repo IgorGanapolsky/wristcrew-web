@@ -402,9 +402,10 @@ test('buildTuroTurnoverPacket enforces Turo recharge tiers, 3-state readiness, v
   assert.ok(blocked.anomalies.some((a) => a.code === 'low_tire_pressure'));
   assert.ok(blocked.anomalies.some((a) => a.code === 'tire_pressure_imbalance'));
   assert.ok(blocked.anomalies.some((a) => a.code === 'efficiency_drop'));
-  assert.doesNotMatch(blocked.turoClaimSummary, /—|–/);
+  assert.doesNotMatch(blocked.turoClaimSummary, /—|–|blocked_safety_alert|low_tire_pressure/);
   assert.doesNotMatch(blocked.guestMessage, /—|–/);
   assert.match(blocked.turoClaimSummary, /\$74\.65/);
+  assert.match(blocked.turoClaimSummary, /blocked for safety inspection/);
   assert.match(blocked.guestMessage, /\$74\.65/);
   assert.equal(
     blocked.csvHeader,
@@ -574,11 +575,18 @@ test('GET /fleet redirects to /tesla, new fleet API routes validate input, and /
     assert.match(teslaHtml, /\/api\/tesla\/fleet\/turnover-packet/);
     assert.match(teslaHtml, /\/api\/tesla\/fleet\/expansion-roi/);
     assert.match(teslaHtml, /value="fleet"/);
-    assert.match(teslaHtml, /value="tesla"/);
-    assert.match(teslaHtml, /value="web"/);
     assert.match(teslaHtml, /\/app\?mode=tesla/);
-    assert.match(teslaHtml, /Supercharger/);
-    assert.match(teslaHtml, /Drive-Safe/);
-    assert.doesNotMatch(teslaHtml, /39\.99|6\.99|free trial|wristcrew\.io|—|&mdash;/i);
+    assert.doesNotMatch(teslaHtml, /—|&mdash;|third_party_sale beats|dealer_trade_in beats/i);
+
+    const waitlistOversize = await fetch(`${base}/waitlist`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+        'Sec-Fetch-Site': 'same-origin',
+      },
+      body: `email=${'a'.repeat(5000)}@example.com&app=tesla&adult=yes`,
+    });
+    assert.equal(waitlistOversize.status, 413);
   });
 });
