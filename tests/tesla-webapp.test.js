@@ -318,3 +318,49 @@ test('GET /services, /pricing redirect, and /api/offers serve live Wristcrew che
     assert.equal(health.liveCheckoutCount, 3);
   });
 });
+
+test('HTTP 402 agent-buyable endpoints, OpenAPI spec, skill.md, and sales visuals work end-to-end', async () => {
+  await withServer({
+    wristcrewFleetCheckoutUrl: 'https://buy.stripe.com/fleet-demo',
+    wristcrewProCheckoutUrl: 'https://buy.stripe.com/pro-demo',
+    wristcrewConciergeCheckoutUrl: 'https://buy.stripe.com/concierge-demo',
+  }, async (base) => {
+    const openapiRes = await fetch(`${base}/openapi.json`);
+    assert.equal(openapiRes.status, 200);
+    const openapi = await openapiRes.json();
+    assert.equal(openapi.openapi, '3.1.0');
+    assert.ok(openapi.paths['/api/402/checkout']);
+
+    const skillRes = await fetch(`${base}/skill.md`);
+    assert.equal(skillRes.status, 200);
+    const skillMd = await skillRes.text();
+    assert.match(skillMd, /name: wristcrew-commerce/);
+    assert.match(skillMd, /ThumbGate/);
+
+    const wkRes = await fetch(`${base}/.well-known/402.json`);
+    assert.equal(wkRes.status, 200);
+    const wk = await wkRes.json();
+    assert.equal(wk.protocol, 'http-402-stripe-v1');
+    assert.equal(wk.offers.length, 3);
+
+    const checkoutRes = await fetch(`${base}/api/402/checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ offerId: 'conciergeSprint' }),
+    });
+    assert.equal(checkoutRes.status, 402);
+    assert.equal(checkoutRes.headers.get('x-payment-required'), 'true');
+    const challenge = await checkoutRes.json();
+    assert.equal(challenge.error, 'payment_required');
+    assert.equal(challenge.payment.amountUsd, 499);
+    assert.equal(challenge.payment.checkoutUrl, 'https://buy.stripe.com/concierge-demo');
+
+    const heroRes = await fetch(`${base}/assets/wristcrew-autopilot-hero.jpg`);
+    assert.equal(heroRes.status, 200);
+    assert.equal(heroRes.headers.get('content-type'), 'image/jpeg');
+
+    const archRes = await fetch(`${base}/assets/zero-wake-tesla-architecture.jpg`);
+    assert.equal(archRes.status, 200);
+    assert.equal(archRes.headers.get('content-type'), 'image/jpeg');
+  });
+});
