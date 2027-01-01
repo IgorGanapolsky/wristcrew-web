@@ -285,3 +285,36 @@ test('GET /api/tesla/fleet/economics and POST /api/tesla/fleet/telemetry enforce
     assert.ok(direct.anomalies.some((a) => a.code === 'efficiency_drop'));
   });
 });
+
+test('GET /services, /pricing redirect, and /api/offers serve live Wristcrew checkout catalog', async () => {
+  await withServer({
+    wristcrewFleetCheckoutUrl: 'https://buy.stripe.com/fleet-demo',
+    wristcrewProCheckoutUrl: 'https://buy.stripe.com/pro-demo',
+    wristcrewConciergeCheckoutUrl: 'https://buy.stripe.com/concierge-demo',
+  }, async (base) => {
+    const svcRes = await fetch(`${base}/services`);
+    assert.equal(svcRes.status, 200);
+    const html = await svcRes.text();
+    assert.match(html, /Tesla Fleet &amp; Turo Autopilot/);
+    assert.match(html, /\$29/);
+    assert.match(html, /\$499/);
+    assert.match(html, /\$19/);
+
+    const pricingRes = await fetch(`${base}/pricing`, { redirect: 'manual' });
+    assert.equal(pricingRes.status, 302);
+    assert.equal(pricingRes.headers.get('location'), '/services');
+
+    const offersRes = await fetch(`${base}/api/offers`);
+    assert.equal(offersRes.status, 200);
+    const catalog = await offersRes.json();
+    assert.equal(catalog.ok, true);
+    assert.equal(catalog.liveCheckoutCount, 3);
+    assert.equal(catalog.offers.fleetPilot.checkoutUrl, 'https://buy.stripe.com/fleet-demo');
+    assert.equal(catalog.offers.conciergeSprint.checkoutUrl, 'https://buy.stripe.com/concierge-demo');
+    assert.equal(catalog.offers.proPass.checkoutUrl, 'https://buy.stripe.com/pro-demo');
+
+    const health = await (await fetch(`${base}/health`)).json();
+    assert.equal(health.servicesLive, true);
+    assert.equal(health.liveCheckoutCount, 3);
+  });
+});

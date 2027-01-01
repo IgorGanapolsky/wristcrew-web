@@ -3,6 +3,7 @@
 
 ## Key Pages
 - [Home](https://wristcrew.app/)
+- [Services & Founding Plans](https://wristcrew.app/services)
 - [Web App & Tesla 15.4" Supercharger Cockpit](https://wristcrew.app/app)
 - [Wristcrew for Tesla Drivers](https://wristcrew.app/tesla)
 - [Privacy Policy](https://wristcrew.app/privacy)
@@ -12,6 +13,7 @@
 - [Demo code](https://github.com/IgorGanapolsky/wristcrew)
 
 ## Status
+- Live Stripe-backed Wristcrew Services available at https://wristcrew.app/services (Tesla Fleet & Turo Autopilot, 48h Done-For-You Setup Sprint, Wristcrew Pro Founding Pass).
 - Web App preview live at https://wristcrew.app/app (desktop, mobile, and Tesla parked Chromium browser).
-- iPhone and Mac native apps in development. Not on the App Store. Nothing is for sale.
-- Adults 18+ can [join the waitlist](https://wristcrew.app/#waitlist) for iPhone, Mac, Web App, or Tesla. TestFlight invitations are planned.
+- iPhone and Mac native apps in development (not on the App Store yet).
+- Adults 18+ can [join the waitlist](https://wristcrew.app/#waitlist) for iPhone, Mac, Web App, Tesla, or Fleet pilot access. TestFlight invitations are planned.

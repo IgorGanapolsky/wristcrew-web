@@ -488,7 +488,16 @@
       renderProjects();
       renderApprovals();
       renderBgTasks();
-      addMsg('bot', 'Welcome to Wristcrew Web & Tesla 15.4" Cockpit. Tap Approve or Decline on any decision above, open Background tasks below, or ask a question.');
+      var welcomeTier = new URLSearchParams(location.search).get('welcome');
+      if (welcomeTier === 'fleet') {
+        addMsg('bot', 'Payment confirmed — welcome to Wristcrew Tesla Fleet & Turo Autopilot. Igor has received your Stripe receipt and will reach out within 24 hours to connect your vehicles and zero-wake Fleet Telemetry webhooks. You can also email igor+wristcrew@igorganapolsky.com anytime.');
+      } else if (welcomeTier === 'concierge') {
+        addMsg('bot', 'Payment confirmed — your 48-hour Done-For-You Wristcrew Setup Sprint is booked. Email your fleet size or stack priorities to igor+wristcrew@igorganapolsky.com so we start immediately.');
+      } else if (welcomeTier === 'pro') {
+        addMsg('bot', 'Payment confirmed — welcome to Wristcrew Pro Founding Pass. Bookmark this URL on your Tesla screen while parked and reply to your Stripe receipt email for priority TestFlight onboarding.');
+      } else {
+        addMsg('bot', 'Welcome to Wristcrew Web & Tesla 15.4" Cockpit. Tap Approve or Decline on any decision above, open Background tasks below, or ask a question.');
+      }
     })();
   </script>
 </body>
