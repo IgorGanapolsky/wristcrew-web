@@ -21,7 +21,11 @@ import { buildEvent, optedOut, posthogSender } from './analytics.js';
 import { bucketStore, parseSignup, rateLimiter, removeListed } from './waitlist.js';
 import { estimateMarkdownTokens, handleSiteMcpRequest } from './agent-readiness.js';
 import {
+  buildAgent402Catalog,
+  buildAgent402Challenge,
+  buildAgentSkillMarkdown,
   buildOffersCatalog,
+  buildOpenApiSpec,
   buildTeslaOAuthStart,
   buildTeslaStatus,
   estimateFleetApiMonthlyCost,
@@ -120,6 +124,7 @@ export function createServer({
   wristcrewFleetCheckoutUrl = process.env.WRISTCREW_FLEET_CHECKOUT_URL || '',
   wristcrewProCheckoutUrl = process.env.WRISTCREW_PRO_CHECKOUT_URL || '',
   wristcrewConciergeCheckoutUrl = process.env.WRISTCREW_CONCIERGE_CHECKOUT_URL || '',
+  wristcrewGumroadKitUrl = process.env.WRISTCREW_GUMROAD_KIT_URL || '',
 } = {}) {
   const safeClarity = /^[a-zA-Z0-9]{6,20}$/.test(clarityId) ? clarityId : '';
   const count = (req, url, event) => {
@@ -140,7 +145,10 @@ export function createServer({
     WRISTCREW_FLEET_CHECKOUT_URL: wristcrewFleetCheckoutUrl,
     WRISTCREW_PRO_CHECKOUT_URL: wristcrewProCheckoutUrl,
     WRISTCREW_CONCIERGE_CHECKOUT_URL: wristcrewConciergeCheckoutUrl,
+    WRISTCREW_GUMROAD_KIT_URL: wristcrewGumroadKitUrl,
   };
+  const heroJpg = fs.readFileSync(path.join(PUBLIC_DIR, 'assets', 'wristcrew-autopilot-hero.jpg'));
+  const archJpg = fs.readFileSync(path.join(PUBLIC_DIR, 'assets', 'zero-wake-tesla-architecture.jpg'));
   // What's new shares the home page's styles.
   const whatsNewHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'whats-new.html'), 'utf8')
     .replace('<!--STYLE-->', indexHtml.match(/<style>[\s\S]*?<\/style>/)[0]);
@@ -258,6 +266,71 @@ export function createServer({
     if (pathname === '/api/offers' && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(buildOffersCatalog(teslaEnv)));
+      return;
+    }
+
+    if ((pathname === '/api/402/offers' || pathname === '/.well-known/402.json') && req.method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end(JSON.stringify(buildAgent402Catalog(teslaEnv)));
+      return;
+    }
+
+    if (pathname === '/api/402/checkout' && req.method === 'POST') {
+      let body = {};
+      try {
+        const raw = await readBody(req, 8192);
+        body = raw ? JSON.parse(raw) : {};
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const challenge = buildAgent402Challenge(body.offerId, teslaEnv);
+      res.writeHead(challenge.status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Access-Control-Allow-Origin': '*',
+        ...(challenge.status === 402
+          ? { 'X-Payment-Required': 'true', 'X-Payment-Protocol': 'http-402-stripe-v1' }
+          : {}),
+      });
+      res.end(JSON.stringify(challenge));
+      return;
+    }
+
+    if (pathname === '/openapi.json' && req.method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end(JSON.stringify(buildOpenApiSpec()));
+      return;
+    }
+
+    if (pathname === '/skill.md' && req.method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'Cache-Control': 'public, max-age=300',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end(buildAgentSkillMarkdown(teslaEnv));
+      return;
+    }
+
+    if (pathname === '/assets/wristcrew-autopilot-hero.jpg' && ['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
+      res.end(req.method === 'HEAD' ? '' : heroJpg);
+      return;
+    }
+
+    if (pathname === '/assets/zero-wake-tesla-architecture.jpg' && ['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
+      res.end(req.method === 'HEAD' ? '' : archJpg);
       return;
     }
 

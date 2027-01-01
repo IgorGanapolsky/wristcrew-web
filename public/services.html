@@ -87,6 +87,12 @@
     }
     .proof-box h3 { margin: 0 0 6px; font-size: 1.05rem; }
     .proof-box p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .visuals { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin: 22px 0 36px; }
+    .visual-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; }
+    .visual-card img { width: 100%; height: auto; display: block; }
+    .visual-card figcaption { padding: 12px 16px; color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--border); }
+    .agent-strip { background: linear-gradient(135deg, rgba(191, 248, 79, 0.08), rgba(106, 168, 255, 0.08)); border: 1px solid rgba(191, 248, 79, 0.28); border-radius: 20px; padding: 20px 24px; margin-bottom: 42px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    .agent-strip code { background: rgba(0, 0, 0, 0.45); padding: 4px 8px; border-radius: 8px; color: var(--lime); font-size: 0.86rem; }
     footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--muted); font-size: 0.92rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
     @media (max-width: 640px) { .nav-links a:not(.cta) { display: none; } }
   </style>
@@ -106,9 +112,20 @@
 
   <main class="wrap">
     <section class="hero">
-      <span class="pill">Direct Stripe Checkout · Live Onboarding · Zero Hidden Fees</span>
+      <span class="pill">Live Today in Browser · Tesla OAuth Active · Direct Stripe Checkout</span>
       <h1>Wristcrew Services for <span>Tesla Fleets</span> &amp; Autonomous Founders.</h1>
-      <p class="sub">Automate multi-car Turo/EV fleet turnovers without paying per-wake Tesla API traps, deploy a turnkey AI command center in 48 hours, or launch directly on Wristcrew Web &amp; Tesla Supercharger Cockpit today.</p>
+      <p class="sub"><strong>Live today:</strong> Web App (<a href="/app">/app</a>), 15.4&Prime; Tesla Supercharger cockpit (<a href="/tesla">/tesla</a>), zero-wake Fleet Telemetry webhooks, and direct Stripe onboarding. Native iPhone, Apple Watch &amp; Mac apps are in priority TestFlight beta for Founding Pass &amp; Fleet members.</p>
+    </section>
+
+    <section class="visuals" aria-label="Wristcrew visual architecture">
+      <figure class="visual-card">
+        <img src="/assets/wristcrew-autopilot-hero.jpg" alt="Wristcrew Autopilot Kit across Tesla 15.4-inch Supercharger display, iPhone, and Apple Watch Ultra" loading="eager" />
+        <figcaption>Synchronized Parked Tesla Cockpit, iPhone &amp; Apple Watch Ultra approvals, and HTTP 402 agent-buyable commerce.</figcaption>
+      </figure>
+      <figure class="visual-card">
+        <img src="/assets/zero-wake-tesla-architecture.jpg" alt="Zero-wake Tesla Fleet Telemetry architecture showing $0.0001/signal vs $0.02/wake polling margins" loading="lazy" />
+        <figcaption>Zero-wake Fleet Telemetry ($0.0001/signal) vs naive wake polling ($0.02/wake) protected by ThumbGate pre-action gates.</figcaption>
+      </figure>
     </section>
 
     <section id="plans" class="offers" aria-label="Wristcrew service plans">
@@ -130,7 +147,7 @@
           </ul>
         </div>
         <div>
-          <a id="cta-fleet" class="cta full" href="/tesla#tesla-access">Start Fleet Pilot ($29/car/mo) &rarr;</a>
+          <a id="cta-fleet" class="cta full" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo) &rarr;</a>
         </div>
       </article>
 
@@ -152,7 +169,7 @@
           </ul>
         </div>
         <div>
-          <a id="cta-concierge" class="cta secondary full" href="/tesla#tesla-access">Book 48h Setup Sprint ($499) &rarr;</a>
+          <a id="cta-concierge" class="cta secondary full" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499) &rarr;</a>
         </div>
       </article>
 
@@ -174,9 +191,21 @@
           </ul>
         </div>
         <div>
-          <a id="cta-pro" class="cta secondary full" href="/app">Start Wristcrew Pro ($19/mo) &rarr;</a>
+          <a id="cta-pro" class="cta secondary full" href="https://buy.stripe.com/3cI28r4Yk7Dg7xTcGv3sJ16">Start Wristcrew Pro ($19/mo) &rarr;</a>
         </div>
       </article>
+    </section>
+
+    <section class="agent-strip" aria-label="Agent-buyable HTTP 402 endpoints">
+      <div>
+        <strong>Buying from Claude Code, Codex, Kiro, or Antigravity?</strong>
+        <div style="color:var(--muted);font-size:0.9rem;margin-top:4px;">Wristcrew exposes native OpenAPI 3.1 + HTTP 402 agent-buyable discovery protected by ThumbGate spend-gate guidance.</div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="/openapi.json"><code>/openapi.json</code></a>
+        <a href="/skill.md"><code>/skill.md</code></a>
+        <a href="/.well-known/402.json"><code>/.well-known/402.json</code></a>
+      </div>
     </section>
 
     <section class="proof-box" aria-label="Commercial assurances">

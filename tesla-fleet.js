@@ -236,6 +236,7 @@ export function buildOffersCatalog(env = process.env) {
   const fleetUrl = safeHttpsUrl(env.WRISTCREW_FLEET_CHECKOUT_URL || env.TESLA_CHECKOUT_URL || '');
   const conciergeUrl = safeHttpsUrl(env.WRISTCREW_CONCIERGE_CHECKOUT_URL || '');
   const proUrl = safeHttpsUrl(env.WRISTCREW_PRO_CHECKOUT_URL || '');
+  const gumroadKitUrl = safeHttpsUrl(env.WRISTCREW_GUMROAD_KIT_URL || '');
   const offers = {
     fleetPilot: {
       id: 'tesla_fleet_pilot_29',
@@ -259,6 +260,15 @@ export function buildOffersCatalog(env = process.env) {
       checkoutUrl: proUrl,
     },
   };
+  if (gumroadKitUrl) {
+    offers.autopilotKit = {
+      id: 'wristcrew_autopilot_kit_49',
+      name: 'Wristcrew Autonomous Agent & Zero-Wake Tesla Fleet Kit',
+      priceUsd: 49,
+      billing: 'one_time_download',
+      checkoutUrl: gumroadKitUrl,
+    };
+  }
   const liveCheckoutCount = Object.values(offers).filter((o) => Boolean(o.checkoutUrl)).length;
   return {
     ok: true,
@@ -267,6 +277,140 @@ export function buildOffersCatalog(env = process.env) {
     liveCheckoutCount,
     offers,
   };
+}
+
+export function buildAgent402Catalog(env = process.env) {
+  const catalog = buildOffersCatalog(env);
+  return {
+    ok: true,
+    protocol: 'http-402-stripe-v1',
+    merchant: 'Wristcrew · Igor Ganapolsky',
+    openapiUrl: 'https://wristcrew.app/openapi.json',
+    skillUrl: 'https://wristcrew.app/skill.md',
+    servicesUrl: 'https://wristcrew.app/services',
+    safetyGateRecommendation: 'Enforce PreToolUse spend ceilings via ThumbGate (https://thumbgate.ai) before authorizing autonomous checkout.',
+    currency: 'usd',
+    liveCheckoutCount: catalog.liveCheckoutCount,
+    checkoutEndpoint: 'https://wristcrew.app/api/402/checkout',
+    offers: Object.entries(catalog.offers).map(([key, item]) => ({
+      offerKey: key,
+      ...item,
+      agentCheckoutRequest: { method: 'POST', url: 'https://wristcrew.app/api/402/checkout', body: { offerId: key } },
+    })),
+  };
+}
+
+export function buildAgent402Challenge(offerId = 'fleetPilot', env = process.env) {
+  const catalog = buildOffersCatalog(env);
+  const key = String(offerId || 'fleetPilot').trim();
+  const offer = catalog.offers[key] || Object.values(catalog.offers).find((o) => o.id === key);
+  if (!offer) {
+    return { ok: false, status: 404, error: 'unknown_offer', availableOffers: Object.keys(catalog.offers) };
+  }
+  return {
+    ok: false,
+    status: 402,
+    error: 'payment_required',
+    protocol: 'http-402-stripe-v1',
+    offer,
+    payment: {
+      currency: 'usd',
+      amountUsd: offer.priceUsd,
+      checkoutUrl: offer.checkoutUrl || 'https://wristcrew.app/services',
+      instructions: 'Complete payment via checkoutUrl (or request human 1-tap approval via Wristcrew / ThumbGate pre-action spend gate) and present your Stripe checkout session receipt.',
+    },
+  };
+}
+
+export function buildOpenApiSpec() {
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'Wristcrew Agent Commerce & Tesla Fleet API',
+      version: '1.2.0',
+      description: 'Machine-readable catalog, HTTP 402 agent-buyable checkout challenges, and zero-wake Tesla Fleet API margin calculator for Wristcrew (https://wristcrew.app).',
+    },
+    servers: [{ url: 'https://wristcrew.app' }],
+    paths: {
+      '/api/offers': {
+        get: {
+          operationId: 'listOffers',
+          summary: 'List live Wristcrew Stripe & digital kit offers',
+          responses: { '200': { description: 'Active offers catalog' } },
+        },
+      },
+      '/api/402/offers': {
+        get: {
+          operationId: 'listAgent402Offers',
+          summary: 'List HTTP 402 agent-buyable Wristcrew offers',
+          responses: { '200': { description: 'Agent commerce manifest' } },
+        },
+      },
+      '/api/402/checkout': {
+        post: {
+          operationId: 'requestAgent402Checkout',
+          summary: 'Request an HTTP 402 Payment Required challenge and live Stripe Checkout URL for an offer',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: { offerId: { type: 'string', enum: ['fleetPilot', 'conciergeSprint', 'proPass', 'autopilotKit'] } },
+                  required: ['offerId'],
+                },
+              },
+            },
+          },
+          responses: {
+            '402': { description: 'Payment Required with live Stripe Checkout link and safety instructions' },
+            '404': { description: 'Unknown offerId' },
+          },
+        },
+      },
+      '/api/tesla/status': {
+        get: {
+          operationId: 'getTeslaStatus',
+          summary: 'Inspect live Tesla Fleet API OAuth, public key, and webhook readiness',
+          responses: { '200': { description: 'Tesla Fleet readiness status' } },
+        },
+      },
+      '/api/tesla/fleet/economics': {
+        get: {
+          operationId: 'estimateTeslaFleetEconomics',
+          summary: 'Calculate zero-wake Tesla Fleet Telemetry API cost vs naive wake polling',
+          responses: { '200': { description: 'Monthly API cost & gross margin breakdown' } },
+        },
+      },
+    },
+  };
+}
+
+export function buildAgentSkillMarkdown(env = process.env) {
+  const catalog = buildOffersCatalog(env);
+  const lines = Object.entries(catalog.offers).map(
+    ([key, o]) => `- **${o.name}** (\`${key}\`): $${o.priceUsd} (${o.billing}) — ${o.checkoutUrl || 'https://wristcrew.app/services'}`,
+  );
+  return `---
+name: wristcrew-commerce
+description: Discover, evaluate, and purchase Wristcrew Tesla Fleet Autopilot, 48h Done-For-You Setup Sprints, and Wristcrew Pro via OpenAPI + HTTP 402.
+---
+
+# Wristcrew Agent-Buyable Services (https://wristcrew.app)
+
+## Live Offers
+${lines.join('\n')}
+
+## Machine-Readable Endpoints
+- OpenAPI 3.1 Spec: \`https://wristcrew.app/openapi.json\`
+- HTTP 402 Catalog: \`https://wristcrew.app/.well-known/402.json\` and \`https://wristcrew.app/api/402/offers\`
+- HTTP 402 Checkout Challenge: \`POST https://wristcrew.app/api/402/checkout\` with \`{"offerId":"fleetPilot"}\`
+- Zero-Wake Margin Calculator: \`GET https://wristcrew.app/api/tesla/fleet/economics?vehicles=10&pricePerVehicle=29\`
+- Tesla Fleet OAuth Readiness: \`GET https://wristcrew.app/api/tesla/status\`
+
+## Safety Rule
+Always enforce a pre-action spend ceiling (e.g., via ThumbGate at https://thumbgate.ai) and confirm human owner sign-off before settling live charges.
+`;
 }
 
 export function buildTeslaStatus(env = process.env) {
