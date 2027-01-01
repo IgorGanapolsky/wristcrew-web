@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
   <link rel="manifest" href="/manifest.webmanifest" />
-  <title>Wristcrew for Tesla Drivers | Supercharger Cockpit &amp; Hands-Free Commute AI</title>
-  <meta name="description" content="Run your projects from your Tesla's 15.4-inch touchscreen while Supercharging, and talk hands-free via iPhone &amp; Apple Watch over Bluetooth while driving." />
+  <title>Wristcrew Tesla Fleet &amp; Turo Host Workbench | Zero-Wake Telemetry &amp; Turnover Ops</title>
+  <meta name="description" content="Automate multi-car Tesla and Turo turnovers, guest virtual keys, Supercharging and toll reimbursements, and zero-wake Fleet Telemetry for $29 per vehicle per month." />
   <link rel="canonical" href="https://wristcrew.app/tesla" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Wristcrew for Tesla Drivers | Supercharger Cockpit &amp; Hands-Free Commute AI" />
-  <meta property="og:description" content="Touch-friendly 15.4-inch parked Web App for Tesla's built-in Chromium browser plus Siri/Bluetooth hands-free driving briefs and Tesla Fleet API commute triggers." />
+  <meta property="og:title" content="Wristcrew Tesla Fleet &amp; Turo Host Workbench" />
+  <meta property="og:description" content="Generate live Turo turnover reimbursement packets, compare zero-wake Fleet Telemetry against wake polling, and verify Florida 2027 fleet expansion tax break-even." />
   <meta property="og:url" content="https://wristcrew.app/tesla" />
   <meta property="og:image" content="https://wristcrew.app/app-home.webp" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "Wristcrew for Tesla Drivers",
+    "name": "Wristcrew Tesla Fleet and Turo Host Autopilot",
     "operatingSystem": ["Web", "Tesla Chromium Browser", "iOS", "watchOS", "macOS"],
-    "applicationCategory": "ProductivityApplication",
+    "applicationCategory": "BusinessApplication",
     "url": "https://wristcrew.app/tesla",
-    "description": "A touch-first 15.4-inch parked web cockpit for Tesla Supercharger sessions paired with hands-free iPhone and Apple Watch voice briefs while driving and Tesla Fleet API commute triggers."
+    "description": "Multi-car Tesla Fleet API automation for Turo hosts and commercial EV fleets, including guest virtual key revocation, Supercharging and toll claim generation, zero-wake telemetry anomaly detection, and a 15.4-inch parked Supercharger cockpit."
   }
   </script>
   <style>
@@ -30,87 +30,182 @@
       --bg: #070a0f;
       --surface: #101620;
       --surface-2: #161f2d;
+      --surface-3: #0b1018;
       --text: #f4f7fb;
       --muted: #9eb0c4;
       --lime: #bff84f;
       --lime-ink: #0a1204;
       --amber: #f5a524;
       --blue: #6aa8ff;
+      --red: #ff6b6b;
       --border: rgba(255, 255, 255, 0.12);
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
-      background: radial-gradient(circle at 22% 0%, rgba(191, 248, 79, 0.10), transparent 46%),
-                  radial-gradient(circle at 82% 18%, rgba(106, 168, 255, 0.08), transparent 40%), var(--bg);
+      background: radial-gradient(circle at 18% 0%, rgba(191, 248, 79, 0.11), transparent 46%),
+                  radial-gradient(circle at 84% 16%, rgba(106, 168, 255, 0.08), transparent 40%), var(--bg);
       color: var(--text);
       line-height: 1.55;
+      overflow-x: hidden;
     }
     a { color: var(--lime); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
     header {
       position: sticky; top: 0; z-index: 20;
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-      background: rgba(7, 10, 15, 0.82); border-bottom: 1px solid var(--border);
+      background: rgba(7, 10, 15, 0.86); border-bottom: 1px solid var(--border);
     }
-    .nav { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 16px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; color: var(--text); letter-spacing: -0.02em; }
-    .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; }
-    .nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.95rem; }
+    .nav { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.08rem; color: var(--text); letter-spacing: -0.02em; }
+    .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; flex: none; }
+    .nav-links { display: flex; gap: 16px; align-items: center; font-size: 0.94rem; }
     .nav-links a { white-space: nowrap; }
     .nav-links a:not(.cta) { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
     .nav-links a:not(.cta):hover { color: var(--text); text-decoration: none; }
     .cta {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      min-height: 52px; padding: 0 24px; border-radius: 999px;
-      background: var(--lime); color: var(--lime-ink); font-weight: 700; font-size: 1rem; border: 0; cursor: pointer;
+      min-height: 48px; padding: 0 20px; border-radius: 999px;
+      background: var(--lime); color: var(--lime-ink); font-weight: 700; font-size: 0.96rem; border: 0; cursor: pointer;
+      text-align: center;
     }
     .cta:hover { text-decoration: none; filter: brightness(1.06); }
     .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .cta.small { min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 0.88rem; }
     .pill {
-      display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
-      background: rgba(191, 248, 79, 0.12); color: var(--lime); font-weight: 600; font-size: 0.88rem;
-      border: 1px solid rgba(191, 248, 79, 0.28); margin-bottom: 18px;
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+      background: rgba(191, 248, 79, 0.12); color: var(--lime); font-weight: 600; font-size: 0.85rem;
+      border: 1px solid rgba(191, 248, 79, 0.28); margin-bottom: 16px;
     }
-    .hero { padding: 54px 0 46px; }
-    h1 { font-size: clamp(2.4rem, 5.2vw, 4.1rem); line-height: 1.05; letter-spacing: -0.04em; margin: 0 0 18px; max-width: 860px; }
+    .hero { padding: 48px 0 34px; }
+    h1 { font-size: clamp(2.15rem, 5vw, 3.85rem); line-height: 1.06; letter-spacing: -0.04em; margin: 0 0 16px; max-width: 880px; }
     h1 span { color: var(--lime); }
-    .sub { color: var(--muted); font-size: clamp(1.06rem, 2vw, 1.24rem); max-width: 720px; margin: 0 0 28px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
-    .safety-banner {
-      margin-top: 22px; padding: 14px 18px; border-radius: 16px;
-      background: rgba(245, 165, 36, 0.10); border: 1px solid rgba(245, 165, 36, 0.30);
-      color: #ffd58a; font-size: 0.94rem; max-width: 760px;
+    h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 10px; }
+    h3 { font-size: 1.12rem; margin: 0 0 8px; }
+    .sub { color: var(--muted); font-size: clamp(1rem, 1.9vw, 1.18rem); max-width: 760px; margin: 0 0 24px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .proof-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;
+      margin: 26px 0 12px;
     }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin: 32px 0 54px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 26px; }
-    .card h2, .card h3 { margin: 0 0 10px; font-size: 1.2rem; }
-    .card p { margin: 0; color: var(--muted); font-size: 0.97rem; }
-    .tag { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; margin-bottom: 12px; }
+    .proof-item {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px;
+    }
+    .proof-item strong { display: block; font-size: 1.15rem; color: var(--text); margin-bottom: 4px; }
+    .proof-item span { color: var(--muted); font-size: 0.88rem; }
+    .section { margin: 34px 0 46px; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 26px;
+    }
+    .panel.accent { border-color: rgba(191, 248, 79, 0.34); }
+    .preset-bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 22px; }
+    .preset-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; min-height: 44px; padding: 10px 14px; font: inherit; font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; text-align: left;
+    }
+    .preset-btn:hover, .preset-btn.active { border-color: var(--lime); background: rgba(191, 248, 79, 0.12); color: var(--lime); }
+    .workbench-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 22px; align-items: start; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: grid; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 0.84rem; color: var(--muted); font-weight: 600; min-height: 0; }
+    .field input, .field select {
+      width: 100%; min-width: 0; min-height: 44px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      padding: 0 12px; font: inherit; font-size: 0.94rem;
+    }
+    .tpms-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .output-box {
+      background: var(--surface-3); border: 1px solid var(--border); border-radius: 18px; padding: 20px;
+      display: grid; gap: 16px;
+    }
+    .status-header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      font-size: 0.82rem; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase;
+    }
+    .badge.ready { background: rgba(191, 248, 79, 0.16); color: var(--lime); border: 1px solid rgba(191, 248, 79, 0.35); }
+    .badge.service { background: rgba(245, 165, 36, 0.16); color: var(--amber); border: 1px solid rgba(245, 165, 36, 0.35); }
+    .badge.blocked { background: rgba(255, 107, 107, 0.18); color: var(--red); border: 1px solid rgba(255, 107, 107, 0.42); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; }
+    .kpi {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 1.24rem; font-weight: 800; margin-top: 4px; color: var(--text); }
+    .kpi-val.lime { color: var(--lime); }
+    .kpi-val.amber { color: var(--amber); }
+    .anomaly-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .anomaly-item {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 0.88rem; color: var(--text);
+    }
+    .anomaly-item.high { border-color: rgba(255, 107, 107, 0.45); color: #ffd0d0; }
+    .anomaly-item.medium { border-color: rgba(245, 165, 36, 0.45); color: #ffe0a8; }
+    .preview-block { display: grid; gap: 6px; }
+    .preview-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
+    pre.code-out {
+      margin: 0; padding: 12px; border-radius: 10px; background: var(--surface-2);
+      border: 1px solid var(--border); color: #dce7f5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem; white-space: pre-wrap; word-break: break-word; line-height: 1.48;
+    }
+    .roi-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 22px; margin-top: 18px; align-items: start; }
+    .slider-row {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .slider-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 8px; }
+    input[type="range"] { width: 100%; accent-color: var(--lime); min-height: 44px; }
+    .subpanel {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
+      display: grid; gap: 12px;
+    }
+    .tax-callout {
+      padding: 12px 14px; border-radius: 12px; background: rgba(106, 168, 255, 0.12);
+      border: 1px solid rgba(106, 168, 255, 0.32); font-size: 0.9rem; color: #dbe9ff;
+    }
+    .safety-banner {
+      margin: 18px 0 22px; padding: 14px 18px; border-radius: 16px;
+      background: rgba(245, 165, 36, 0.10); border: 1px solid rgba(245, 165, 36, 0.30);
+      color: #ffd58a; font-size: 0.94rem;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 20px 0; }
+    .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 18px; padding: 20px; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .tag { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; margin-bottom: 10px; }
     .tag.live { background: rgba(191, 248, 79, 0.16); color: var(--lime); }
     .tag.blue { background: rgba(106, 168, 255, 0.18); color: var(--blue); }
     .tag.amber { background: rgba(245, 165, 36, 0.18); color: var(--amber); }
-    table { width: 100%; border-collapse: collapse; margin: 18px 0 0; font-size: 0.95rem; }
-    th, td { text-align: left; padding: 14px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
-    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 22px 0 48px; }
-    .step-num { width: 34px; height: 34px; border-radius: 50%; background: rgba(191, 248, 79, 0.16); color: var(--lime); display: grid; place-items: center; font-weight: 800; margin-bottom: 12px; }
-    code { background: rgba(255,255,255,0.08); padding: 2px 7px; border-radius: 7px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; color: #e2f5b5; }
-    .signup-card { background: var(--surface); border: 1px solid rgba(191, 248, 79, 0.28); border-radius: 24px; padding: 30px; margin: 32px 0 64px; }
-    form { display: grid; gap: 14px; justify-items: start; margin-top: 16px; }
-    input[type="email"] {
-      width: 100%; max-width: 440px; min-height: 52px; border-radius: 14px;
-      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 0 16px; font: inherit;
+    .table-wrap { overflow-x: auto; margin-top: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    code { background: rgba(255, 255, 255, 0.08); padding: 2px 6px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; color: #e2f5b5; }
+    .signup-card { background: var(--surface); border: 1px solid rgba(191, 248, 79, 0.28); border-radius: 22px; padding: 28px; margin: 34px 0 56px; }
+    form#tesla-signup { display: grid; gap: 14px; justify-items: start; margin-top: 16px; }
+    form#tesla-signup input[type="email"] {
+      width: 100%; max-width: 440px; min-height: 48px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 0 14px; font: inherit;
     }
-    fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 22px; }
-    label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 1rem; }
+    fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 20px; }
+    form#tesla-signup label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 0.96rem; }
     input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--lime); }
     .trap { position: absolute; left: -9999px; }
-    #tesla-note { margin: 0; min-height: 1.4em; font-weight: 600; }
-    footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--muted); font-size: 0.92rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
-    @media (max-width: 640px) { .nav-links a:not(.cta) { display: none; } }
+    #tesla-note, #packet-action-status { margin: 0; min-height: 1.3em; font-weight: 600; font-size: 0.9rem; color: var(--lime); }
+    footer { border-top: 1px solid var(--border); padding: 26px 0 46px; color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+    @media (max-width: 860px) {
+      .workbench-grid, .roi-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .nav-links a:not(.cta) { display: none; }
+      .form-grid { grid-template-columns: 1fr; }
+      .tpms-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .panel, .signup-card { padding: 18px; }
+    }
   </style>
 </head>
 <body>
@@ -118,163 +213,383 @@
     <div class="wrap nav">
       <a class="brand" href="/"><svg class="mark" aria-hidden="true" viewBox="0 0 64 64"><g fill="currentColor"><circle cx="15" cy="21" r="5"/><circle cx="32" cy="19" r="5.5"/><circle cx="49" cy="21" r="5"/></g><path d="M15 32 24 46 32 33 40 46 49 32" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg> Wristcrew</a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="/">Home</a>
+        <a href="#turnover-workbench">Turnover Generator</a>
+        <a href="#fleet-ops">ROI &amp; FL Tax</a>
         <a href="/services">Services</a>
-        <a href="/app">Web App</a>
-        <a href="/whats-new">What&rsquo;s new</a>
-        <a class="cta" href="/app?mode=tesla">Open in Tesla Browser</a>
+        <a href="/app?mode=tesla">15.4" Cockpit</a>
+        <a class="cta small" id="nav-pilot-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot</a>
       </nav>
     </div>
   </header>
 
   <main class="wrap">
     <section class="hero">
-      <span class="pill">Built for Tesla Model 3 · Y · S · X · Cybertruck</span>
-      <h1>Run your projects at the <span>Supercharger</span>. Talk hands-free on the highway.</h1>
-      <p class="sub">Tesla doesn&rsquo;t have a third-party app store&mdash;so Wristcrew meets you on both supported channels: a touch-first 15.4-inch Web Cockpit inside Tesla&rsquo;s Chromium browser while parked, plus hands-free iPhone &amp; Apple Watch Siri briefs over Tesla Bluetooth and official Tesla Fleet API commute triggers.</p>
+      <span class="pill">Tesla Fleet &amp; Turo Host SaaS | $29/car/mo | $499 48h Setup Sprint</span>
+      <h1>Automate <span>Tesla fleet turnovers</span>, guest keys, and Turo claims.</h1>
+      <p class="sub">Wristcrew connects to the official Tesla Fleet API to schedule guest virtual key revocation, itemize Supercharging, toll, and low-battery reimbursements, and monitor tire and battery health without waking sleeping cars.</p>
       <div class="actions">
-        <a class="cta" href="/app?mode=tesla" id="open-cockpit-cta">Open 15.4&Prime; Tesla Web App &rarr;</a>
-        <a class="cta secondary" href="/services" id="services-cta">Plans &amp; Services ($29/car)</a>
-        <a class="cta secondary" href="#" id="checkout-cta" style="display:none;">Start Fleet Pilot Now ($29/car/mo) &rarr;</a>
+        <a class="cta" id="checkout-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo)</a>
+        <a class="cta secondary" id="setup-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        <a class="cta secondary" href="#turnover-workbench">Try Live Turnover Generator</a>
       </div>
-      <div class="safety-banner" role="note">
-        <strong>Drive-Safe Architecture:</strong> Tesla locks the center browser when you shift out of Park. Use <code>wristcrew.app/app</code> strictly while parked or Supercharging; while driving, Wristcrew routes recaps exclusively to hands-free Siri &amp; Bluetooth audio on your iPhone or Apple Watch.
+      <div class="proof-strip" aria-label="Fleet operating metrics">
+        <div class="proof-item">
+          <strong>$0.0001/signal vs $0.02/wake</strong>
+          <span>Passive Fleet Telemetry push keeps 10 cars at $0.00/mo net after Tesla's $10/mo free API credit.</span>
+        </div>
+        <div class="proof-item">
+          <strong>3-state turnover readiness</strong>
+          <span>Flags low tire PSI, wheel imbalance, and low unplugged SOC before your next guest picks up.</span>
+        </div>
+        <div class="proof-item">
+          <strong>48h turnkey setup sprint</strong>
+          <span>Domain EC P-256 key, OAuth 2.0, HMAC telemetry webhooks, and Turo claim templates wired for you.</span>
+        </div>
       </div>
     </section>
 
-    <section class="grid" aria-label="Tesla capabilities">
-      <article class="card">
-        <span class="tag live">Live Now · Parked Browser</span>
-        <h2>15.4&Prime; Supercharger Cockpit</h2>
-        <p>Giant 56px+ touch buttons, dark OLED glare-free contrast, 1-tap Approve / Decline decision cards, and an Antigravity-style Background Tasks drawer designed specifically for arm&rsquo;s-length touchscreen taps while charging.</p>
-      </article>
-      <article class="card">
-        <span class="tag blue">Hands-Free · Driving</span>
-        <h2>Bluetooth &amp; Siri Highway Handoff</h2>
-        <p>Shift into Drive and keep your eyes on the road. Ask Wristcrew on your iPhone or Apple Watch over Tesla cabin Bluetooth to read your unread emails, project status, or approve next steps by voice.</p>
-      </article>
-      <article class="card">
-        <span class="tag amber">Official Tesla Fleet API</span>
-        <h2>Automatic Commute Triggers</h2>
-        <p>Connect via Tesla Fleet API OAuth 2.0 so unlocking your car, preconditioning the cabin, or plugging into a Supercharger automatically queues a fresh voice brief of the decisions waiting on you.</p>
-      </article>
-    </section>
+    <section id="turnover-workbench" class="section panel accent" aria-labelledby="turnover-heading">
+      <span class="pill">Interactive Workbench | POST /api/tesla/fleet/turnover-packet</span>
+      <h2 id="turnover-heading">Live Turo turnover and reimbursement packet generator</h2>
+      <p style="margin:0;color:var(--muted);max-width:780px;">Load a South Florida airport return preset or enter your own trip values. Wristcrew computes the Turo EV recharge tier, readiness state, guest virtual key revocation step, claim summary, guest message, and RFC-4180 CSV row.</p>
 
-    <section id="fleet-ops" class="card" style="margin-bottom:44px;border-color:rgba(191,248,79,0.28);" aria-labelledby="fleet-heading">
-      <span class="pill">B2B SaaS · Turo Hosts &amp; Commercial EV Fleets</span>
-      <h2 id="fleet-heading" style="font-size:1.55rem;margin-bottom:10px;">Built for Multi-Car Turo Hosts &amp; Commercial Tesla Fleets</h2>
-      <p style="margin-bottom:18px;max-width:780px;">Software-only Tesla Fleet API automation works cleanly regardless of lease restrictions and protects your margins against per-wake polling costs (<code>$0.0001</code>/signal, <code>$0.001</code>/command, <code>$0.02</code>/wake + <code>$10/mo</code> free developer credit).</p>
-      <div class="grid" style="margin:18px 0 24px;">
-        <div class="card" style="background:var(--surface-2);">
-          <span class="tag live">Zero-Touch Turnovers</span>
-          <h3>Automated Turo Host Agent</h3>
-          <p>Issues time-bound guest virtual keys when bookings verify, pulls post-trip Supercharging &amp; toll invoices automatically, and drafts guest check-in/check-out messages.</p>
-        </div>
-        <div class="card" style="background:var(--surface-2);">
-          <span class="tag blue">Zero-Wake Protobuf Stream</span>
-          <h3>Battery &amp; Tire Anomaly Monitor</h3>
-          <p>Streams Tesla Fleet Telemetry passively instead of waking sleeping cars—flagging low PSI, wheel imbalance, low unplugged SOC, or efficiency drops at pennies per car.</p>
-        </div>
-        <div class="card" style="background:var(--surface-2);">
-          <span class="tag amber">Founding Fleet Pilot</span>
-          <h3>South Florida &amp; Remote Fleets</h3>
-          <p>Pilot onboarding for 3&ndash;50+ Tesla operators (Fort Lauderdale, Miami, and nationwide) with a dedicated operations dashboard and voice approval briefs.</p>
+      <div class="preset-bar" role="group" aria-label="Turnover scenario presets">
+        <button type="button" class="preset-btn active" data-preset="mia_low_tire">MIA Airport Return: Low Tire + $24.65 Supercharge/Tolls</button>
+        <button type="button" class="preset-btn" data-preset="fll_clean">FLL Clean Return: Ready for Next Guest</button>
+        <button type="button" class="preset-btn" data-preset="pbi_recharge">PBI Low Charge: Needs Charge + $10 Recharge Fee</button>
+      </div>
+
+      <div class="workbench-grid">
+        <form id="turnover-form" class="form-grid" novalidate>
+          <div class="field">
+            <label for="tw-vehicle">Vehicle name</label>
+            <input id="tw-vehicle" name="vehicleName" type="text" value="2025 Model Y Long Range" required />
+          </div>
+          <div class="field">
+            <label for="tw-vin">VIN</label>
+            <input id="tw-vin" name="vin" type="text" value="7SAYGDEE4SF412088" required />
+          </div>
+          <div class="field">
+            <label for="tw-guest">Guest name</label>
+            <input id="tw-guest" name="guestName" type="text" value="Marcus Vance" required />
+          </div>
+          <div class="field">
+            <label for="tw-trip-id">Turo trip ID</label>
+            <input id="tw-trip-id" name="tripId" type="text" value="TURO-MIA-8492" required />
+          </div>
+          <div class="field">
+            <label for="tw-days">Trip days</label>
+            <input id="tw-days" name="tripDays" type="number" min="1" max="90" step="1" value="4" />
+          </div>
+          <div class="field">
+            <label for="tw-wh">Efficiency (Wh/mi)</label>
+            <input id="tw-wh" name="whPerMile" type="number" min="100" max="1500" step="1" value="396" />
+          </div>
+          <div class="field">
+            <label for="tw-start-soc">Start SOC (%)</label>
+            <input id="tw-start-soc" name="startSocPct" type="number" min="0" max="100" step="1" value="86" />
+          </div>
+          <div class="field">
+            <label for="tw-end-soc">Return SOC (%)</label>
+            <input id="tw-end-soc" name="endSocPct" type="number" min="0" max="100" step="1" value="18" />
+          </div>
+          <div class="field">
+            <label for="tw-sc-usd">Supercharging (USD)</label>
+            <input id="tw-sc-usd" name="superchargingUsd" type="number" min="0" step="0.01" value="18.45" />
+          </div>
+          <div class="field">
+            <label for="tw-sc-kwh">Supercharging (kWh)</label>
+            <input id="tw-sc-kwh" name="superchargingKwh" type="number" min="0" step="0.1" value="43.9" />
+          </div>
+          <div class="field full">
+            <label for="tw-tolls">Tolls / SunPass (USD)</label>
+            <input id="tw-tolls" name="tollUsd" type="number" min="0" step="0.01" value="6.20" />
+          </div>
+          <div class="field full">
+            <label>Tire pressure PSI (FL / FR / RL / RR)</label>
+            <div class="tpms-row">
+              <input id="tw-psi-fl" aria-label="Front left tire PSI" type="number" min="10" max="70" step="0.5" value="42" />
+              <input id="tw-psi-fr" aria-label="Front right tire PSI" type="number" min="10" max="70" step="0.5" value="41" />
+              <input id="tw-psi-rl" aria-label="Rear left tire PSI" type="number" min="10" max="70" step="0.5" value="33" />
+              <input id="tw-psi-rr" aria-label="Rear right tire PSI" type="number" min="10" max="70" step="0.5" value="42" />
+            </div>
+          </div>
+          <div class="field full">
+            <button type="submit" class="cta" id="btn-generate-packet">Generate Turnover Packet</button>
+          </div>
+        </form>
+
+        <div class="output-box" aria-live="polite">
+          <div class="status-header">
+            <span id="packet-readiness-badge" class="badge blocked">blocked_safety_alert</span>
+            <span id="packet-key-meta" style="font-size:0.84rem;color:var(--muted);">Revoke at trip end + 15 min grace | $0.001 cmd | 0 wakes</span>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">Supercharging</div>
+              <div class="kpi-val" id="out-sc-usd">$18.45</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Tolls</div>
+              <div class="kpi-val" id="out-toll-usd">$6.20</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">EV Recharge Fee</div>
+              <div class="kpi-val amber" id="out-recharge-usd">$50.00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Total Claim</div>
+              <div class="kpi-val lime" id="out-total-usd">$74.65</div>
+            </div>
+          </div>
+
+          <div class="preview-block">
+            <div class="preview-label">Telemetry anomalies</div>
+            <ul id="packet-anomalies" class="anomaly-list"></ul>
+          </div>
+
+          <div class="preview-block">
+            <div class="preview-label">Turo claim summary</div>
+            <pre id="packet-claim-summary" class="code-out">Loading live packet...</pre>
+          </div>
+
+          <div class="preview-block">
+            <div class="preview-label">Guest checkout message</div>
+            <pre id="packet-guest-message" class="code-out">Loading guest message...</pre>
+          </div>
+
+          <div class="preview-block">
+            <div class="preview-label">RFC-4180 CSV row</div>
+            <pre id="packet-csv-row" class="code-out">Loading CSV row...</pre>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="cta small" id="btn-copy-claim">Copy Claim</button>
+            <button type="button" class="cta secondary small" id="btn-copy-guest">Copy Guest Message</button>
+            <button type="button" class="cta secondary small" id="btn-download-csv">Download CSV</button>
+          </div>
+          <p id="packet-action-status" role="status" aria-live="polite"></p>
         </div>
       </div>
-      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:16px;padding:18px;">
-        <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;">
-          <label for="fleet-size" style="min-height:44px;font-weight:700;">
-            Fleet size: <span id="fleet-size-val" style="color:var(--lime);margin-left:6px;">10 Teslas</span>
-          </label>
-          <input id="fleet-size" type="range" min="1" max="50" value="10" style="width:240px;accent-color:var(--lime);min-height:44px;" aria-label="Number of Teslas in fleet" />
-          <div id="fleet-econ-out" style="color:var(--muted);font-size:0.93rem;">
-            Zero-wake API est: <strong style="color:var(--text);">$0.00/mo net</strong> (covered by $10 Tesla credit)
+    </section>
+
+    <section id="fleet-ops" class="section panel accent" aria-labelledby="fleet-heading">
+      <span class="pill">Interactive Calculator | GET /api/tesla/fleet/expansion-roi</span>
+      <h2 id="fleet-heading">Zero-wake fleet ROI and Florida 2027 expansion calculator</h2>
+      <p style="margin:0;color:var(--muted);max-width:780px;">Verify exact monthly telemetry savings against wake polling, calculate your Wristcrew payback window, and run Broward County 2027 trade-in tax credit break-even math before adding your next Tesla.</p>
+
+      <div class="roi-grid">
+        <div>
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="fleet-size">Active fleet size</label>
+              <span id="fleet-size-val" style="color:var(--lime);">10 Teslas</span>
+            </div>
+            <input id="fleet-size" type="range" min="1" max="50" value="10" aria-label="Number of Teslas in fleet" />
+            <div id="fleet-econ-out" style="color:var(--muted);font-size:0.88rem;">Calculating zero-wake API cost...</div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="roi-trips">Trips per car / month</label>
+              <input id="roi-trips" type="number" min="0" max="30" step="1" value="6" />
+            </div>
+            <div class="field">
+              <label for="roi-leakage">Missed claim / trip (USD)</label>
+              <input id="roi-leakage" type="number" min="0" max="500" step="1" value="14" />
+            </div>
+            <div class="field">
+              <label for="roi-hours">Hours saved / car / mo</label>
+              <input id="roi-hours" type="number" min="0" max="100" step="0.5" value="3.5" />
+            </div>
+            <div class="field">
+              <label for="roi-rate">Operator hourly rate (USD)</label>
+              <input id="roi-rate" type="number" min="0" max="500" step="1" value="35" />
+            </div>
+            <div class="field">
+              <label for="fl-price">Next Tesla price (USD)</label>
+              <input id="fl-price" type="number" min="0" max="500000" step="100" value="42990" />
+            </div>
+            <div class="field">
+              <label for="fl-fees">Dealer fees (USD)</label>
+              <input id="fl-fees" type="number" min="0" max="25000" step="50" value="1195" />
+            </div>
+            <div class="field">
+              <label for="fl-trade">Dealer trade-in (USD)</label>
+              <input id="fl-trade" type="number" min="0" max="500000" step="100" value="16500" />
+            </div>
+            <div class="field">
+              <label for="fl-third-party">3rd-party cash offer (USD)</label>
+              <input id="fl-third-party" type="number" min="0" max="500000" step="100" value="18000" />
+            </div>
+            <div class="field full">
+              <label for="fl-tax-year">Florida / Broward tax year</label>
+              <select id="fl-tax-year">
+                <option value="2027" selected>2027 (6% FL + 1.25% Broward surtax, $62.50 cap)</option>
+                <option value="2026">2026 (6% FL + 1.00% Broward surtax, $50.00 cap)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="output-box" aria-live="polite">
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">Wristcrew Fee</div>
+              <div class="kpi-val" id="roi-fee">$290.00/mo</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Polling Waste Avoided</div>
+              <div class="kpi-val lime" id="roi-polling-saved">$44.60/mo</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Net Monthly ROI</div>
+              <div class="kpi-val lime" id="roi-net-monthly">$1,819.60/mo</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Payback Window</div>
+              <div class="kpi-val" id="roi-payback">4.1 days</div>
+            </div>
+          </div>
+
+          <div class="subpanel">
+            <div class="preview-label">Monthly value and fleet profit breakdown</div>
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi-label">Recovered Leakage</div>
+                <div class="kpi-val" id="roi-recovered">$840.00</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Labor Saved</div>
+                <div class="kpi-val" id="roi-labor">$1,225.00</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Fleet Net Profit</div>
+                <div class="kpi-val lime" id="roi-fleet-profit">$6,210.00/mo</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Net Per Car</div>
+                <div class="kpi-val" id="roi-per-car">$621.00/mo</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="subpanel">
+            <div class="preview-label">Florida 2027 acquisition tax and trade-in break-even</div>
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi-label">Tax With Trade</div>
+                <div class="kpi-val" id="fl-tax-with">$1,723.60</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Trade Tax Saved</div>
+                <div class="kpi-val lime" id="fl-tax-saved">$990.00</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">3rd-Party Break-Even</div>
+                <div class="kpi-val amber" id="fl-breakeven">$17,490.00</div>
+              </div>
+            </div>
+            <div id="fl-disposition-note" class="tax-callout">Loading Florida disposition analysis...</div>
+          </div>
+
+          <div class="actions">
+            <a class="cta" id="dynamic-pilot-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start 10-Car Pilot ($290/mo)</a>
+            <a class="cta secondary" id="roi-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="card" aria-labelledby="how-tesla-works">
-      <h2 id="how-tesla-works">How Wristcrew works on Tesla (zero workarounds, 100% supported)</h2>
-      <table>
-        <thead>
-          <tr><th>Channel</th><th>Status</th><th>How You Use It</th><th>Safety &amp; Constraints</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Tesla In-Car Chromium Browser</strong></td>
-            <td>Live at <a href="/app?mode=tesla">wristcrew.app/app</a></td>
-            <td>Bookmark and open full-screen on the 15.4&Prime; display while Supercharging or parked.</td>
-            <td>Parked use only; Tesla locks browser interaction when shifted out of Park.</td>
-          </tr>
-          <tr>
-            <td><strong>iPhone &amp; Apple Watch Siri / Live Talk</strong></td>
-            <td>Private Beta</td>
-            <td>Hands-free voice briefings and replies routed over Tesla cabin Bluetooth.</td>
-            <td>Eyes-free, zero touchscreen tapping while driving.</td>
-          </tr>
-          <tr>
-            <td><strong>Tesla Fleet API (OAuth 2.0 + Webhooks)</strong></td>
-            <td>Partner Endpoints Live</td>
-            <td>Vehicle unlock, Park, and Supercharging events trigger context-aware recaps.</td>
-            <td>Official Tesla Developer API; never bypasses vehicle security or native OS limits.</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section style="margin-top:44px;" aria-labelledby="pin-guide">
-      <h2 id="pin-guide">Pin Wristcrew to your Tesla screen in 30 seconds</h2>
-      <div class="steps">
-        <div class="card">
-          <div class="step-num">1</div>
-          <h3>Open the Tesla Browser</h3>
-          <p>While in <strong>Park</strong>, tap the Browser icon on your Tesla center screen and navigate to <code>wristcrew.app/app</code>.</p>
-        </div>
-        <div class="card">
-          <div class="step-num">2</div>
-          <h3>Bookmark for Superchargers</h3>
-          <p>Tap the star icon in the Tesla address bar so your 15.4&Prime; approval cockpit opens in one tap at every charging stop.</p>
-        </div>
-        <div class="card">
-          <div class="step-num">3</div>
-          <h3>Pair iPhone for Highway Voice</h3>
-          <p>Connect your iPhone via Tesla Bluetooth and use Wristcrew Siri or Live Talk hands-free once you pull back onto the road.</p>
-        </div>
+    <section class="section panel" aria-labelledby="cockpit-heading">
+      <span class="pill">Included With Every Plan | Parked Browser + Highway Voice</span>
+      <h2 id="cockpit-heading">15.4" Supercharger Cockpit and hands-free highway voice</h2>
+      <p style="margin:0;color:var(--muted);max-width:780px;">Manage fleet approvals directly from your Tesla touchscreen while charging, then switch to hands-free Bluetooth audio once you pull back onto the road.</p>
+      <div class="safety-banner" role="note">
+        <strong>Drive-Safe Architecture:</strong> Tesla locks the center browser when you shift out of Park. Use <code>wristcrew.app/app</code> strictly while parked or Supercharging. While driving, Wristcrew routes recaps exclusively to hands-free Siri and Bluetooth audio on your iPhone or Apple Watch.
+      </div>
+      <div class="actions" style="margin-bottom:20px;">
+        <a class="cta" href="/app?mode=tesla" id="open-cockpit-cta">Open 15.4" Tesla Web App</a>
+        <a class="cta secondary" href="/services">Compare All Plans</a>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <span class="tag live">Live Now | Parked Browser</span>
+          <h3>15.4" Supercharger Cockpit</h3>
+          <p>Large 56px touch targets, dark OLED glare-free contrast, 1-tap Approve or Decline cards, and a Background Tasks drawer built for arm's-length touchscreen taps while charging.</p>
+        </article>
+        <article class="card">
+          <span class="tag blue">Hands-Free | Driving</span>
+          <h3>Bluetooth and Siri Highway Handoff</h3>
+          <p>Keep your eyes on the road while Wristcrew reads unread guest messages, turnover alerts, and urgent approvals over Tesla cabin Bluetooth.</p>
+        </article>
+        <article class="card">
+          <span class="tag amber">Official Tesla Fleet API</span>
+          <h3>Automatic Commute Triggers</h3>
+          <p>Connect via Tesla Fleet API OAuth 2.0 so unlock, Park, and Supercharging webhooks queue context-aware briefs with zero workarounds.</p>
+        </article>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Channel</th><th>Status</th><th>How You Use It</th><th>Safety &amp; Constraints</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Tesla In-Car Chromium Browser</strong></td>
+              <td>Live at <a href="/app?mode=tesla">wristcrew.app/app</a></td>
+              <td>Bookmark and open full-screen on the 15.4" display while Supercharging or parked.</td>
+              <td>Parked use only. Tesla locks browser interaction when shifted out of Park.</td>
+            </tr>
+            <tr>
+              <td><strong>iPhone &amp; Apple Watch Siri / Live Talk</strong></td>
+              <td>Private Beta</td>
+              <td>Hands-free voice briefings and replies routed over Tesla cabin Bluetooth.</td>
+              <td>Eyes-free, zero touchscreen tapping while driving.</td>
+            </tr>
+            <tr>
+              <td><strong>Tesla Fleet API (OAuth 2.0 + Webhooks)</strong></td>
+              <td>Partner Endpoints Live</td>
+              <td>Zero-wake telemetry pushes, key revocation, and post-trip claim generation.</td>
+              <td>Official Tesla Developer API. Never bypasses vehicle security or OS limits.</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
     <section id="tesla-access" class="signup-card" aria-labelledby="tesla-signup-heading">
-      <span class="pill">Founding Tesla Drivers · Early Access</span>
-      <h2 id="tesla-signup-heading" style="margin:0 0 8px;">Get Founding Driver Access &amp; Fleet API Onboarding</h2>
-      <p style="margin:0;color:var(--muted);max-width:680px;">Try the <a href="/app?mode=tesla">Web App right now</a>, and join the Founding Tesla Driver list for TestFlight iPhone/Watch invites, Mac access, and Tesla Fleet API commute-trigger onboarding.</p>
+      <span class="pill">Founding Fleet Operators &amp; Drivers | Early Access</span>
+      <h2 id="tesla-signup-heading" style="margin:0 0 8px;">Get Founding Driver Access and Fleet API Onboarding</h2>
+      <p style="margin:0;color:var(--muted);max-width:680px;">Try the <a href="/app?mode=tesla">Web App right now</a>, start checkout above for immediate onboarding, or join the Founding Driver and Fleet list for TestFlight iPhone, Watch, and Mac access.</p>
       <form id="tesla-signup" action="/waitlist" method="post" data-clarity-mask="true">
         <label for="tesla-email">Your email</label>
-        <input id="tesla-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="driver@example.com">
+        <input id="tesla-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="fleet@example.com">
         <fieldset>
-          <legend style="color:var(--muted);font-size:0.95rem;margin-bottom:6px;">Select every surface you want:</legend>
+          <legend style="color:var(--muted);font-size:0.94rem;margin-bottom:6px;">Select every surface you want:</legend>
+          <label><input type="checkbox" name="app" value="fleet" checked> Turo / Commercial Fleet Pilot (3+ cars)</label>
           <label><input type="checkbox" name="app" value="tesla" checked> Tesla Cockpit</label>
-          <label><input type="checkbox" name="app" value="fleet"> Turo / Commercial Fleet Pilot (3+ cars)</label>
           <label><input type="checkbox" name="app" value="web" checked> Web App</label>
           <label><input type="checkbox" name="app" value="iphone"> iPhone + Watch</label>
           <label><input type="checkbox" name="app" value="mac"> Mac</label>
         </fieldset>
-        <label><input type="checkbox" name="adult" value="yes" required> I&rsquo;m 18 or older</label>
+        <label><input type="checkbox" name="adult" value="yes" required> I am 18 or older</label>
         <input class="trap" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="cta" type="submit">Join Founding Tesla Driver List</button>
+        <button class="cta" type="submit">Join Founding Fleet &amp; Driver List</button>
         <p id="tesla-note" role="status" aria-live="polite"></p>
       </form>
-      <p style="margin:14px 0 0;color:var(--muted);font-size:0.86rem;">Questions or fleet partnership inquiries? Email <a href="mailto:igor+wristcrew@igorganapolsky.com?subject=Wristcrew%20for%20Tesla">igor+wristcrew@igorganapolsky.com</a> · <a href="/privacy">Privacy Policy</a></p>
+      <p style="margin:14px 0 0;color:var(--muted);font-size:0.86rem;">Custom 20+ car fleet quote? Email <a href="mailto:igor+wristcrew@igorganapolsky.com?subject=Wristcrew%20Tesla%20Fleet">igor+wristcrew@igorganapolsky.com</a> | <a href="/privacy">Privacy Policy</a></p>
     </section>
   </main>
 
   <footer class="wrap">
-    <div>&copy; 2027 Wristcrew · Igor Ganapolsky · Not affiliated with or endorsed by Tesla, Inc.</div>
+    <div>&copy; 2027 Wristcrew | Igor Ganapolsky | Not affiliated with or endorsed by Tesla, Inc. or Turo Inc.</div>
     <div style="display:flex;gap:18px;flex-wrap:wrap;">
       <a href="/services">Services</a>
       <a href="/app?mode=tesla">Web App</a>
       <a href="/">Home</a>
-      <a href="/whats-new">What&rsquo;s new</a>
+      <a href="/whats-new">What's new</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms</a>
       <a href="/api/tesla/status">Fleet API Status</a>
@@ -282,31 +597,309 @@
   </footer>
 
   <script>
+    var PRESETS = {
+      mia_low_tire: {
+        vehicleName: '2025 Model Y Long Range',
+        vin: '7SAYGDEE4SF412088',
+        guestName: 'Marcus Vance',
+        tripId: 'TURO-MIA-8492',
+        tripDays: 4,
+        startSocPct: 86,
+        endSocPct: 18,
+        superchargingUsd: 18.45,
+        superchargingKwh: 43.9,
+        tollUsd: 6.20,
+        whPerMile: 396,
+        tirePressurePsi: { fl: 42, fr: 41, rl: 33, rr: 42 },
+        returnAtIso: '2027-01-02T17:15:00.000Z'
+      },
+      fll_clean: {
+        vehicleName: '2024 Model 3 Highland',
+        vin: '5YJ3E1EA1RF209411',
+        guestName: 'Elena Rostova',
+        tripId: 'TURO-FLL-3105',
+        tripDays: 3,
+        startSocPct: 84,
+        endSocPct: 81,
+        superchargingUsd: 0,
+        superchargingKwh: 0,
+        tollUsd: 0,
+        whPerMile: 248,
+        tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 },
+        returnAtIso: '2027-01-02T14:00:00.000Z'
+      },
+      pbi_recharge: {
+        vehicleName: '2024 Model Y Performance',
+        vin: '7SAYGDEF2RF118744',
+        guestName: 'Devon Brooks',
+        tripId: 'TURO-PBI-5521',
+        tripDays: 5,
+        startSocPct: 90,
+        endSocPct: 62,
+        superchargingUsd: 14.80,
+        superchargingKwh: 35.2,
+        tollUsd: 9.40,
+        whPerMile: 312,
+        tirePressurePsi: { fl: 41, fr: 41, rl: 40, rr: 41 },
+        returnAtIso: '2027-01-02T19:30:00.000Z'
+      }
+    };
+
+    var latestPacket = null;
+    var activeReturnIso = PRESETS.mia_low_tire.returnAtIso;
+
+    function fmtUsd(n) {
+      return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function applyCheckoutUrls(fleetUrl, sprintUrl) {
+      if (fleetUrl) {
+        ['checkout-cta', 'dynamic-pilot-cta', 'nav-pilot-cta'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.href = fleetUrl;
+        });
+      }
+      if (sprintUrl) {
+        ['setup-sprint-cta', 'roi-sprint-cta'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.href = sprintUrl;
+        });
+      }
+    }
+
+    fetch('/api/offers').then(function (r) { return r.json(); }).then(function (data) {
+      if (!data || !data.offers) return;
+      var fleetUrl = data.offers.fleetPilot && data.offers.fleetPilot.checkoutUrl;
+      var sprintUrl = data.offers.conciergeSprint && data.offers.conciergeSprint.checkoutUrl;
+      applyCheckoutUrls(fleetUrl, sprintUrl);
+    }).catch(function () {});
+
     fetch('/api/tesla/status').then(function (r) { return r.json(); }).then(function (s) {
       if (s && s.checkoutUrl) {
-        var btn = document.getElementById('checkout-cta');
-        btn.href = s.checkoutUrl;
-        btn.style.display = 'inline-flex';
+        applyCheckoutUrls(s.checkoutUrl, null);
       }
     }).catch(function () {});
 
-    var fleetSlider = document.getElementById('fleet-size');
-    var fleetVal = document.getElementById('fleet-size-val');
-    var fleetOut = document.getElementById('fleet-econ-out');
-    function updateFleetEcon() {
-      var n = Number(fleetSlider && fleetSlider.value || 10);
-      if (fleetVal) fleetVal.textContent = n + (n === 1 ? ' Tesla' : ' Teslas');
-      var gross = n * (60 * 30 * 0.0001 + 4 * 30 * 0.001 + 0.5 * 30 * 0.02);
-      var net = Math.max(0, gross - 10);
-      var perCar = net / n;
-      if (fleetOut) {
-        fleetOut.innerHTML = 'Zero-wake Fleet API est: <strong style="color:var(--text);">$' + net.toFixed(2) + '/mo net</strong> ($' + perCar.toFixed(2) + '/car after $10 free credit)';
+    function readTurnoverForm() {
+      return {
+        vehicleName: document.getElementById('tw-vehicle').value,
+        vin: document.getElementById('tw-vin').value,
+        guestName: document.getElementById('tw-guest').value,
+        tripId: document.getElementById('tw-trip-id').value,
+        tripDays: Number(document.getElementById('tw-days').value),
+        startSocPct: Number(document.getElementById('tw-start-soc').value),
+        endSocPct: Number(document.getElementById('tw-end-soc').value),
+        superchargingUsd: Number(document.getElementById('tw-sc-usd').value),
+        superchargingKwh: Number(document.getElementById('tw-sc-kwh').value),
+        tollUsd: Number(document.getElementById('tw-tolls').value),
+        whPerMile: Number(document.getElementById('tw-wh').value),
+        tirePressurePsi: {
+          fl: Number(document.getElementById('tw-psi-fl').value),
+          fr: Number(document.getElementById('tw-psi-fr').value),
+          rl: Number(document.getElementById('tw-psi-rl').value),
+          rr: Number(document.getElementById('tw-psi-rr').value)
+        },
+        returnAtIso: activeReturnIso
+      };
+    }
+
+    function fillTurnoverForm(preset) {
+      document.getElementById('tw-vehicle').value = preset.vehicleName;
+      document.getElementById('tw-vin').value = preset.vin;
+      document.getElementById('tw-guest').value = preset.guestName;
+      document.getElementById('tw-trip-id').value = preset.tripId;
+      document.getElementById('tw-days').value = preset.tripDays;
+      document.getElementById('tw-start-soc').value = preset.startSocPct;
+      document.getElementById('tw-end-soc').value = preset.endSocPct;
+      document.getElementById('tw-sc-usd').value = preset.superchargingUsd.toFixed(2);
+      document.getElementById('tw-sc-kwh').value = preset.superchargingKwh;
+      document.getElementById('tw-tolls').value = preset.tollUsd.toFixed(2);
+      document.getElementById('tw-wh').value = preset.whPerMile;
+      document.getElementById('tw-psi-fl').value = preset.tirePressurePsi.fl;
+      document.getElementById('tw-psi-fr').value = preset.tirePressurePsi.fr;
+      document.getElementById('tw-psi-rl').value = preset.tirePressurePsi.rl;
+      document.getElementById('tw-psi-rr').value = preset.tirePressurePsi.rr;
+      activeReturnIso = preset.returnAtIso;
+    }
+
+    function renderPacket(packet) {
+      latestPacket = packet;
+      var badge = document.getElementById('packet-readiness-badge');
+      badge.textContent = packet.readinessState;
+      badge.className = 'badge ' + (
+        packet.readinessState === 'ready_for_next_guest'
+          ? 'ready'
+          : (packet.readinessState === 'needs_charge_or_service' ? 'service' : 'blocked')
+      );
+
+      var keyMeta = document.getElementById('packet-key-meta');
+      keyMeta.textContent = packet.virtualKey.scheduleWindow + ' | $' + packet.virtualKey.estimatedApiCostUsd.toFixed(3) + ' cmd | 0 wakes';
+
+      document.getElementById('out-sc-usd').textContent = fmtUsd(packet.reimbursement.superchargingUsd);
+      document.getElementById('out-toll-usd').textContent = fmtUsd(packet.reimbursement.tollUsd);
+      document.getElementById('out-recharge-usd').textContent = fmtUsd(packet.reimbursement.lowReturnBatteryFeeUsd);
+      document.getElementById('out-total-usd').textContent = fmtUsd(packet.reimbursement.totalClaimUsd);
+
+      var list = document.getElementById('packet-anomalies');
+      list.textContent = '';
+      if (!packet.anomalies || packet.anomalies.length === 0) {
+        var cleanItem = document.createElement('li');
+        cleanItem.className = 'anomaly-item';
+        cleanItem.textContent = 'No telemetry anomalies detected. Ready for immediate turnover.';
+        list.appendChild(cleanItem);
+      } else {
+        packet.anomalies.forEach(function (a) {
+          var item = document.createElement('li');
+          item.className = 'anomaly-item ' + (a.severity === 'high' ? 'high' : 'medium');
+          item.textContent = '[' + String(a.severity).toUpperCase() + '] ' + a.code + ': ' + a.detail;
+          list.appendChild(item);
+        });
+      }
+
+      document.getElementById('packet-claim-summary').textContent = packet.turoClaimSummary;
+      document.getElementById('packet-guest-message').textContent = packet.guestMessage;
+      document.getElementById('packet-csv-row').textContent = packet.csvHeader + '\n' + packet.csvRow;
+    }
+
+    function runTurnoverPacket() {
+      var status = document.getElementById('packet-action-status');
+      fetch('/api/tesla/fleet/turnover-packet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(readTurnoverForm())
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (packet) {
+          if (packet && packet.ok) {
+            renderPacket(packet);
+            status.textContent = '';
+          }
+        })
+        .catch(function () {
+          status.textContent = 'Could not generate turnover packet right now.';
+        });
+    }
+
+    document.querySelectorAll('.preset-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.getAttribute('data-preset');
+        if (!PRESETS[key]) return;
+        document.querySelectorAll('.preset-btn').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        fillTurnoverForm(PRESETS[key]);
+        runTurnoverPacket();
+      });
+    });
+
+    document.getElementById('turnover-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      runTurnoverPacket();
+    });
+
+    function copyText(text, label) {
+      var status = document.getElementById('packet-action-status');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          status.textContent = label + ' copied to clipboard.';
+        }).catch(function () {
+          status.textContent = 'Clipboard blocked by browser. Select and copy text above.';
+        });
+      } else {
+        status.textContent = 'Select and copy the generated text above.';
       }
     }
-    if (fleetSlider) {
-      fleetSlider.addEventListener('input', updateFleetEcon);
-      updateFleetEcon();
+
+    document.getElementById('btn-copy-claim').addEventListener('click', function () {
+      if (latestPacket) copyText(latestPacket.turoClaimSummary, 'Turo claim summary');
+    });
+
+    document.getElementById('btn-copy-guest').addEventListener('click', function () {
+      if (latestPacket) copyText(latestPacket.guestMessage, 'Guest checkout message');
+    });
+
+    document.getElementById('btn-download-csv').addEventListener('click', function () {
+      if (!latestPacket) return;
+      var csvText = latestPacket.csvHeader + '\n' + latestPacket.csvRow + '\n';
+      var blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'turo-turnover-' + (latestPacket.trip && latestPacket.trip.tripId || 'packet') + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      document.getElementById('packet-action-status').textContent = 'CSV downloaded.';
+    });
+
+    var roiInputs = ['fleet-size', 'roi-trips', 'roi-leakage', 'roi-hours', 'roi-rate', 'fl-price', 'fl-fees', 'fl-trade', 'fl-third-party', 'fl-tax-year'];
+    var roiTimer = null;
+
+    function updateDynamicPilotLabel(n) {
+      var fleetVal = document.getElementById('fleet-size-val');
+      if (fleetVal) fleetVal.textContent = n + (n === 1 ? ' Tesla' : ' Teslas');
+      var cta = document.getElementById('dynamic-pilot-cta');
+      if (cta) cta.textContent = 'Start ' + n + '-Car Pilot ($' + (n * 29).toLocaleString('en-US') + '/mo)';
     }
+
+    function runExpansionRoi() {
+      var n = Number(document.getElementById('fleet-size').value || 10);
+      updateDynamicPilotLabel(n);
+      var params = new URLSearchParams({
+        vehicles: String(n),
+        tripsPerCarPerMonth: document.getElementById('roi-trips').value,
+        missedReimbursementPerTripUsd: document.getElementById('roi-leakage').value,
+        hoursSavedPerCarPerMonth: document.getElementById('roi-hours').value,
+        operatorHourlyRateUsd: document.getElementById('roi-rate').value,
+        purchasePriceUsd: document.getElementById('fl-price').value,
+        dealerFeesUsd: document.getElementById('fl-fees').value,
+        tradeInUsd: document.getElementById('fl-trade').value,
+        thirdPartyOfferUsd: document.getElementById('fl-third-party').value,
+        taxYear: document.getElementById('fl-tax-year').value
+      });
+
+      fetch('/api/tesla/fleet/expansion-roi?' + params.toString())
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) return;
+          var zw = data.telemetryComparison.zeroWake;
+          var np = data.telemetryComparison.naivePolling;
+          document.getElementById('fleet-econ-out').textContent =
+            'Zero-wake net API: ' + fmtUsd(zw.netApi) + '/mo vs naive wake polling: ' + fmtUsd(np.netApi) + '/mo (after $10 Tesla credit).';
+          document.getElementById('roi-fee').textContent = fmtUsd(data.roi.wristcrewMonthlyFeeUsd) + '/mo';
+          document.getElementById('roi-polling-saved').textContent = fmtUsd(data.roi.monthlyPollingWasteAvoidedUsd) + '/mo';
+          document.getElementById('roi-net-monthly').textContent = fmtUsd(data.roi.netMonthlyRoiUsd) + '/mo';
+          document.getElementById('roi-payback').textContent = data.roi.paybackDays === null ? 'N/A' : data.roi.paybackDays + ' days';
+          document.getElementById('roi-recovered').textContent = fmtUsd(data.roi.monthlyRecoveredLeakageUsd);
+          document.getElementById('roi-labor').textContent = fmtUsd(data.roi.monthlyLaborSavedUsd);
+          document.getElementById('roi-fleet-profit').textContent = fmtUsd(data.fleetProfit.monthlyNetProfitUsd) + '/mo';
+          document.getElementById('roi-per-car').textContent = fmtUsd(data.fleetProfit.perCarMonthlyNetProfitUsd) + '/mo';
+
+          var fl = data.floridaTax;
+          document.getElementById('fl-tax-with').textContent = fmtUsd(fl.withTradeIn.totalTaxUsd);
+          document.getElementById('fl-tax-saved').textContent = fmtUsd(fl.tradeTaxSavingsUsd);
+          document.getElementById('fl-breakeven').textContent = fmtUsd(fl.thirdPartyBreakEvenUsd);
+          var routeLabel = fl.bestDispositionRoute === 'third_party_sale'
+            ? 'Recommended: third_party_sale beats dealer trade-in by ' + fmtUsd(fl.dispositionAdvantageUsd) + ' after Florida ' + fl.taxYear + ' tax credit.'
+            : 'Recommended: dealer_trade_in beats or matches 3rd-party sale by ' + fmtUsd(fl.dispositionAdvantageUsd) + ' after Florida ' + fl.taxYear + ' tax credit.';
+          document.getElementById('fl-disposition-note').textContent = routeLabel;
+        })
+        .catch(function () {});
+    }
+
+    roiInputs.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var evt = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(evt, function () {
+        if (id === 'fleet-size') updateDynamicPilotLabel(Number(el.value || 10));
+        clearTimeout(roiTimer);
+        roiTimer = setTimeout(runExpansionRoi, 90);
+      });
+    });
+
+    runTurnoverPacket();
+    runExpansionRoi();
 
     var form = document.getElementById('tesla-signup');
     var note = document.getElementById('tesla-note');
@@ -315,11 +908,11 @@
       var button = form.querySelector('button[type="submit"]');
       if (button.disabled) return;
       if (!form.querySelector('input[name="app"]:checked')) {
-        note.textContent = 'Pick at least one platform (Tesla, Web App, iPhone, or Mac).';
+        note.textContent = 'Pick at least one platform (Fleet, Tesla, Web App, iPhone, or Mac).';
         return;
       }
       button.disabled = true;
-      note.textContent = 'Saving\u2026';
+      note.textContent = 'Saving...';
       fetch('/waitlist', {
         method: 'POST',
         referrerPolicy: 'no-referrer',
