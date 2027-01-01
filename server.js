@@ -33,7 +33,10 @@ import {
   evaluateFleetExpansionEconomics,
   evaluateFleetTelemetryAnomaly,
   evaluateTeslaCommuteEvent,
+  exchangeTeslaOAuthCode,
   normalizePublicKeyPem,
+  signTeslaOAuthState,
+  verifyTeslaOAuthState,
   verifyTeslaWebhookSignature,
 } from './tesla-fleet.js';
 
@@ -138,13 +141,26 @@ export function createServer({
   allowSignup = rateLimiter(),
   teslaPublicKeyPem = process.env.TESLA_FLEET_PUBLIC_KEY_PEM || '',
   teslaClientId = process.env.TESLA_CLIENT_ID || '',
+  teslaClientSecret = process.env.TESLA_CLIENT_SECRET || '',
   teslaWebhookSecret = process.env.TESLA_WEBHOOK_SECRET || '',
   teslaCheckoutUrl = process.env.TESLA_CHECKOUT_URL || '',
+  teslaFetch = fetch,
   wristcrewFleetCheckoutUrl = process.env.WRISTCREW_FLEET_CHECKOUT_URL || '',
   wristcrewProCheckoutUrl = process.env.WRISTCREW_PRO_CHECKOUT_URL || '',
   wristcrewConciergeCheckoutUrl = process.env.WRISTCREW_CONCIERGE_CHECKOUT_URL || '',
   wristcrewGumroadKitUrl = process.env.WRISTCREW_GUMROAD_KIT_URL || '',
 } = {}) {
+  const oauthStateKey = String(teslaWebhookSecret || teslaClientSecret || crypto.randomBytes(32).toString('hex'));
+  const readCookie = (req, name) => {
+    const raw = String(req.headers.cookie || '');
+    for (const part of raw.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx > 0 && part.slice(0, idx).trim() === name) {
+        return part.slice(idx + 1).trim();
+      }
+    }
+    return '';
+  };
   const safeClarity = /^[a-zA-Z0-9]{6,20}$/.test(clarityId) ? clarityId : '';
   const count = (req, url, event) => {
     if (posthogKey && !optedOut(req)) track(buildEvent(req, url, event));
@@ -159,6 +175,7 @@ export function createServer({
   const teslaEnv = {
     TESLA_FLEET_PUBLIC_KEY_PEM: teslaPublicKeyPem,
     TESLA_CLIENT_ID: teslaClientId,
+    TESLA_CLIENT_SECRET: teslaClientSecret,
     TESLA_WEBHOOK_SECRET: teslaWebhookSecret,
     TESLA_CHECKOUT_URL: teslaCheckoutUrl,
     WRISTCREW_FLEET_CHECKOUT_URL: wristcrewFleetCheckoutUrl,
@@ -494,7 +511,63 @@ export function createServer({
         res.end(JSON.stringify({ error: start.error, hint: start.hint }));
         return;
       }
-      res.writeHead(302, { Location: start.location, 'Cache-Control': 'no-store' });
+      const signedState = signTeslaOAuthState(start.state, oauthStateKey);
+      res.writeHead(302, {
+        Location: start.location,
+        'Cache-Control': 'no-store',
+        'Set-Cookie': `wc_tesla_oauth_state=${signedState}; HttpOnly; Secure; SameSite=Lax; Path=/api/tesla/oauth; Max-Age=600`,
+      });
+      res.end();
+      return;
+    }
+
+    if (pathname === '/api/tesla/oauth/callback' && req.method === 'GET') {
+      const clearStateCookie = 'wc_tesla_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/api/tesla/oauth; Max-Age=0';
+      const oauthErr = url.searchParams.get('error');
+      if (oauthErr) {
+        res.writeHead(302, {
+          Location: '/tesla?tesla_error=access_denied',
+          'Cache-Control': 'no-store',
+          'Set-Cookie': clearStateCookie,
+        });
+        res.end();
+        return;
+      }
+      const code = url.searchParams.get('code') || '';
+      const state = url.searchParams.get('state') || '';
+      const cookieVal = readCookie(req, 'wc_tesla_oauth_state');
+      if (!code || !verifyTeslaOAuthState(cookieVal, state, oauthStateKey)) {
+        res.writeHead(302, {
+          Location: '/tesla?tesla_error=invalid_state',
+          'Cache-Control': 'no-store',
+          'Set-Cookie': clearStateCookie,
+        });
+        res.end();
+        return;
+      }
+      const result = await exchangeTeslaOAuthCode({
+        code,
+        clientId: teslaClientId,
+        clientSecret: teslaClientSecret,
+        fetchImpl: teslaFetch,
+      });
+      if (!result.ok) {
+        const errCode = result.error === 'tesla_client_secret_not_configured'
+          ? 'client_secret_missing'
+          : 'token_exchange_failed';
+        res.writeHead(302, {
+          Location: `/tesla?tesla_error=${errCode}`,
+          'Cache-Control': 'no-store',
+          'Set-Cookie': clearStateCookie,
+        });
+        res.end();
+        return;
+      }
+      res.writeHead(302, {
+        Location: `/tesla?tesla_connected=1&vehicles=${result.vehicleCount}`,
+        'Cache-Control': 'no-store',
+        'Set-Cookie': clearStateCookie,
+      });
       res.end();
       return;
     }

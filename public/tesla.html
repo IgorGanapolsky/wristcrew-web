@@ -133,10 +133,10 @@
     .badge.blocked { background: rgba(255, 107, 107, 0.18); color: var(--red); border: 1px solid rgba(255, 107, 107, 0.42); }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; }
     .kpi {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-width: 0;
     }
     .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
-    .kpi-val { font-size: 1.24rem; font-weight: 800; margin-top: 4px; color: var(--text); }
+    .kpi-val { font-size: clamp(0.96rem, 1.35vw, 1.18rem); font-weight: 800; margin-top: 4px; color: var(--text); overflow-wrap: anywhere; }
     .kpi-val.lime { color: var(--lime); }
     .kpi-val.amber { color: var(--amber); }
     .anomaly-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
@@ -230,8 +230,10 @@
       <div class="actions">
         <a class="cta" id="checkout-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo)</a>
         <a class="cta secondary" id="setup-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        <a class="cta secondary" id="connect-tesla-cta" href="/api/tesla/oauth/start">Connect Tesla Fleet (OAuth)</a>
         <a class="cta secondary" href="#turnover-workbench">Try Live Turnover Generator</a>
       </div>
+      <div id="tesla-oauth-banner" class="tax-callout" style="display:none;margin-top:16px;" role="status" aria-live="polite"></div>
       <div class="proof-strip" aria-label="Fleet operating metrics">
         <div class="proof-item">
           <strong>$0.0001/signal vs $0.02/wake</strong>
@@ -922,6 +924,25 @@
         roiTimer = setTimeout(runExpansionRoi, 90);
       });
     });
+
+    var oauthParams = new URLSearchParams(window.location.search);
+    var oauthBanner = document.getElementById('tesla-oauth-banner');
+    if (oauthBanner) {
+      if (oauthParams.get('tesla_connected') === '1') {
+        var count = Number(oauthParams.get('vehicles') || 0);
+        oauthBanner.textContent = 'Tesla Fleet OAuth connected. Detected ' + count + (count === 1 ? ' vehicle' : ' vehicles') + ' via zero-wake list check. Start your Founding Fleet Pilot or 48h Setup Sprint above to activate automated turnovers.';
+        oauthBanner.style.display = 'block';
+      } else if (oauthParams.get('tesla_error')) {
+        var errMap = {
+          access_denied: 'Tesla authorization was cancelled before granting Fleet API scopes.',
+          invalid_state: 'Tesla OAuth verification expired. Click Connect Tesla Fleet (OAuth) to try again.',
+          client_secret_missing: 'Tesla Fleet OAuth callback is live. Finish pairing by setting TESLA_CLIENT_SECRET in Railway variables.',
+          token_exchange_failed: 'Tesla token exchange did not complete. Verify redirect URI and try again.'
+        };
+        oauthBanner.textContent = errMap[oauthParams.get('tesla_error')] || 'Tesla Fleet OAuth did not complete. Try connecting again.';
+        oauthBanner.style.display = 'block';
+      }
+    }
 
     runTurnoverPacket();
     runExpansionRoi();

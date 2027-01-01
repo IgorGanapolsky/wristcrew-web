@@ -3,6 +3,8 @@
 import crypto from 'node:crypto';
 
 export const TESLA_AUTH_URL = 'https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/authorize';
+export const TESLA_TOKEN_URL = 'https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token';
+export const TESLA_FLEET_API_BASE = 'https://fleet-api.prd.na.vn.cloud.tesla.com';
 export const TESLA_SCOPES = 'openid vehicle_device_data vehicle_location offline_access';
 export const SUPPORTED_TRIGGERS = ['park', 'supercharging', 'unlock', 'commute_start'];
 export const FLEET_API_PRICING = Object.freeze({
@@ -124,6 +126,107 @@ export function buildTeslaOAuthStart({ clientId, redirectUri = 'https://wristcre
     status: 302,
     state: nonce,
     location: `${TESLA_AUTH_URL}?${params.toString()}`,
+  };
+}
+
+export function signTeslaOAuthState(nonce, secret) {
+  const cleanNonce = String(nonce || '').trim();
+  const cleanSecret = String(secret || '').trim();
+  if (!cleanNonce || !cleanSecret) return '';
+  const mac = crypto.createHmac('sha256', cleanSecret).update(cleanNonce, 'utf8').digest('hex');
+  return `${cleanNonce}.${mac}`;
+}
+
+export function verifyTeslaOAuthState(cookieValue, queryState, secret) {
+  const cleanCookie = String(cookieValue || '').trim();
+  const cleanState = String(queryState || '').trim();
+  const cleanSecret = String(secret || '').trim();
+  if (!cleanCookie || !cleanState || !cleanSecret) return false;
+  const dotIdx = cleanCookie.indexOf('.');
+  if (dotIdx <= 0) return false;
+  const cookieNonce = cleanCookie.slice(0, dotIdx);
+  const cookieMac = cleanCookie.slice(dotIdx + 1);
+  if (!safeEqualHex(cookieNonce, cleanState)) return false;
+  const expectedMac = crypto.createHmac('sha256', cleanSecret).update(cookieNonce, 'utf8').digest('hex');
+  return safeEqualHex(cookieMac, expectedMac);
+}
+
+export async function exchangeTeslaOAuthCode({
+  code,
+  clientId,
+  clientSecret,
+  redirectUri = 'https://wristcrew.app/api/tesla/oauth/callback',
+  fetchImpl = fetch,
+} = {}) {
+  const cleanCode = String(code || '').trim();
+  const cleanId = String(clientId || '').trim();
+  const cleanSecret = String(clientSecret || '').trim();
+  if (!cleanCode) {
+    return { ok: false, status: 400, error: 'missing_authorization_code' };
+  }
+  if (!cleanId) {
+    return { ok: false, status: 503, error: 'tesla_oauth_not_configured' };
+  }
+  if (!cleanSecret) {
+    return { ok: false, status: 503, error: 'tesla_client_secret_not_configured' };
+  }
+
+  const form = new URLSearchParams({
+    grant_type: 'authorization_code',
+    client_id: cleanId,
+    client_secret: cleanSecret,
+    code: cleanCode,
+    redirect_uri: redirectUri,
+    audience: TESLA_FLEET_API_BASE,
+  });
+
+  let tokenPayload;
+  try {
+    const tokenRes = await fetchImpl(TESLA_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: form.toString(),
+    });
+    if (!tokenRes.ok) {
+      return { ok: false, status: 502, error: 'token_exchange_failed', upstreamStatus: tokenRes.status };
+    }
+    tokenPayload = await tokenRes.json();
+  } catch {
+    return { ok: false, status: 502, error: 'token_exchange_network_error' };
+  }
+
+  const accessToken = String(tokenPayload?.access_token || '').trim();
+  if (!accessToken) {
+    return { ok: false, status: 502, error: 'token_missing_in_response' };
+  }
+
+  let vehicleCount = 0;
+  let vehicles = [];
+  try {
+    const vehRes = await fetchImpl(`${TESLA_FLEET_API_BASE}/api/1/vehicles`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    });
+    if (vehRes.ok) {
+      const vehJson = await vehRes.json();
+      const rows = Array.isArray(vehJson?.response) ? vehJson.response : [];
+      vehicleCount = rows.length;
+      vehicles = rows.slice(0, 50).map((v) => ({
+        id: String(v.id_s || v.id || ''),
+        displayName: String(v.display_name || 'Tesla Vehicle').slice(0, 64),
+        state: String(v.state || 'unknown').slice(0, 32),
+      }));
+    }
+  } catch {
+    vehicleCount = 0;
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    connected: true,
+    vehicleCount,
+    vehicles,
   };
 }
 
@@ -714,6 +817,7 @@ Always enforce a pre-action spend ceiling (e.g., via ThumbGate at https://thumbg
 export function buildTeslaStatus(env = process.env) {
   const publicKeyPem = normalizePublicKeyPem(env.TESLA_FLEET_PUBLIC_KEY_PEM || '');
   const oauthConfigured = Boolean(String(env.TESLA_CLIENT_ID || '').trim());
+  const clientSecretConfigured = Boolean(String(env.TESLA_CLIENT_SECRET || '').trim());
   const webhookArmed = Boolean(String(env.TESLA_WEBHOOK_SECRET || '').trim());
   const checkoutUrl = safeHttpsUrl(env.WRISTCREW_FLEET_CHECKOUT_URL || env.TESLA_CHECKOUT_URL || '');
   return {
@@ -722,6 +826,7 @@ export function buildTeslaStatus(env = process.env) {
     webAppUrl: 'https://wristcrew.app/app',
     teslaLandingUrl: 'https://wristcrew.app/tesla',
     publicKeyPath: '/.well-known/appspecific/com.tesla.3p.public-key.pem',
+    oauthCallbackPath: '/api/tesla/oauth/callback',
     distribution: {
       nativeInCarAppStore: false,
       inCarChromiumWebApp: true,
@@ -732,6 +837,8 @@ export function buildTeslaStatus(env = process.env) {
       webAppLive: true,
       publicKeyConfigured: Boolean(publicKeyPem),
       oauthConfigured,
+      oauthCallbackReady: true,
+      clientSecretConfigured,
       webhookArmed,
       checkoutConfigured: Boolean(checkoutUrl),
     },
