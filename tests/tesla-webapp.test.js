@@ -5,7 +5,9 @@ import { createServer } from '../server.js';
 import {
   buildTeslaOAuthStart,
   buildTeslaStatus,
+  buildTuroTurnoverPacket,
   estimateFleetApiMonthlyCost,
+  evaluateFleetExpansionEconomics,
   evaluateFleetTelemetryAnomaly,
   evaluateTeslaCommuteEvent,
   normalizePublicKeyPem,
@@ -362,5 +364,229 @@ test('HTTP 402 agent-buyable endpoints, OpenAPI spec, skill.md, and sales visual
     const archRes = await fetch(`${base}/assets/zero-wake-tesla-architecture.jpg`);
     assert.equal(archRes.status, 200);
     assert.equal(archRes.headers.get('content-type'), 'image/jpeg');
+  });
+});
+
+test('buildTuroTurnoverPacket enforces Turo recharge tiers, 3-state readiness, virtual key schedule, and RFC-4180 CSV', () => {
+  const blockedInput = {
+    vehicleName: '2025 Model Y Long Range',
+    vin: '7SAYGDEE4SF412088',
+    guestName: 'Vance, "Marcus" Jr.',
+    tripId: 'TURO-MIA-8492',
+    tripDays: 4,
+    startSocPct: 86,
+    endSocPct: 18,
+    superchargingUsd: 18.45,
+    superchargingKwh: 43.9,
+    tollUsd: 6.20,
+    tirePressurePsi: { fl: 42, fr: 41, rl: 33, rr: 42 },
+    whPerMile: 396,
+    returnAtIso: '2027-01-02T17:15:00.000Z',
+  };
+  const blocked = buildTuroTurnoverPacket(blockedInput);
+  assert.deepEqual(blocked, buildTuroTurnoverPacket(blockedInput));
+  assert.equal(blocked.ok, true);
+  assert.equal(blocked.readinessState, 'blocked_safety_alert');
+  assert.deepEqual(blocked.reimbursement, {
+    superchargingUsd: 18.45,
+    tollUsd: 6.2,
+    lowReturnBatteryFeeUsd: 50,
+    totalClaimUsd: 74.65,
+  });
+  assert.deepEqual(blocked.virtualKey, {
+    action: 'revoke_guest_virtual_key',
+    scheduleWindow: 'Revoke at trip end + 15 min grace',
+    wakeRequired: false,
+    estimatedApiCostUsd: 0.001,
+  });
+  assert.ok(blocked.anomalies.some((a) => a.code === 'low_tire_pressure'));
+  assert.ok(blocked.anomalies.some((a) => a.code === 'tire_pressure_imbalance'));
+  assert.ok(blocked.anomalies.some((a) => a.code === 'efficiency_drop'));
+  assert.doesNotMatch(blocked.turoClaimSummary, /—|–|blocked_safety_alert|low_tire_pressure/);
+  assert.doesNotMatch(blocked.guestMessage, /—|–/);
+  assert.match(blocked.turoClaimSummary, /\$74\.65/);
+  assert.match(blocked.turoClaimSummary, /blocked for safety inspection/);
+  assert.match(blocked.guestMessage, /\$74\.65/);
+  assert.equal(
+    blocked.csvHeader,
+    'trip_id,vehicle,vin,guest,supercharging_usd,tolls_usd,recharge_fee_usd,total_claim_usd,end_soc_pct,readiness_state',
+  );
+  assert.equal(
+    blocked.csvRow,
+    'TURO-MIA-8492,2025 Model Y Long Range,7SAYGDEE4SF412088,"Vance, ""Marcus"" Jr.",18.45,6.20,50.00,74.65,18,blocked_safety_alert',
+  );
+
+  const tier20 = buildTuroTurnoverPacket({ startSocPct: 85, endSocPct: 49, tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 } });
+  assert.equal(tier20.reimbursement.lowReturnBatteryFeeUsd, 20);
+  assert.equal(tier20.readinessState, 'needs_charge_or_service');
+
+  const tier10 = buildTuroTurnoverPacket({ startSocPct: 85, endSocPct: 74, tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 } });
+  assert.equal(tier10.reimbursement.lowReturnBatteryFeeUsd, 10);
+  assert.equal(tier10.readinessState, 'needs_charge_or_service');
+
+  const exactGrace = buildTuroTurnoverPacket({ startSocPct: 85, endSocPct: 75, tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 } });
+  assert.equal(exactGrace.reimbursement.lowReturnBatteryFeeUsd, 0);
+  assert.equal(exactGrace.readinessState, 'ready_for_next_guest');
+
+  const highSocDrop = buildTuroTurnoverPacket({ startSocPct: 95, endSocPct: 82, tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 } });
+  assert.equal(highSocDrop.reimbursement.lowReturnBatteryFeeUsd, 0);
+  assert.equal(highSocDrop.readinessState, 'ready_for_next_guest');
+
+  const mediumAnomalyOnly = buildTuroTurnoverPacket({ startSocPct: 85, endSocPct: 82, whPerMile: 405 });
+  assert.equal(mediumAnomalyOnly.readinessState, 'needs_charge_or_service');
+});
+
+test('evaluateFleetExpansionEconomics computes zero-wake savings, Florida 2027/2026 Broward surtax, and fleet ROI', () => {
+  const report2027 = evaluateFleetExpansionEconomics({
+    vehicles: 10,
+    tripsPerCarPerMonth: 6,
+    missedReimbursementPerTripUsd: 14,
+    hoursSavedPerCarPerMonth: 3.5,
+    operatorHourlyRateUsd: 35,
+    purchasePriceUsd: 42990,
+    dealerFeesUsd: 1195,
+    tradeInUsd: 16500,
+    thirdPartyOfferUsd: 18000,
+    taxYear: 2027,
+    monthlyRentalGrossPerCarUsd: 1650,
+    monthlyInsurancePerCarUsd: 220,
+    monthlyLoanOrLeasePerCarUsd: 620,
+    monthlyChargingAndMaintenanceUsd: 160,
+  });
+
+  assert.equal(report2027.ok, true);
+  assert.equal(report2027.telemetryComparison.zeroWake.grossApi, 6);
+  assert.equal(report2027.telemetryComparison.zeroWake.netApi, 0);
+  assert.equal(report2027.telemetryComparison.naivePolling.grossApi, 54.6);
+  assert.equal(report2027.telemetryComparison.naivePolling.netApi, 44.6);
+
+  assert.equal(report2027.floridaTax.withoutTradeIn.countySurtaxUsd, 62.5);
+  assert.equal(report2027.floridaTax.withoutTradeIn.totalTaxUsd, 2713.6);
+  assert.equal(report2027.floridaTax.withTradeIn.totalTaxUsd, 1723.6);
+  assert.equal(report2027.floridaTax.tradeTaxSavingsUsd, 990);
+  assert.equal(report2027.floridaTax.thirdPartyBreakEvenUsd, 17490);
+  assert.equal(report2027.floridaTax.bestDispositionRoute, 'third_party_sale');
+
+  assert.equal(report2027.roi.wristcrewMonthlyFeeUsd, 290);
+  assert.equal(report2027.roi.monthlyRecoveredLeakageUsd, 840);
+  assert.equal(report2027.roi.monthlyLaborSavedUsd, 1225);
+  assert.equal(report2027.roi.monthlyPollingWasteAvoidedUsd, 44.6);
+  assert.equal(report2027.roi.totalMonthlyValueUsd, 2109.6);
+  assert.equal(report2027.roi.netMonthlyRoiUsd, 1819.6);
+  assert.equal(report2027.roi.paybackDays, 4.1);
+
+  assert.equal(report2027.fleetProfit.monthlyGrossRevenueUsd, 16500);
+  assert.equal(report2027.fleetProfit.monthlyOperatingCostsUsd, 10290);
+  assert.equal(report2027.fleetProfit.monthlyNetProfitUsd, 6210);
+  assert.equal(report2027.fleetProfit.perCarMonthlyNetProfitUsd, 621);
+
+  const report2026DealerWins = evaluateFleetExpansionEconomics({
+    vehicles: 5,
+    purchasePriceUsd: 42990,
+    dealerFeesUsd: 1195,
+    tradeInUsd: 16500,
+    thirdPartyOfferUsd: 17200,
+    taxYear: 2026,
+  });
+  assert.equal(report2026DealerWins.floridaTax.withTradeIn.countySurtaxUsd, 50);
+  assert.equal(report2026DealerWins.floridaTax.bestDispositionRoute, 'dealer_trade_in');
+
+  const belowCapTrade = evaluateFleetExpansionEconomics({
+    vehicles: 1,
+    purchasePriceUsd: 20000,
+    dealerFeesUsd: 1000,
+    tradeInUsd: 19000,
+    thirdPartyOfferUsd: 20000,
+    taxYear: 2027,
+    tripsPerCarPerMonth: 0,
+    hoursSavedPerCarPerMonth: 0,
+  });
+  assert.equal(belowCapTrade.floridaTax.withTradeIn.countySurtaxUsd, 25);
+  assert.equal(belowCapTrade.floridaTax.tradeTaxSavingsUsd, 1177.5);
+  assert.equal(belowCapTrade.roi.paybackDays, null);
+});
+
+test('GET /fleet redirects to /tesla, new fleet API routes validate input, and /tesla renders the interactive workbench', async () => {
+  await withServer({}, async (base) => {
+    for (const fleetPath of ['/fleet', '/fleet/']) {
+      const redir = await fetch(`${base}${fleetPath}`, { redirect: 'manual' });
+      assert.equal(redir.status, 302);
+      assert.equal(redir.headers.get('location'), '/tesla');
+    }
+
+    const packetRes = await fetch(`${base}/api/tesla/fleet/turnover-packet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        vehicleName: '2025 Model Y',
+        vin: '7SAYGDEE4SF412088',
+        guestName: 'Elena Rostova',
+        tripId: 'TURO-FLL-3105',
+        startSocPct: 84,
+        endSocPct: 81,
+        superchargingUsd: 0,
+        tollUsd: 0,
+        tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 },
+      }),
+    });
+    assert.equal(packetRes.status, 200);
+    assert.equal(packetRes.headers.get('cache-control'), 'no-store');
+    const packet = await packetRes.json();
+    assert.equal(packet.ok, true);
+    assert.equal(packet.readinessState, 'ready_for_next_guest');
+    assert.equal(packet.reimbursement.totalClaimUsd, 0);
+
+    const badJsonRes = await fetch(`${base}/api/tesla/fleet/turnover-packet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{not-json',
+    });
+    assert.equal(badJsonRes.status, 400);
+
+    const arrayJsonRes = await fetch(`${base}/api/tesla/fleet/turnover-packet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '[]',
+    });
+    assert.equal(arrayJsonRes.status, 400);
+
+    const oversizeRes = await fetch(`${base}/api/tesla/fleet/turnover-packet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vehicleName: 'x'.repeat(17000) }),
+    });
+    assert.equal(oversizeRes.status, 413);
+
+    const roiRes = await fetch(`${base}/api/tesla/fleet/expansion-roi?vehicles=12&taxYear=2027&tradeInUsd=0&thirdPartyOfferUsd=15000`);
+    assert.equal(roiRes.status, 200);
+    assert.equal(roiRes.headers.get('cache-control'), 'no-store');
+    const roi = await roiRes.json();
+    assert.equal(roi.ok, true);
+    assert.equal(roi.vehicles, 12);
+    assert.equal(roi.floridaTax.tradeTaxSavingsUsd, 0);
+    assert.equal(roi.floridaTax.bestDispositionRoute, 'third_party_sale');
+
+    const teslaHtml = await (await fetch(`${base}/tesla`)).text();
+    assert.match(teslaHtml, /id="turnover-workbench"/);
+    assert.match(teslaHtml, /id="fleet-ops"/);
+    assert.match(teslaHtml, /id="checkout-cta"/);
+    assert.match(teslaHtml, /https:\/\/buy\.stripe\.com\/bJe7sLeyU7DgaK5eOD3sJ15/);
+    assert.match(teslaHtml, /https:\/\/buy\.stripe\.com\/eVq3cvgH26zccSdfSH3sJ17/);
+    assert.match(teslaHtml, /\/api\/tesla\/fleet\/turnover-packet/);
+    assert.match(teslaHtml, /\/api\/tesla\/fleet\/expansion-roi/);
+    assert.match(teslaHtml, /value="fleet"/);
+    assert.match(teslaHtml, /\/app\?mode=tesla/);
+    assert.doesNotMatch(teslaHtml, /—|&mdash;|third_party_sale beats|dealer_trade_in beats/i);
+
+    const waitlistOversize = await fetch(`${base}/waitlist`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+        'Sec-Fetch-Site': 'same-origin',
+      },
+      body: `email=${'a'.repeat(5000)}@example.com&app=tesla&adult=yes`,
+    });
+    assert.equal(waitlistOversize.status, 413);
   });
 });
