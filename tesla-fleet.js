@@ -227,12 +227,53 @@ export function evaluateFleetTelemetryAnomaly(payload = {}) {
   };
 }
 
+function safeHttpsUrl(raw = '') {
+  const s = String(raw || '').trim();
+  return /^https:\/\/[a-z0-9.-]+/i.test(s) ? s : null;
+}
+
+export function buildOffersCatalog(env = process.env) {
+  const fleetUrl = safeHttpsUrl(env.WRISTCREW_FLEET_CHECKOUT_URL || env.TESLA_CHECKOUT_URL || '');
+  const conciergeUrl = safeHttpsUrl(env.WRISTCREW_CONCIERGE_CHECKOUT_URL || '');
+  const proUrl = safeHttpsUrl(env.WRISTCREW_PRO_CHECKOUT_URL || '');
+  const offers = {
+    fleetPilot: {
+      id: 'tesla_fleet_pilot_29',
+      name: 'Wristcrew Tesla Fleet & Turo Autopilot',
+      priceUsd: 29,
+      billing: 'per_vehicle_month',
+      checkoutUrl: fleetUrl,
+    },
+    conciergeSprint: {
+      id: 'wristcrew_concierge_499',
+      name: 'Wristcrew Done-For-You Setup Sprint (48h)',
+      priceUsd: 499,
+      billing: 'one_time',
+      checkoutUrl: conciergeUrl,
+    },
+    proPass: {
+      id: 'wristcrew_pro_19',
+      name: 'Wristcrew Pro Founding Pass',
+      priceUsd: 19,
+      billing: 'month',
+      checkoutUrl: proUrl,
+    },
+  };
+  const liveCheckoutCount = Object.values(offers).filter((o) => Boolean(o.checkoutUrl)).length;
+  return {
+    ok: true,
+    currency: 'usd',
+    servicesUrl: 'https://wristcrew.app/services',
+    liveCheckoutCount,
+    offers,
+  };
+}
+
 export function buildTeslaStatus(env = process.env) {
   const publicKeyPem = normalizePublicKeyPem(env.TESLA_FLEET_PUBLIC_KEY_PEM || '');
   const oauthConfigured = Boolean(String(env.TESLA_CLIENT_ID || '').trim());
   const webhookArmed = Boolean(String(env.TESLA_WEBHOOK_SECRET || '').trim());
-  const rawCheckout = String(env.TESLA_CHECKOUT_URL || '').trim();
-  const checkoutUrl = /^https:\/\/[a-z0-9.-]+/i.test(rawCheckout) ? rawCheckout : null;
+  const checkoutUrl = safeHttpsUrl(env.WRISTCREW_FLEET_CHECKOUT_URL || env.TESLA_CHECKOUT_URL || '');
   return {
     ok: true,
     product: 'Wristcrew for Tesla Drivers',
