@@ -13,6 +13,68 @@ export const FLEET_API_PRICING = Object.freeze({
   pilotTargetPerVehicleUsd: 29,
 });
 
+const TURO_EV_RECHARGE_TIERS = Object.freeze([
+  Object.freeze({ maxExclusiveSocPct: 20, feeUsd: 50 }),
+  Object.freeze({ maxExclusiveSocPct: 50, feeUsd: 20 }),
+  Object.freeze({ maxExclusiveSocPct: 80, feeUsd: 10 }),
+]);
+
+const TURNOVER_READINESS_STATES = Object.freeze({
+  BLOCKED: 'blocked_safety_alert',
+  NEEDS_SERVICE: 'needs_charge_or_service',
+  READY: 'ready_for_next_guest',
+});
+
+const TURO_TURNOVER_CSV_HEADER = 'trip_id,vehicle,vin,guest,supercharging_usd,tolls_usd,recharge_fee_usd,total_claim_usd,end_soc_pct,readiness_state';
+
+const FL_STATE_TAX_RATE = 0.06;
+const BROWARD_SURTAX_CAP_USD = 5000;
+const BROWARD_SURTAX_TIERS = Object.freeze([
+  Object.freeze({ minYear: 2027, rate: 0.0125 }),
+  Object.freeze({ minYear: 0, rate: 0.01 }),
+]);
+
+const NAIVE_POLLING_BASELINE = Object.freeze({
+  signalsPerVehiclePerDay: 180,
+  commandsPerVehiclePerDay: 4,
+  wakesPerVehiclePerDay: 8,
+});
+
+function roundCents(value) {
+  return Math.round(value * 100) / 100;
+}
+
+function clampNumber(raw, fallback, min, max) {
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function escapeCsvCell(value) {
+  const text = String(value ?? '');
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+function computeFloridaBrowardTax(taxableBaseUsd, taxYear) {
+  const base = Math.max(0, taxableBaseUsd);
+  const surtaxTier = BROWARD_SURTAX_TIERS.find((tier) => taxYear >= tier.minYear) || BROWARD_SURTAX_TIERS[BROWARD_SURTAX_TIERS.length - 1];
+  const stateTaxUsd = roundCents(base * FL_STATE_TAX_RATE);
+  const countySurtaxUsd = roundCents(Math.min(base, BROWARD_SURTAX_CAP_USD) * surtaxTier.rate);
+  return {
+    taxableBaseUsd: roundCents(base),
+    stateTaxRate: FL_STATE_TAX_RATE,
+    countySurtaxRate: surtaxTier.rate,
+    countySurtaxCapUsd: BROWARD_SURTAX_CAP_USD,
+    stateTaxUsd,
+    countySurtaxUsd,
+    totalTaxUsd: roundCents(stateTaxUsd + countySurtaxUsd),
+  };
+}
+
 function safeEqualHex(a, b) {
   const bufA = Buffer.from(String(a || '').trim().toLowerCase());
   const bufB = Buffer.from(String(b || '').trim().toLowerCase());
@@ -224,6 +286,244 @@ export function evaluateFleetTelemetryAnomaly(payload = {}) {
       total: Math.round(Math.max(0, superchargingUsd + tollUsd) * 100) / 100,
     },
     receivedAt: new Date().toISOString(),
+  };
+}
+
+export function buildTuroTurnoverPacket(input = {}) {
+  const vehicleName = String(input.vehicleName || 'Model Y Long Range').trim().slice(0, 80);
+  const vin = String(input.vin || '5YJYGDEE0RF000001').trim().toUpperCase().slice(0, 32);
+  const guestName = String(input.guestName || 'Turo Guest').trim().slice(0, 80);
+  const tripId = String(input.tripId || 'TR-2027-0101').trim().slice(0, 48);
+  const tripDays = Math.round(clampNumber(input.tripDays, 3, 1, 90));
+  const startSocPct = Math.round(clampNumber(input.startSocPct, 85, 0, 100));
+  const endSocPct = Math.round(clampNumber(input.endSocPct, 80, 0, 100));
+  const superchargingUsd = roundCents(clampNumber(input.superchargingUsd, 0, 0, 5000));
+  const superchargingKwh = Math.round(clampNumber(input.superchargingKwh, 0, 0, 5000) * 10) / 10;
+  const tollUsd = roundCents(clampNumber(input.tollUsd, 0, 0, 2000));
+  const whPerMile = input.whPerMile === undefined || input.whPerMile === null || input.whPerMile === ''
+    ? null
+    : Math.round(clampNumber(input.whPerMile, 280, 100, 1500));
+
+  const rawTpms = input.tirePressurePsi && typeof input.tirePressurePsi === 'object' ? input.tirePressurePsi : {};
+  const tirePressurePsi = {};
+  for (const [wheel, val] of Object.entries(rawTpms)) {
+    const cleanKey = String(wheel).trim().toLowerCase().slice(0, 8);
+    const num = Number(val);
+    if (cleanKey && Number.isFinite(num) && num > 0 && num <= 100) {
+      tirePressurePsi[cleanKey] = Math.round(num * 10) / 10;
+    }
+  }
+
+  const parsedReturn = input.returnAtIso ? new Date(String(input.returnAtIso)) : null;
+  const returnAtIso = parsedReturn && !Number.isNaN(parsedReturn.getTime()) ? parsedReturn.toISOString() : null;
+
+  const telemetry = evaluateFleetTelemetryAnomaly({
+    vehicleId: vin || vehicleName,
+    event: 'turo_trip_end',
+    battery_level: endSocPct,
+    plugged_in: Boolean(input.pluggedIn),
+    tire_pressure_psi: tirePressurePsi,
+    ...(whPerMile !== null ? { wh_per_mile: whPerMile } : {}),
+    supercharging_cost_usd: superchargingUsd,
+    toll_cost_usd: tollUsd,
+  });
+
+  const matchedRechargeTier = endSocPct < startSocPct - 10
+    ? TURO_EV_RECHARGE_TIERS.find((tier) => endSocPct < tier.maxExclusiveSocPct)
+    : null;
+  const lowReturnBatteryFeeUsd = matchedRechargeTier ? matchedRechargeTier.feeUsd : 0;
+
+  const hasHighAnomaly = telemetry.anomalies.some((anomaly) => anomaly.severity === 'high');
+  const readinessState = hasHighAnomaly
+    ? TURNOVER_READINESS_STATES.BLOCKED
+    : (telemetry.anomalies.length > 0 || endSocPct < 75
+      ? TURNOVER_READINESS_STATES.NEEDS_SERVICE
+      : TURNOVER_READINESS_STATES.READY);
+
+  const totalClaimUsd = roundCents(superchargingUsd + tollUsd + lowReturnBatteryFeeUsd);
+  const reimbursement = {
+    superchargingUsd,
+    tollUsd,
+    lowReturnBatteryFeeUsd,
+    totalClaimUsd,
+  };
+
+  const virtualKey = {
+    action: 'revoke_guest_virtual_key',
+    scheduleWindow: 'Revoke at trip end + 15 min grace',
+    wakeRequired: false,
+    estimatedApiCostUsd: FLEET_API_PRICING.commandUsd,
+  };
+
+  const chargeText = superchargingKwh > 0
+    ? `$${superchargingUsd.toFixed(2)} (${superchargingKwh} kWh)`
+    : `$${superchargingUsd.toFixed(2)}`;
+  const summaryLines = [
+    `Turo trip ${tripId} (${tripDays} ${tripDays === 1 ? 'day' : 'days'}) for ${vehicleName}, VIN ${vin}, guest ${guestName}.`,
+    `Battery moved from ${startSocPct}% at start to ${endSocPct}% at return${returnAtIso ? ` on ${returnAtIso}` : ''}.`,
+    `Itemized charges include Supercharging ${chargeText}, tolls $${tollUsd.toFixed(2)}, and EV recharge fee $${lowReturnBatteryFeeUsd.toFixed(2)}.`,
+    `Total reimbursement claim is $${totalClaimUsd.toFixed(2)}.`,
+    `Vehicle readiness is ${readinessState}, and guest virtual key access revokes at trip end plus 15 min grace.`,
+  ];
+  if (telemetry.anomalies.length > 0) {
+    const flags = telemetry.anomalies.map((anomaly) => `${anomaly.code} (${anomaly.severity})`).join(', ');
+    summaryLines.push(`Inspection alerts found: ${flags}.`);
+  }
+  const turoClaimSummary = summaryLines.join('\n');
+
+  const claimItems = [];
+  if (superchargingUsd > 0) claimItems.push(`Supercharging ($${superchargingUsd.toFixed(2)})`);
+  if (tollUsd > 0) claimItems.push(`tolls ($${tollUsd.toFixed(2)})`);
+  if (lowReturnBatteryFeeUsd > 0) claimItems.push(`EV recharge fee ($${lowReturnBatteryFeeUsd.toFixed(2)})`);
+
+  const guestMessage = totalClaimUsd > 0
+    ? `Hi ${guestName}, thanks for returning the ${vehicleName} for trip ${tripId}. Your Tesla digital key access is scheduled for removal after the 15 min grace window. I submitted a Turo reimbursement request for $${totalClaimUsd.toFixed(2)} covering ${claimItems.join(', ')}. Safe travels.`
+    : `Hi ${guestName}, thanks for returning the ${vehicleName} for trip ${tripId} at ${endSocPct}% battery with no extra charging or toll balances. Your Tesla digital key access is scheduled for removal after the 15 min grace window. Safe travels.`;
+
+  const csvRow = [
+    tripId,
+    vehicleName,
+    vin,
+    guestName,
+    reimbursement.superchargingUsd.toFixed(2),
+    reimbursement.tollUsd.toFixed(2),
+    reimbursement.lowReturnBatteryFeeUsd.toFixed(2),
+    reimbursement.totalClaimUsd.toFixed(2),
+    String(endSocPct),
+    readinessState,
+  ].map(escapeCsvCell).join(',');
+
+  return {
+    ok: true,
+    vehicle: {
+      name: vehicleName,
+      vin,
+      startSocPct,
+      endSocPct,
+      whPerMile,
+      tirePressurePsi,
+    },
+    trip: {
+      tripId,
+      guestName,
+      tripDays,
+      returnAtIso,
+    },
+    readinessState,
+    anomalies: telemetry.anomalies,
+    anomalyCount: telemetry.anomalies.length,
+    reimbursement,
+    virtualKey,
+    turoClaimSummary,
+    guestMessage,
+    csvHeader: TURO_TURNOVER_CSV_HEADER,
+    csvRow,
+  };
+}
+
+export function evaluateFleetExpansionEconomics(input = {}) {
+  const vehicles = Math.round(clampNumber(input.vehicles, 5, 1, 500));
+  const tripsPerCarPerMonth = clampNumber(input.tripsPerCarPerMonth, 6, 0, 30);
+  const missedReimbursementPerTripUsd = clampNumber(input.missedReimbursementPerTripUsd, 14, 0, 500);
+  const hoursSavedPerCarPerMonth = clampNumber(input.hoursSavedPerCarPerMonth, 3.5, 0, 100);
+  const operatorHourlyRateUsd = clampNumber(input.operatorHourlyRateUsd, 35, 0, 500);
+  const purchasePriceUsd = roundCents(clampNumber(input.purchasePriceUsd, 42990, 0, 500000));
+  const dealerFeesUsd = roundCents(clampNumber(input.dealerFeesUsd, 1195, 0, 25000));
+  const tradeInUsd = roundCents(clampNumber(input.tradeInUsd, 16500, 0, 500000));
+  const thirdPartyOfferUsd = roundCents(clampNumber(input.thirdPartyOfferUsd, 18000, 0, 500000));
+  const taxYear = Math.round(clampNumber(input.taxYear, 2027, 2024, 2035));
+  const monthlyRentalGrossPerCarUsd = roundCents(clampNumber(input.monthlyRentalGrossPerCarUsd, 1650, 0, 20000));
+  const monthlyInsurancePerCarUsd = roundCents(clampNumber(input.monthlyInsurancePerCarUsd, 220, 0, 5000));
+  const monthlyLoanOrLeasePerCarUsd = roundCents(clampNumber(input.monthlyLoanOrLeasePerCarUsd, 620, 0, 10000));
+  const monthlyChargingAndMaintenanceUsd = roundCents(clampNumber(input.monthlyChargingAndMaintenanceUsd, 160, 0, 5000));
+
+  const zeroWake = estimateFleetApiMonthlyCost({ vehicles });
+  const naivePolling = estimateFleetApiMonthlyCost({
+    vehicles,
+    signalsPerVehiclePerDay: NAIVE_POLLING_BASELINE.signalsPerVehiclePerDay,
+    commandsPerVehiclePerDay: NAIVE_POLLING_BASELINE.commandsPerVehiclePerDay,
+    wakesPerVehiclePerDay: NAIVE_POLLING_BASELINE.wakesPerVehiclePerDay,
+  });
+
+  const monthlyPollingWasteAvoidedUsd = roundCents(
+    Math.max(0, naivePolling.monthlyCostBreakdownUsd.netApi - zeroWake.monthlyCostBreakdownUsd.netApi),
+  );
+  const monthlyGrossPollingWasteAvoidedUsd = roundCents(
+    Math.max(0, naivePolling.monthlyCostBreakdownUsd.grossApi - zeroWake.monthlyCostBreakdownUsd.grossApi),
+  );
+
+  const taxWithoutTrade = computeFloridaBrowardTax(purchasePriceUsd + dealerFeesUsd, taxYear);
+  const taxWithTrade = computeFloridaBrowardTax(purchasePriceUsd + dealerFeesUsd - tradeInUsd, taxYear);
+  const tradeTaxSavingsUsd = roundCents(Math.max(0, taxWithoutTrade.totalTaxUsd - taxWithTrade.totalTaxUsd));
+  const thirdPartyBreakEvenUsd = roundCents(tradeInUsd + tradeTaxSavingsUsd);
+  const bestDispositionRoute = thirdPartyOfferUsd > thirdPartyBreakEvenUsd ? 'third_party_sale' : 'dealer_trade_in';
+
+  const wristcrewMonthlyFeeUsd = roundCents(vehicles * FLEET_API_PRICING.pilotTargetPerVehicleUsd);
+  const monthlyRecoveredLeakageUsd = roundCents(vehicles * tripsPerCarPerMonth * missedReimbursementPerTripUsd);
+  const monthlyLaborSavedUsd = roundCents(vehicles * hoursSavedPerCarPerMonth * operatorHourlyRateUsd);
+  const totalMonthlyValueUsd = roundCents(
+    monthlyRecoveredLeakageUsd + monthlyLaborSavedUsd + monthlyPollingWasteAvoidedUsd,
+  );
+  const netMonthlyRoiUsd = roundCents(totalMonthlyValueUsd - wristcrewMonthlyFeeUsd);
+  const paybackDays = totalMonthlyValueUsd > 0
+    ? Math.round(((wristcrewMonthlyFeeUsd / totalMonthlyValueUsd) * 30) * 10) / 10
+    : null;
+
+  const monthlyGrossRevenueUsd = roundCents(vehicles * monthlyRentalGrossPerCarUsd);
+  const perCarBaseCostsUsd = monthlyInsurancePerCarUsd + monthlyLoanOrLeasePerCarUsd + monthlyChargingAndMaintenanceUsd;
+  const monthlyOperatingCostsUsd = roundCents(
+    vehicles * perCarBaseCostsUsd + wristcrewMonthlyFeeUsd + zeroWake.monthlyCostBreakdownUsd.netApi,
+  );
+  const monthlyNetProfitUsd = roundCents(monthlyGrossRevenueUsd - monthlyOperatingCostsUsd);
+  const perCarMonthlyNetProfitUsd = roundCents(monthlyNetProfitUsd / vehicles);
+
+  return {
+    ok: true,
+    vehicles,
+    assumptions: {
+      tripsPerCarPerMonth,
+      missedReimbursementPerTripUsd,
+      hoursSavedPerCarPerMonth,
+      operatorHourlyRateUsd,
+      monthlyRentalGrossPerCarUsd,
+      monthlyInsurancePerCarUsd,
+      monthlyLoanOrLeasePerCarUsd,
+      monthlyChargingAndMaintenanceUsd,
+    },
+    telemetryComparison: {
+      zeroWake: zeroWake.monthlyCostBreakdownUsd,
+      naivePolling: naivePolling.monthlyCostBreakdownUsd,
+      monthlyNetSavingsUsd: monthlyPollingWasteAvoidedUsd,
+      monthlyGrossSavingsUsd: monthlyGrossPollingWasteAvoidedUsd,
+    },
+    floridaTax: {
+      taxYear,
+      purchasePriceUsd,
+      dealerFeesUsd,
+      tradeInUsd,
+      thirdPartyOfferUsd,
+      withTradeIn: taxWithTrade,
+      withoutTradeIn: taxWithoutTrade,
+      tradeTaxSavingsUsd,
+      thirdPartyBreakEvenUsd,
+      bestDispositionRoute,
+      dispositionAdvantageUsd: roundCents(Math.abs(thirdPartyOfferUsd - thirdPartyBreakEvenUsd)),
+    },
+    roi: {
+      wristcrewMonthlyFeeUsd,
+      monthlyRecoveredLeakageUsd,
+      monthlyLaborSavedUsd,
+      monthlyPollingWasteAvoidedUsd,
+      totalMonthlyValueUsd,
+      netMonthlyRoiUsd,
+      paybackDays,
+    },
+    fleetProfit: {
+      monthlyGrossRevenueUsd,
+      monthlyOperatingCostsUsd,
+      monthlyNetProfitUsd,
+      perCarMonthlyNetProfitUsd,
+    },
   };
 }
 

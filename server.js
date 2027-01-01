@@ -28,7 +28,9 @@ import {
   buildOpenApiSpec,
   buildTeslaOAuthStart,
   buildTeslaStatus,
+  buildTuroTurnoverPacket,
   estimateFleetApiMonthlyCost,
+  evaluateFleetExpansionEconomics,
   evaluateFleetTelemetryAnomaly,
   evaluateTeslaCommuteEvent,
   normalizePublicKeyPem,
@@ -48,19 +50,36 @@ function safeCompare(a, b) {
 
 function readBody(req, maxBytes = 65536) {
   return new Promise((resolve, reject) => {
+    const declaredLength = Number(req.headers['content-length']);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      req.pause();
+      reject(new Error('payload_too_large'));
+      return;
+    }
     const chunks = [];
     let size = 0;
+    let settled = false;
     req.on('data', (chunk) => {
+      if (settled) return;
       size += chunk.length;
       if (size > maxBytes) {
+        settled = true;
+        chunks.length = 0;
+        req.pause();
         reject(new Error('payload_too_large'));
-        req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
+    req.on('end', () => {
+      if (!settled) resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
   });
 }
 
@@ -346,6 +365,12 @@ export function createServer({
       return;
     }
 
+    if (pathname === '/fleet' || pathname === '/fleet/') {
+      res.writeHead(302, { Location: '/tesla' });
+      res.end();
+      return;
+    }
+
     if (pathname === '/manifest.webmanifest') {
       res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
       res.end(manifestJson);
@@ -383,6 +408,65 @@ export function createServer({
       });
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(report));
+      return;
+    }
+
+    if (pathname === '/api/tesla/fleet/expansion-roi' && req.method === 'GET') {
+      const queryKeys = [
+        'vehicles',
+        'tripsPerCarPerMonth',
+        'missedReimbursementPerTripUsd',
+        'hoursSavedPerCarPerMonth',
+        'operatorHourlyRateUsd',
+        'purchasePriceUsd',
+        'dealerFeesUsd',
+        'tradeInUsd',
+        'thirdPartyOfferUsd',
+        'taxYear',
+        'monthlyRentalGrossPerCarUsd',
+        'monthlyInsurancePerCarUsd',
+        'monthlyLoanOrLeasePerCarUsd',
+        'monthlyChargingAndMaintenanceUsd',
+      ];
+      const input = {};
+      for (const key of queryKeys) {
+        if (url.searchParams.has(key)) input[key] = url.searchParams.get(key);
+      }
+      const report = evaluateFleetExpansionEconomics(input);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(report));
+      return;
+    }
+
+    if (pathname === '/api/tesla/fleet/turnover-packet' && req.method === 'POST') {
+      let raw = '';
+      try {
+        raw = await readBody(req, 16384);
+      } catch {
+        res.writeHead(413, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          Connection: 'close',
+        });
+        res.end(JSON.stringify({ ok: false, error: 'payload_too_large' }));
+        return;
+      }
+      let payload;
+      try {
+        payload = JSON.parse(raw || '{}');
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const packet = buildTuroTurnoverPacket(payload);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(packet));
       return;
     }
 
