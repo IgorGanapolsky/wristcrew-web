@@ -588,5 +588,16 @@ test('GET /fleet redirects to /tesla, new fleet API routes validate input, and /
       body: `email=${'a'.repeat(5000)}@example.com&app=tesla&adult=yes`,
     });
     assert.equal(waitlistOversize.status, 413);
+
+    const startRes = await fetch(`${base}/start`);
+    assert.equal(startRes.status, 200);
+    const startHtml = await startRes.text();
+    assert.match(startHtml, /60-Second Wristcrew Automation Plan/i);
+    assert.match(startHtml, /https:\/\/buy\.stripe\.com\/bJe7sLeyU7DgaK5eOD3sJ15/);
+    assert.match(startHtml, /https:\/\/buy\.stripe\.com\/eVq3cvgH26zccSdfSH3sJ17/);
+    assert.match(startHtml, /https:\/\/buy\.stripe\.com\/3cI28r4Yk7Dg7xTcGv3sJ16/);
+    assert.match(startHtml, /id="brief-preview"/);
+    const quizAlias = await fetch(`${base}/quiz`);
+    assert.equal(quizAlias.status, 200);
   });
 });

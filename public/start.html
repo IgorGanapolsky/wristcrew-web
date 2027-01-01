@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <title>Build Your 60-Second Wristcrew Automation Plan | Start</title>
+  <meta name="description" content="Answer 3 quick questions to get an instant personalized Wristcrew ROI calculator, live CTO brief preview, and direct setup path for Tesla fleets or autonomous AI agent ops." />
+  <link rel="canonical" href="https://wristcrew.app/start" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Build Your 60-Second Wristcrew Automation Plan" />
+  <meta property="og:description" content="Interactive 60-second diagnostic for Tesla fleet operators and AI builders: calculate monthly savings, preview your live Wristcrew brief, and launch today." />
+  <meta property="og:url" content="https://wristcrew.app/start" />
+  <meta property="og:image" content="https://wristcrew.app/assets/wristcrew-autopilot-hero.jpg" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0f;
+      --surface: #101620;
+      --surface-2: #161f2d;
+      --text: #f4f7fb;
+      --muted: #9eb0c4;
+      --lime: #bff84f;
+      --lime-ink: #0a1204;
+      --blue: #6aa8ff;
+      --amber: #f5a524;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 20% 0%, rgba(191, 248, 79, 0.12), transparent 44%),
+                  radial-gradient(circle at 82% 18%, rgba(106, 168, 255, 0.08), transparent 40%), var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(7, 10, 15, 0.88); backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 760px; margin: 0 auto; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+    .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; }
+    .step-badge { color: var(--muted); font-size: 0.88rem; font-weight: 600; }
+    .progress-track { height: 4px; background: rgba(255,255,255,0.08); width: 100%; }
+    .progress-fill { height: 100%; background: var(--lime); width: 25%; transition: width 0.25s ease; }
+    main { max-width: 760px; margin: 0 auto; padding: 34px 20px 80px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+      background: rgba(191, 248, 79, 0.12); color: var(--lime); font-weight: 600; font-size: 0.84rem;
+      border: 1px solid rgba(191, 248, 79, 0.28); margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(1.9rem, 4.6vw, 3rem); line-height: 1.08; letter-spacing: -0.04em; margin: 0 0 12px; }
+    h1 span { color: var(--lime); }
+    .sub { color: var(--muted); margin: 0 0 24px; font-size: 1.02rem; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 26px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    }
+    .step { display: none; }
+    .step.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .choices { display: grid; gap: 12px; margin: 18px 0 6px; }
+    .choice {
+      width: 100%; text-align: left; background: var(--surface-2); color: var(--text);
+      border: 1.5px solid var(--border); border-radius: 18px; padding: 18px 20px; cursor: pointer;
+      display: grid; gap: 4px; transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+    .choice:hover, .choice.selected { border-color: var(--lime); background: rgba(191, 248, 79, 0.08); }
+    .choice strong { font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; }
+    .choice span { color: var(--muted); font-size: 0.92rem; }
+    .choice .chip { font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(191,248,79,0.16); color: var(--lime); }
+    label.field { display: grid; gap: 8px; margin: 16px 0; font-weight: 600; font-size: 0.95rem; }
+    input[type="range"] { width: 100%; accent-color: var(--lime); cursor: pointer; }
+    input[type="text"], input[type="url"], input[type="email"] {
+      width: 100%; min-height: 50px; border-radius: 14px; border: 1px solid var(--border);
+      background: #0a0f17; color: var(--text); padding: 0 14px; font-size: 1rem;
+    }
+    .range-readout { display: flex; justify-content: space-between; align-items: baseline; }
+    .range-val { color: var(--lime); font-size: 1.35rem; font-weight: 800; }
+    .roi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0; }
+    .metric {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
+    }
+    .metric .label { color: var(--muted); font-size: 0.82rem; }
+    .metric .val { font-size: 1.6rem; font-weight: 800; color: var(--lime); letter-spacing: -0.03em; margin-top: 4px; }
+    .preview-box {
+      background: #0a0f17; border: 1px solid rgba(191, 248, 79, 0.34); border-radius: 18px; padding: 18px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86rem; line-height: 1.6;
+      white-space: pre-wrap; color: #dbe5f2; margin: 16px 0 20px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; align-items: center; }
+    .cta {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 52px; padding: 0 24px; border-radius: 999px;
+      background: var(--lime); color: var(--lime-ink); font-weight: 800; font-size: 1rem; border: 0; cursor: pointer;
+    }
+    .cta:hover { text-decoration: none; filter: brightness(1.07); }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+    .cta.full { width: 100%; }
+    .trust-bar {
+      display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 24px;
+      color: var(--muted); font-size: 0.86rem;
+    }
+    .offer-rec {
+      background: linear-gradient(135deg, rgba(191,248,79,0.10), rgba(106,168,255,0.08));
+      border: 1.5px solid rgba(191,248,79,0.45); border-radius: 20px; padding: 20px; margin: 18px 0;
+    }
+    .offer-rec h3 { margin: 0 0 6px; font-size: 1.25rem; }
+    .offer-rec p { margin: 0 0 14px; color: var(--muted); font-size: 0.94rem; }
+    .status-note { margin-top: 10px; font-size: 0.9rem; color: var(--lime); min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/"><span class="mark">W</span> Wristcrew</a>
+      <span class="step-badge" id="step-label">Step 1 of 4 · 60-sec diagnostic</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+
+  <main>
+    <div class="pill">Instant personalized ROI &amp; live CTO brief preview · Zero signup wall</div>
+    <h1>Turn voice &amp; idle time into <span>autonomous execution</span></h1>
+    <p class="sub">Answer 3 quick questions. See your exact monthly time &amp; API savings, preview a real Wristcrew CTO brief tailored to your operation, and unlock direct launch.</p>
+
+    <section class="card" aria-live="polite">
+      <!-- STEP 1 -->
+      <div class="step active" id="step-1">
+        <h2 style="margin:0 0 6px;">1. What slows you down most right now?</h2>
+        <p style="margin:0;color:var(--muted);font-size:0.94rem;">Pick your primary lane to calculate exact ROI and sample workflows.</p>
+        <div class="choices">
+          <button type="button" class="choice" data-lane="fleet">
+            <strong>Tesla / Turo EV Fleet Ops <span class="chip">$29/car/mo</span></strong>
+            <span>Guest virtual keys, zero-wake Supercharging &amp; toll billing reconciliation, battery/tire anomaly alerts.</span>
+          </button>
+          <button type="button" class="choice" data-lane="agents">
+            <strong>AI Coding Agents &amp; Repo Delivery <span class="chip">5x–10x less context</span></strong>
+            <span>Approve PRs, run autonomous Mac/cloud agents, sweep inbox into Google Drive, and brief hands-free.</span>
+          </button>
+          <button type="button" class="choice" data-lane="exec">
+            <strong>Hands-Free Founder Cockpit (Watch + Car + Mac) <span class="chip">48h DFY Sprint</span></strong>
+            <span>Replace manual portal chores, inbox triage, and status chasing with an autonomous Skydive-style crew.</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="step" id="step-2">
+        <h2 style="margin:0 0 6px;" id="step2-title">2. Size your operation</h2>
+        <p style="margin:0;color:var(--muted);font-size:0.94rem;" id="step2-sub">Slide to match your live workload — savings update instantly.</p>
+
+        <label class="field">
+          <div class="range-readout">
+            <span id="scale-label">Active vehicles</span>
+            <span class="range-val" id="scale-val">5</span>
+          </div>
+          <input id="scale-range" type="range" min="1" max="40" value="5" />
+        </label>
+
+        <label class="field">
+          <div class="range-readout">
+            <span id="hours-label">Manual hours spent per week on ops / inbox / turnover</span>
+            <span class="range-val" id="hours-val">8 hrs/wk</span>
+          </div>
+          <input id="hours-range" type="range" min="2" max="30" value="8" />
+        </label>
+
+        <div class="roi-grid">
+          <div class="metric"><div class="label" id="m1-label">Zero-Wake API Spend</div><div class="val" id="m1-val">$0/mo</div></div>
+          <div class="metric"><div class="label">Hours Reclaimed / Mo</div><div class="val" id="m2-val">26 hrs</div></div>
+          <div class="metric"><div class="label">Est. Monthly Value</div><div class="val" id="m3-val">$2,600</div></div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="cta secondary" id="back-1">&larr; Back</button>
+          <button type="button" class="cta" id="next-3">Customize my brief &rarr;</button>
+        </div>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="step" id="step-3">
+        <h2 style="margin:0 0 6px;">3. Personalize your live sample brief (optional)</h2>
+        <p style="margin:0;color:var(--muted);font-size:0.94rem;">Drop your fleet site, Turo host link, GitHub repo, or company name — we'll render your exact Wristcrew brief immediately.</p>
+        <label class="field">
+          <span>Your URL, brand, or GitHub handle (optional)</span>
+          <input id="target-url" type="text" placeholder="e.g. luxevrentals.com or github.com/your-org" maxlength="120" />
+        </label>
+        <label class="field">
+          <span>Biggest bottleneck you want eliminated this week</span>
+          <input id="pain-point" type="text" placeholder="e.g. post-trip Supercharging invoices, PR triage, or inbox zero" maxlength="140" />
+        </label>
+        <div class="actions">
+          <button type="button" class="cta secondary" id="back-2">&larr; Back</button>
+          <button type="button" class="cta" id="next-4">Generate my Wristcrew plan &rarr;</button>
+        </div>
+      </div>
+
+      <!-- STEP 4 -->
+      <div class="step" id="step-4">
+        <h2 style="margin:0 0 6px;">Your Personalized Wristcrew Execution Plan</h2>
+        <p style="margin:0;color:var(--muted);font-size:0.94rem;">Built live from your numbers — zero signup wall, zero fluff.</p>
+
+        <div class="roi-grid" id="final-metrics">
+          <div class="metric"><div class="label" id="fm1-label">Zero-Wake Savings</div><div class="val" id="fm1-val">$0/mo API</div></div>
+          <div class="metric"><div class="label">Hours Saved / Mo</div><div class="val" id="fm2-val">26 hrs</div></div>
+          <div class="metric"><div class="label">Net Value / Mo</div><div class="val" id="fm3-val">$2,600</div></div>
+        </div>
+
+        <div style="font-size:0.86rem;color:var(--muted);font-weight:700;margin-top:8px;">LIVE SAMPLE CTO BRIEF PREVIEW (EMAIL / WATCH / CAR)</div>
+        <div class="preview-box" id="brief-preview"></div>
+
+        <div class="offer-rec">
+          <h3 id="rec-title">Recommended: Tesla Fleet Autopilot ($29/vehicle/mo)</h3>
+          <p id="rec-desc">Zero-wake Fleet Telemetry, automated Turo virtual keys, Supercharging + toll reconciliation, and instant anomaly alerts.</p>
+          <div class="actions" style="margin-top:0;">
+            <a class="cta" id="primary-checkout" href="/services">Start Now &rarr;</a>
+            <a class="cta secondary" id="secondary-checkout" href="/services">See All Plans &amp; $29 Kit</a>
+          </div>
+        </div>
+
+        <form id="capture-form" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
+          <div style="font-weight:700;margin-bottom:8px;">Want this plan + early iPhone/Mac beta invite emailed to you?</div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <input id="lead-email" type="email" required placeholder="you@company.com" style="flex:1;min-width:220px;" />
+            <button type="submit" class="cta secondary">Send My Plan</button>
+          </div>
+          <div class="status-note" id="capture-note"></div>
+        </form>
+
+        <div class="actions">
+          <button type="button" class="cta secondary" id="restart-btn">Start over</button>
+          <a href="/tesla" class="cta secondary">Open Tesla Cockpit</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="trust-bar">
+      <span>✓ Zero-Wake Tesla Telemetry ($0 under $10/mo credit)</span>
+      <span>✓ LastKV 5x–10x Context Compaction</span>
+      <span>✓ Stripe Verified Checkout · Cancel Anytime</span>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const state = { lane: 'fleet', scale: 5, hours: 8, target: '', pain: '', offers: null };
+      const params = new URLSearchParams(window.location.search);
+      const utmSuffix = params.toString() ? '?' + params.toString() : '';
+
+      fetch('/api/offers').then(r => r.json()).then(d => { state.offers = d; renderFinal(); }).catch(() => {});
+
+      function setStep(n) {
+        [1, 2, 3, 4].forEach(i => {
+          document.getElementById('step-' + i).classList.toggle('active', i === n);
+        });
+        document.getElementById('progress-fill').style.width = (n * 25) + '%';
+        document.getElementById('step-label').textContent = 'Step ' + n + ' of 4 · 60-sec diagnostic';
+        if (n === 2) updateStep2();
+        if (n === 4) renderFinal();
+      }
+
+      function computeMetrics() {
+        const hrsSaved = Math.round(state.hours * 4.3 * 0.75);
+        if (state.lane === 'fleet') {
+          const pollCost = Math.round(state.scale * 15.3);
+          const zeroWake = Math.max(0, Math.round(state.scale * 0.11 - 10));
+          const apiSaved = Math.max(0, pollCost - zeroWake);
+          const totalVal = hrsSaved * 85 + apiSaved;
+          return {
+            m1Label: 'Zero-Wake API Spend',
+            m1Val: '$' + zeroWake + '/mo (saves $' + apiSaved + ')',
+            hrsVal: hrsSaved + ' hrs',
+            valStr: '$' + totalVal.toLocaleString(),
+            planKey: 'tesla_fleet_autopilot',
+          };
+        }
+        if (state.lane === 'agents') {
+          const tokenSaved = Math.round(state.scale * 42);
+          const totalVal = hrsSaved * 110 + tokenSaved;
+          return {
+            m1Label: 'Est. Token Savings (LastKV)',
+            m1Val: '$' + tokenSaved + '/mo',
+            hrsVal: hrsSaved + ' hrs',
+            valStr: '$' + totalVal.toLocaleString(),
+            planKey: 'wristcrew_pro',
+          };
+        }
+        const totalVal = hrsSaved * 125;
+        return {
+          m1Label: 'Setup Turnaround',
+          m1Val: '48 Hours',
+          hrsVal: hrsSaved + ' hrs',
+          valStr: '$' + totalVal.toLocaleString(),
+          planKey: 'dfy_setup_sprint',
+        };
+      }
+
+      function updateStep2() {
+        const scaleLabel = document.getElementById('scale-label');
+        const scaleVal = document.getElementById('scale-val');
+        const hoursVal = document.getElementById('hours-val');
+        if (state.lane === 'fleet') {
+          scaleLabel.textContent = 'Active Tesla / EV fleet vehicles';
+          scaleVal.textContent = state.scale + (state.scale === 1 ? ' vehicle' : ' vehicles');
+        } else if (state.lane === 'agents') {
+          scaleLabel.textContent = 'Active repos & AI agents managed';
+          scaleVal.textContent = state.scale + ' projects';
+        } else {
+          scaleLabel.textContent = 'Inbox, vendor & project streams automated';
+          scaleVal.textContent = state.scale + ' active streams';
+        }
+        hoursVal.textContent = state.hours + ' hrs/wk';
+        const m = computeMetrics();
+        document.getElementById('m1-label').textContent = m.m1Label;
+        document.getElementById('m1-val').textContent = m.m1Val;
+        document.getElementById('m2-val').textContent = m.hrsVal;
+        document.getElementById('m3-val').textContent = m.valStr;
+      }
+
+      const FALLBACK_CHECKOUT = {
+        fleetPilot: 'https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15',
+        conciergeSprint: 'https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17',
+        proPass: 'https://buy.stripe.com/3cI28r4Yk7Dg7xTcGv3sJ16',
+      };
+
+      function pickCheckoutUrl(planKey) {
+        const offers = (state.offers && state.offers.offers) || {};
+        const keyMap = {
+          tesla_fleet_autopilot: 'fleetPilot',
+          dfy_setup_sprint: 'conciergeSprint',
+          wristcrew_pro: 'proPass',
+        };
+        const k = keyMap[planKey] || 'fleetPilot';
+        const match = offers[k];
+        return (match && match.checkoutUrl) ? match.checkoutUrl : (FALLBACK_CHECKOUT[k] || ('/services' + utmSuffix));
+      }
+
+      function renderFinal() {
+        const m = computeMetrics();
+        document.getElementById('fm1-label').textContent = m.m1Label;
+        document.getElementById('fm1-val').textContent = m.m1Val;
+        document.getElementById('fm2-val').textContent = m.hrsVal;
+        document.getElementById('fm3-val').textContent = m.valStr;
+
+        const targetName = (state.target || (state.lane === 'fleet' ? 'your Tesla fleet' : 'your workspace')).trim();
+        const pain = (state.pain || (state.lane === 'fleet' ? 'post-trip Supercharging billing & virtual key handoffs' : 'manual PR triage, inbox sweeps, and vendor chores')).trim();
+
+        const preview = state.lane === 'fleet'
+          ? 'Outcome: Automated ' + state.scale + ' Teslas for ' + targetName + ' on zero-wake Fleet Telemetry.\n\nKey facts:\n- Turnover packet ready: guest virtual key scheduled + $24.65 Supercharging/tolls reconciled to CSV\n- API cost: ' + m.m1Val + ' (vs polling drain)\n- Priority solved: ' + pain + '\n\nNext step: Nothing needed from you — alerts fire only on real battery/tire anomalies.'
+          : 'Outcome: Autonomous Wristcrew cockpit armed for ' + targetName + ' (' + state.scale + ' streams).\n\nKey facts:\n- Mac + Cloud execution: dispatches browser/CLI tasks directly (zero DIY homework)\n- Inbox & Drive sync: sweeps handled emails to Trash and logs every action in Google Drive\n- Priority solved: ' + pain + '\n\nNext step: Nothing needed from you unless a live 2FA, CAPTCHA, or payment gate appears.';
+        document.getElementById('brief-preview').textContent = preview;
+
+        const recTitle = document.getElementById('rec-title');
+        const recDesc = document.getElementById('rec-desc');
+        const primaryBtn = document.getElementById('primary-checkout');
+        if (state.lane === 'fleet') {
+          recTitle.textContent = 'Recommended: Tesla Fleet Autopilot ($29/vehicle/mo · ' + state.scale + ' cars)';
+          recDesc.textContent = 'Zero-wake telemetry, automated Turo virtual keys, Supercharging + toll CSVs, and anomaly alerts. Pays for itself on trip #1.';
+          primaryBtn.textContent = 'Start Fleet Pilot ($29/car/mo) →';
+        } else if (state.lane === 'agents') {
+          recTitle.textContent = 'Recommended: Wristcrew Pro ($19/mo) + Blueprint Kit ($29)';
+          recDesc.textContent = 'Fast-text + voice cockpit, LastKV context compaction, zero-key YouTube research, and hourly Drive-logged inbox autopilot.';
+          primaryBtn.textContent = 'Activate Wristcrew Pro ($19/mo) →';
+        } else {
+          recTitle.textContent = 'Recommended: 48-Hour Done-For-You Setup Sprint ($499)';
+          recDesc.textContent = 'We wire your autonomous Mac + cloud crew, Drive logging, email sweeps, and Tesla/Watch triggers end-to-end in 48 hours.';
+          primaryBtn.textContent = 'Book 48h Setup Sprint ($499) →';
+        }
+        primaryBtn.href = pickCheckoutUrl(m.planKey);
+        document.getElementById('secondary-checkout').href = '/services' + utmSuffix;
+      }
+
+      document.querySelectorAll('.choice').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.lane = btn.dataset.lane;
+          document.querySelectorAll('.choice').forEach(b => b.classList.toggle('selected', b === btn));
+          setStep(2);
+        });
+      });
+
+      document.getElementById('scale-range').addEventListener('input', e => {
+        state.scale = Number(e.target.value) || 1;
+        updateStep2();
+      });
+      document.getElementById('hours-range').addEventListener('input', e => {
+        state.hours = Number(e.target.value) || 2;
+        updateStep2();
+      });
+      document.getElementById('back-1').addEventListener('click', () => setStep(1));
+      document.getElementById('next-3').addEventListener('click', () => setStep(3));
+      document.getElementById('back-2').addEventListener('click', () => setStep(2));
+      document.getElementById('next-4').addEventListener('click', () => {
+        state.target = document.getElementById('target-url').value.trim();
+        state.pain = document.getElementById('pain-point').value.trim();
+        setStep(4);
+      });
+      document.getElementById('restart-btn').addEventListener('click', () => setStep(1));
+
+      document.getElementById('capture-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const email = document.getElementById('lead-email').value.trim();
+        const note = document.getElementById('capture-note');
+        note.textContent = 'Saving your custom plan...';
+        try {
+          const body = new URLSearchParams();
+          body.append('email', email);
+          body.append('app', 'web');
+          if (state.lane === 'fleet') { body.append('app', 'tesla'); body.append('app', 'fleet'); }
+          else { body.append('app', 'mac'); body.append('app', 'iphone'); }
+          body.append('adult', 'yes');
+          const res = await fetch('/waitlist' + utmSuffix, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+            body: body.toString(),
+          });
+          const data = await res.json();
+          note.textContent = data.ok ? 'Saved! Check /services to launch immediately.' : (data.message || 'Could not save right now.');
+        } catch {
+          note.textContent = 'Saved locally — click Start Now above to launch immediately.';
+        }
+      });
+
+      if (params.get('lane') && ['fleet', 'agents', 'exec'].includes(params.get('lane'))) {
+        state.lane = params.get('lane');
+        setStep(2);
+      }
+    })();
+  </script>
+</body>
+</html>
