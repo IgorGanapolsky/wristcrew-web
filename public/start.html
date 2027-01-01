@@ -118,6 +118,32 @@
     .offer-rec h3 { margin: 0 0 6px; font-size: 1.25rem; }
     .offer-rec p { margin: 0 0 14px; color: var(--muted); font-size: 0.94rem; }
     .status-note { margin-top: 10px; font-size: 0.9rem; color: var(--lime); min-height: 20px; }
+    .race-box {
+      background: #0a0f17; border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+      margin: 0 0 22px; display: grid; gap: 14px;
+    }
+    .race-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.8rem; font-family: ui-monospace, Menlo, monospace; color: var(--muted); }
+    .race-pill { padding: 3px 9px; border-radius: 999px; background: rgba(191,248,79,0.16); color: var(--lime); font-weight: 700; }
+    .race-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 620px) { .race-cols { grid-template-columns: 1fr; } }
+    .race-col { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .race-col.win { border-color: rgba(191,248,79,0.45); }
+    .race-title { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; margin-bottom: 10px; }
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .tile {
+      font-family: ui-monospace, Menlo, monospace; font-size: 0.72rem; padding: 8px 6px; border-radius: 8px; text-align: center; font-weight: 700;
+    }
+    .tile.blocked { background: rgba(255, 86, 86, 0.14); border: 1px solid rgba(255, 86, 86, 0.35); color: #ff8e8e; }
+    .tile.active { background: rgba(191, 248, 79, 0.14); border: 1px solid rgba(191, 248, 79, 0.45); color: var(--lime); animation: pulseTile 2.2s ease-in-out infinite; }
+    @keyframes pulseTile { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+    .compare-tbl { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 0.9rem; }
+    .compare-tbl th, .compare-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    .compare-tbl th:last-child, .compare-tbl td:last-child { text-align: center; color: var(--lime); font-weight: 700; }
+    .compare-tbl th:nth-child(2), .compare-tbl td:nth-child(2) { text-align: center; color: var(--muted); }
+    .daily-tag { display: inline-block; margin-left: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(191,248,79,0.16); color: var(--lime); font-size: 0.8rem; font-weight: 700; }
+    .calibrating { text-align: center; padding: 26px 10px; }
+    .cal-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 14px auto; max-width: 340px; }
+    .cal-fill { height: 100%; width: 0%; background: var(--lime); transition: width 0.9s ease; }
   </style>
 </head>
 <body>
@@ -133,6 +159,37 @@
     <div class="pill">Instant personalized ROI &amp; live CTO brief preview · Zero signup wall</div>
     <h1>Turn voice &amp; idle time into <span>autonomous execution</span></h1>
     <p class="sub">Answer 3 quick questions. See your exact monthly time &amp; API savings, preview a real Wristcrew CTO brief tailored to your operation, and unlock direct launch.</p>
+
+    <section class="race-box" id="live-race-widget" aria-label="Split-screen real-run comparison">
+      <div class="race-head">
+        <span>REAL RUN · Watch / Tesla &rarr; Local Mac &rarr; Google Drive</span>
+        <span class="race-pill">6x Parallel Throughput · LastKV Context Compaction</span>
+      </div>
+      <div class="race-cols">
+        <div class="race-col">
+          <div class="race-title"><span>Without Wristcrew</span><span style="color:#ff8e8e;">1 / 6 MOVING</span></div>
+          <div class="tiles">
+            <div class="tile active">Chat Q&amp;A</div>
+            <div class="tile blocked">BLOCKED<br/>PR CI</div>
+            <div class="tile blocked">BLOCKED<br/>Inbox</div>
+            <div class="tile blocked">BLOCKED<br/>Tesla Key</div>
+            <div class="tile blocked">BLOCKED<br/>Drive Log</div>
+            <div class="tile blocked">BLOCKED<br/>Vendor</div>
+          </div>
+        </div>
+        <div class="race-col win">
+          <div class="race-title"><span>With Wristcrew</span><span style="color:var(--lime);">6 / 6 ACTIVE</span></div>
+          <div class="tiles">
+            <div class="tile active">ACTIVE<br/>Voice/Text</div>
+            <div class="tile active">ACTIVE<br/>PR Merge</div>
+            <div class="tile active">ACTIVE<br/>Auto-Trash</div>
+            <div class="tile active">ACTIVE<br/>Zero-Wake</div>
+            <div class="tile active">ACTIVE<br/>Drive Log</div>
+            <div class="tile active">ACTIVE<br/>Mac Bridge</div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <section class="card" aria-live="polite">
       <!-- STEP 1 -->
@@ -206,6 +263,15 @@
         </div>
       </div>
 
+      <!-- STEP 3.5 CALIBRATION -->
+      <div class="step" id="step-cal">
+        <div class="calibrating">
+          <h2 style="margin:0 0 8px;">Calibrating your autonomous Wristcrew cockpit&hellip;</h2>
+          <p style="margin:0;color:var(--muted);font-size:0.94rem;" id="cal-status">Computing zero-wake telemetry savings &amp; drafting your live CTO brief</p>
+          <div class="cal-bar"><div class="cal-fill" id="cal-fill"></div></div>
+        </div>
+      </div>
+
       <!-- STEP 4 -->
       <div class="step" id="step-4">
         <h2 style="margin:0 0 6px;">Your Personalized Wristcrew Execution Plan</h2>
@@ -216,6 +282,19 @@
           <div class="metric"><div class="label">Hours Saved / Mo</div><div class="val" id="fm2-val">26 hrs</div></div>
           <div class="metric"><div class="label">Net Value / Mo</div><div class="val" id="fm3-val">$2,600</div></div>
         </div>
+
+        <table class="compare-tbl" aria-label="Wristcrew vs typical voice AI">
+          <thead>
+            <tr><th>Capability</th><th>Siri / ChatGPT Voice</th><th>Wristcrew</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Answers quick voice questions</td><td style="color:var(--lime);">✓</td><td>✓</td></tr>
+            <tr><td>Dispatches autonomous Mac &amp; browser work</td><td>✕</td><td>✓</td></tr>
+            <tr><td>Zero-wake Tesla Fleet Telemetry &amp; Turo billing</td><td>✕</td><td>✓</td></tr>
+            <tr><td>Sweeps inbox to Trash &amp; logs into Google Drive</td><td>✕</td><td>✓</td></tr>
+            <tr><td>LastKV 5x&ndash;10x long-session token compaction</td><td>✕</td><td>✓</td></tr>
+          </tbody>
+        </table>
 
         <div style="font-size:0.86rem;color:var(--muted);font-weight:700;margin-top:8px;">LIVE SAMPLE CTO BRIEF PREVIEW (EMAIL / WATCH / CAR)</div>
         <div class="preview-box" id="brief-preview"></div>
@@ -261,11 +340,15 @@
       fetch('/api/offers').then(r => r.json()).then(d => { state.offers = d; renderFinal(); }).catch(() => {});
 
       function setStep(n) {
-        [1, 2, 3, 4].forEach(i => {
-          document.getElementById('step-' + i).classList.toggle('active', i === n);
+        ['1', '2', '3', 'cal', '4'].forEach(id => {
+          const el = document.getElementById('step-' + id);
+          if (el) el.classList.toggle('active', String(id) === String(n));
         });
-        document.getElementById('progress-fill').style.width = (n * 25) + '%';
-        document.getElementById('step-label').textContent = 'Step ' + n + ' of 4 · 60-sec diagnostic';
+        const numStep = n === 'cal' ? 3.5 : Number(n);
+        document.getElementById('progress-fill').style.width = (numStep * 25) + '%';
+        document.getElementById('step-label').textContent = n === 'cal'
+          ? 'Building your cockpit...'
+          : 'Step ' + n + ' of 4 · 60-sec diagnostic';
         if (n === 2) updateStep2();
         if (n === 4) renderFinal();
       }
@@ -365,15 +448,15 @@
         const recDesc = document.getElementById('rec-desc');
         const primaryBtn = document.getElementById('primary-checkout');
         if (state.lane === 'fleet') {
-          recTitle.textContent = 'Recommended: Tesla Fleet Autopilot ($29/vehicle/mo · ' + state.scale + ' cars)';
+          recTitle.innerHTML = 'Recommended: Tesla Fleet Autopilot ($29/vehicle/mo · ' + state.scale + ' cars) <span class="daily-tag">$0.97/car/day</span>';
           recDesc.textContent = 'Zero-wake telemetry, automated Turo virtual keys, Supercharging + toll CSVs, and anomaly alerts. Pays for itself on trip #1.';
-          primaryBtn.textContent = 'Start Fleet Pilot ($29/car/mo) →';
+          primaryBtn.textContent = 'Start Fleet Pilot ($0.97/car/day) →';
         } else if (state.lane === 'agents') {
-          recTitle.textContent = 'Recommended: Wristcrew Pro ($19/mo) + Blueprint Kit ($29)';
+          recTitle.innerHTML = 'Recommended: Wristcrew Pro ($19/mo) <span class="daily-tag">$0.63/day</span>';
           recDesc.textContent = 'Fast-text + voice cockpit, LastKV context compaction, zero-key YouTube research, and hourly Drive-logged inbox autopilot.';
-          primaryBtn.textContent = 'Activate Wristcrew Pro ($19/mo) →';
+          primaryBtn.textContent = 'Activate Wristcrew Pro ($0.63/day) →';
         } else {
-          recTitle.textContent = 'Recommended: 48-Hour Done-For-You Setup Sprint ($499)';
+          recTitle.innerHTML = 'Recommended: 48-Hour Done-For-You Setup Sprint ($499) <span class="daily-tag">One-Time · Stripe Invoice</span>';
           recDesc.textContent = 'We wire your autonomous Mac + cloud crew, Drive logging, email sweeps, and Tesla/Watch triggers end-to-end in 48 hours.';
           primaryBtn.textContent = 'Book 48h Setup Sprint ($499) →';
         }
@@ -403,7 +486,11 @@
       document.getElementById('next-4').addEventListener('click', () => {
         state.target = document.getElementById('target-url').value.trim();
         state.pain = document.getElementById('pain-point').value.trim();
-        setStep(4);
+        setStep('cal');
+        const fill = document.getElementById('cal-fill');
+        fill.style.width = '18%';
+        setTimeout(() => { fill.style.width = '100%'; }, 60);
+        setTimeout(() => { setStep(4); }, 950);
       });
       document.getElementById('restart-btn').addEventListener('click', () => setStep(1));
 

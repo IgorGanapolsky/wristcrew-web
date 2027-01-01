@@ -597,6 +597,10 @@ test('GET /fleet redirects to /tesla, new fleet API routes validate input, and /
     assert.match(startHtml, /https:\/\/buy\.stripe\.com\/eVq3cvgH26zccSdfSH3sJ17/);
     assert.match(startHtml, /https:\/\/buy\.stripe\.com\/3cI28r4Yk7Dg7xTcGv3sJ16/);
     assert.match(startHtml, /id="brief-preview"/);
+    assert.match(startHtml, /id="live-race-widget"/);
+    assert.match(startHtml, /6 \/ 6 ACTIVE/);
+    assert.match(startHtml, /Siri \/ ChatGPT Voice/);
+    assert.match(startHtml, /\$0\.97\/car\/day/);
     const quizAlias = await fetch(`${base}/quiz`);
     assert.equal(quizAlias.status, 200);
   });
