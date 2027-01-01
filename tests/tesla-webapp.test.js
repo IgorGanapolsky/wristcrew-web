@@ -646,9 +646,31 @@ test('GET /api/tesla/oauth/start and /api/tesla/oauth/callback enforce signed st
     });
     assert.equal(okRes.status, 302);
     const okLoc = okRes.headers.get('location') || '';
-    assert.equal(okLoc, '/tesla?tesla_connected=1&vehicles=2');
+    assert.equal(okLoc, '/tesla?tesla_verified=1&vehicles=2');
     assert.ok(!okLoc.includes(fakeAccessToken));
     assert.ok(!okLoc.includes(clientSecret));
+  });
+
+  await withServer({
+    teslaClientId: clientId,
+    teslaClientSecret: clientSecret,
+    teslaWebhookSecret: webhookSecret,
+    teslaFetch: async (url) => {
+      if (String(url).includes('/oauth2/v3/token')) {
+        return { ok: true, status: 200, json: async () => ({ access_token: fakeAccessToken }) };
+      }
+      return { ok: false, status: 503, json: async () => ({ error: 'upstream_down' }) };
+    },
+  }, async (base) => {
+    const startRes = await fetch(`${base}/api/tesla/oauth/start`, { redirect: 'manual' });
+    const state = new URL(startRes.headers.get('location')).searchParams.get('state');
+    const cookiePair = (startRes.headers.get('set-cookie') || '').split(';')[0];
+    const degradedRes = await fetch(`${base}/api/tesla/oauth/callback?code=valid-code&state=${encodeURIComponent(state)}`, {
+      redirect: 'manual',
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(degradedRes.status, 302);
+    assert.equal(degradedRes.headers.get('location'), '/tesla?tesla_verified=1&vehicle_check=unavailable');
   });
 
   await withServer({

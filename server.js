@@ -563,8 +563,11 @@ export function createServer({
         res.end();
         return;
       }
+      const nextQuery = result.vehicleCheckOk
+        ? `tesla_verified=1&vehicles=${result.vehicleCount}`
+        : 'tesla_verified=1&vehicle_check=unavailable';
       res.writeHead(302, {
-        Location: `/tesla?tesla_connected=1&vehicles=${result.vehicleCount}`,
+        Location: `/tesla?${nextQuery}`,
         'Cache-Control': 'no-store',
         'Set-Cookie': clearStateCookie,
       });

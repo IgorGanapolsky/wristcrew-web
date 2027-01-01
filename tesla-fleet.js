@@ -200,7 +200,8 @@ export async function exchangeTeslaOAuthCode({
     return { ok: false, status: 502, error: 'token_missing_in_response' };
   }
 
-  let vehicleCount = 0;
+  let vehicleCheckOk = false;
+  let vehicleCount = null;
   let vehicles = [];
   try {
     const vehRes = await fetchImpl(`${TESLA_FLEET_API_BASE}/api/1/vehicles`, {
@@ -210,6 +211,7 @@ export async function exchangeTeslaOAuthCode({
     if (vehRes.ok) {
       const vehJson = await vehRes.json();
       const rows = Array.isArray(vehJson?.response) ? vehJson.response : [];
+      vehicleCheckOk = true;
       vehicleCount = rows.length;
       vehicles = rows.slice(0, 50).map((v) => ({
         id: String(v.id_s || v.id || ''),
@@ -218,13 +220,16 @@ export async function exchangeTeslaOAuthCode({
       }));
     }
   } catch {
-    vehicleCount = 0;
+    vehicleCheckOk = false;
+    vehicleCount = null;
   }
 
   return {
     ok: true,
     status: 200,
-    connected: true,
+    verified: true,
+    grantPersisted: false,
+    vehicleCheckOk,
     vehicleCount,
     vehicles,
   };
