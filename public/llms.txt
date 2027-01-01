@@ -3,6 +3,8 @@
 
 ## Key Pages
 - [Home](https://wristcrew.app/)
+- [Web App & Tesla 15.4" Supercharger Cockpit](https://wristcrew.app/app)
+- [Wristcrew for Tesla Drivers](https://wristcrew.app/tesla)
 - [Privacy Policy](https://wristcrew.app/privacy)
 - [Terms of Use](https://wristcrew.app/terms)
 - [Live Health](https://wristcrew.app/health)
@@ -10,5 +12,6 @@
 - [Demo code](https://github.com/IgorGanapolsky/wristcrew)
 
 ## Status
-- In development. Not on the App Store. Nothing is for sale.
-- Adults 18+ can [join the waitlist](https://wristcrew.app/#waitlist) for iPhone, Mac or both. TestFlight invitations are planned.
+- Web App preview live at https://wristcrew.app/app (desktop, mobile, and Tesla parked Chromium browser).
+- iPhone and Mac native apps in development. Not on the App Store. Nothing is for sale.
+- Adults 18+ can [join the waitlist](https://wristcrew.app/#waitlist) for iPhone, Mac, Web App, or Tesla. TestFlight invitations are planned.
