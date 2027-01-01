@@ -375,8 +375,8 @@ export function buildTuroTurnoverPacket(input = {}) {
   if (lowReturnBatteryFeeUsd > 0) claimItems.push(`EV recharge fee ($${lowReturnBatteryFeeUsd.toFixed(2)})`);
 
   const guestMessage = totalClaimUsd > 0
-    ? `Hi ${guestName}, thanks for returning the ${vehicleName} for trip ${tripId}. Your Tesla digital key access is scheduled for removal after the 15 min grace window. I submitted a Turo reimbursement request for $${totalClaimUsd.toFixed(2)} covering ${claimItems.join(', ')}. Safe travels.`
-    : `Hi ${guestName}, thanks for returning the ${vehicleName} for trip ${tripId} at ${endSocPct}% battery with no extra charging or toll balances. Your Tesla digital key access is scheduled for removal after the 15 min grace window. Safe travels.`;
+    ? `Hi ${guestName}, thanks for returning the ${vehicleName} for trip ${tripId}. Your Tesla digital key access is set to end after the 15 min return window. Here is the itemized post-trip reimbursement summary for $${totalClaimUsd.toFixed(2)} covering ${claimItems.join(', ')} (pending submission in Turo). Safe travels.`
+    : `Hi ${guestName}, thanks for returning the ${vehicleName} for trip ${tripId} at ${endSocPct}% battery with no extra charging or toll balances. Your Tesla digital key access is set to end after the 15 min return window. Safe travels.`;
 
   const csvRow = [
     tripId,
