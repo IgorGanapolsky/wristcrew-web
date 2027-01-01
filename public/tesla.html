@@ -928,9 +928,13 @@
     var oauthParams = new URLSearchParams(window.location.search);
     var oauthBanner = document.getElementById('tesla-oauth-banner');
     if (oauthBanner) {
-      if (oauthParams.get('tesla_connected') === '1') {
-        var count = Number(oauthParams.get('vehicles') || 0);
-        oauthBanner.textContent = 'Tesla Fleet OAuth connected. Detected ' + count + (count === 1 ? ' vehicle' : ' vehicles') + ' via zero-wake list check. Start your Founding Fleet Pilot or 48h Setup Sprint above to activate automated turnovers.';
+      if (oauthParams.get('tesla_verified') === '1' || oauthParams.get('tesla_connected') === '1') {
+        if (oauthParams.get('vehicle_check') === 'unavailable') {
+          oauthBanner.textContent = 'Tesla OAuth scopes verified. Live vehicle list check was unavailable (retry after partner registration). No tokens are stored until you start a Founding Fleet Pilot or 48h Setup Sprint above.';
+        } else {
+          var count = Number(oauthParams.get('vehicles') || 0);
+          oauthBanner.textContent = 'Tesla OAuth scopes verified. Detected ' + count + (count === 1 ? ' vehicle' : ' vehicles') + ' via zero-wake check. No tokens are stored until you start a Founding Fleet Pilot or 48h Setup Sprint above.';
+        }
         oauthBanner.style.display = 'block';
       } else if (oauthParams.get('tesla_error')) {
         var errMap = {
