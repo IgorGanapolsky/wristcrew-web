@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#070a0f" />
+  <title>Wristcrew Web App | Supercharger &amp; Desktop Command Cockpit</title>
+  <meta name="description" content="Wristcrew Web App for desktop, mobile, and Tesla's 15.4-inch parked browser. Approve pending agent work, inspect background tasks, and ask about your projects in one tap." />
+  <link rel="canonical" href="https://wristcrew.app/app" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0f;
+      --panel: #10151e;
+      --card: #161d29;
+      --card-2: #1d2636;
+      --text: #f4f7fb;
+      --muted: #9aa9bc;
+      --lime: #bff84f;
+      --lime-ink: #0a1204;
+      --amber: #f5a524;
+      --blue: #6aa8ff;
+      --red: #ff6b6b;
+      --border: rgba(255, 255, 255, 0.11);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text); display: flex; flex-direction: column;
+      line-height: 1.45;
+    }
+    button, input { font: inherit; color: inherit; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 12px 18px; background: rgba(11, 15, 22, 0.94); border-bottom: 1px solid var(--border);
+      min-height: 68px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.12rem; color: var(--text); text-decoration: none; }
+    .mark { width: 32px; height: 32px; border-radius: 10px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; }
+    .mode-badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      font-size: 0.84rem; font-weight: 700; background: rgba(191, 248, 79, 0.14); color: var(--lime);
+      border: 1px solid rgba(191, 248, 79, 0.30);
+    }
+    .mode-badge.amber { background: rgba(245, 165, 36, 0.14); color: var(--amber); border-color: rgba(245, 165, 36, 0.34); }
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 48px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .btn:hover { background: var(--card-2); }
+    .btn.primary { background: var(--lime); color: var(--lime-ink); border-color: transparent; font-weight: 700; }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .btn.danger { background: rgba(255, 107, 107, 0.14); color: #ffb3b3; border-color: rgba(255, 107, 107, 0.3); }
+    .btn.xl { min-height: 56px; padding: 0 24px; font-size: 1.04rem; }
+    body.tesla-mode .btn { min-height: 56px; font-size: 1.04rem; }
+
+    .shell {
+      flex: 1; display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 0;
+    }
+    body.compact-mode .shell { grid-template-columns: 1fr; }
+    @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
+
+    .sidebar {
+      background: var(--panel); border-right: 1px solid var(--border); padding: 16px;
+      display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+    }
+    .side-title { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 0 6px; }
+    .proj-list { display: grid; gap: 8px; }
+    .proj-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; min-height: 54px; padding: 12px 14px; border-radius: 16px;
+      border: 1px solid transparent; background: transparent; text-align: left; cursor: pointer;
+    }
+    .proj-btn:hover { background: rgba(255,255,255,0.05); }
+    .proj-btn.active { background: var(--card); border-color: rgba(191, 248, 79, 0.36); }
+    .proj-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--lime); flex: none; }
+    .proj-dot.wait { background: var(--amber); }
+    .proj-count {
+      min-width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center;
+      font-size: 0.8rem; font-weight: 800; background: rgba(245, 165, 36, 0.18); color: var(--amber);
+    }
+    .tesla-card {
+      margin-top: auto; padding: 16px; border-radius: 18px;
+      background: linear-gradient(155deg, rgba(191, 248, 79, 0.10), rgba(22, 29, 41, 0.95));
+      border: 1px solid rgba(191, 248, 79, 0.24);
+    }
+    .tesla-card h3 { margin: 0 0 6px; font-size: 0.98rem; }
+    .tesla-card p { margin: 0; color: var(--muted); font-size: 0.86rem; }
+
+    .main { display: flex; flex-direction: column; min-height: 0; }
+    .stage { flex: 1; overflow-y: auto; padding: 20px 24px 120px; display: flex; flex-direction: column; gap: 20px; max-width: 980px; width: 100%; margin: 0 auto; }
+    .section-hdr { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .section-hdr h2 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+    .cards { display: grid; gap: 14px; }
+    .decision-card {
+      background: var(--card); border: 1px solid rgba(245, 165, 36, 0.34); border-radius: 20px; padding: 18px 20px;
+      display: grid; gap: 12px;
+    }
+    .decision-card.done { border-color: rgba(191, 248, 79, 0.3); opacity: 0.82; }
+    .decision-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .decision-title { font-size: 1.08rem; font-weight: 700; margin: 0; }
+    .decision-sub { font-size: 0.92rem; color: var(--muted); margin: 4px 0 0; }
+    .decision-q { font-size: 1rem; font-weight: 600; color: var(--text); margin: 0; }
+    .decision-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+    .feed { display: grid; gap: 12px; }
+    .msg {
+      padding: 14px 18px; border-radius: 18px; max-width: 88%; font-size: 1rem;
+    }
+    .msg.user { justify-self: end; background: rgba(191, 248, 79, 0.16); border: 1px solid rgba(191, 248, 79, 0.28); }
+    .msg.bot { justify-self: start; background: var(--card); border: 1px solid var(--border); }
+    .msg .meta { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+
+    .quick-prompts { display: flex; gap: 10px; flex-wrap: wrap; }
+    .chip {
+      min-height: 46px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-weight: 600; cursor: pointer; font-size: 0.94rem;
+    }
+    .chip:hover { border-color: var(--lime); }
+
+    .dock {
+      position: sticky; bottom: 0; background: linear-gradient(to top, var(--bg) 78%, transparent);
+      padding: 10px 20px 18px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .bg-pill {
+      display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px;
+      border-radius: 999px; background: #141821; border: 1px solid rgba(255,255,255,0.16);
+      color: var(--text); font-weight: 700; font-size: 0.94rem; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .bg-pill:hover { border-color: var(--blue); }
+    .composer {
+      width: 100%; max-width: 940px; display: flex; gap: 10px; align-items: center;
+      background: #141a24; border: 1px solid rgba(255,255,255,0.15); border-radius: 26px; padding: 8px 10px 8px 18px;
+    }
+    .composer input {
+      flex: 1; background: transparent; border: 0; outline: none; min-height: 48px; font-size: 1.05rem;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .sheet {
+      width: min(680px, 100%); max-height: 82vh; overflow-y: auto;
+      background: #12161f; border: 1px solid var(--border); border-radius: 26px 26px 0 0; padding: 18px 20px 28px;
+    }
+    .sheet-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .sheet-hdr h3 { margin: 0; font-size: 1.16rem; }
+    .bg-group { background: #1a202c; border: 1px solid var(--border); border-radius: 20px; overflow: hidden; }
+    .bg-row { padding: 16px 18px; border-bottom: 1px solid rgba(255,255,255,0.08); display: grid; gap: 8px; }
+    .bg-row:last-child { border-bottom: 0; }
+    .bg-row-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+    .status-pill { padding: 5px 11px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+    .status-pill.running { background: rgba(106, 168, 255, 0.2); color: var(--blue); }
+    .status-pill.waiting { background: rgba(245, 165, 36, 0.2); color: var(--amber); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem; color: rgba(244,247,251,0.72); white-space: pre-wrap; }
+    .field-stack { display: grid; gap: 10px; margin-top: 12px; }
+    .field-stack input {
+      width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: #0c1017;
+    }
+  </style>
+</head>
+<body class="tesla-mode">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <a class="brand" href="/">
+        <svg class="mark" aria-hidden="true" viewBox="0 0 64 64"><g fill="currentColor"><circle cx="15" cy="21" r="5"/><circle cx="32" cy="19" r="5.5"/><circle cx="49" cy="21" r="5"/></g><path d="M15 32 24 46 32 33 40 46 49 32" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Wristcrew Web
+      </a>
+      <span class="mode-badge" id="connection-badge">Interactive Supercharger Preview</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="layout-toggle" type="button">15.4&Prime; Cockpit</button>
+      <button class="btn" id="connect-btn" type="button">Connect Live Server</button>
+      <a class="btn primary" href="/tesla#tesla-access">Founding Driver Access</a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="Projects and Tesla session">
+      <div class="side-title">Projects</div>
+      <div class="proj-list" id="project-list"></div>
+
+      <div class="tesla-card" id="tesla-status-card">
+        <h3>Tesla Supercharger Mode</h3>
+        <p id="tesla-status-copy">Parked cockpit ready for 15.4&Prime; Chromium. Shift into Drive? Switch to hands-free Siri over Tesla Bluetooth.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          <a class="btn" href="/tesla" style="min-height:44px;min-width:44px;font-size:0.88rem;padding:0 16px;">Tesla Setup Guide</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="stage">
+        <section aria-labelledby="pending-heading">
+          <div class="section-hdr">
+            <h2 id="pending-heading">Waiting for your approval</h2>
+            <span class="mode-badge amber" id="waiting-count">3 waiting</span>
+          </div>
+          <div class="cards" id="approval-cards" style="margin-top:12px;"></div>
+        </section>
+
+        <section aria-labelledby="ask-heading">
+          <div class="section-hdr">
+            <h2 id="ask-heading">Ask Wristcrew</h2>
+          </div>
+          <div class="quick-prompts" style="margin:12px 0;">
+            <button class="chip" type="button" data-prompt="What needs me today?">What needs me today?</button>
+            <button class="chip" type="button" data-prompt="Check my unread emails">Check unread emails</button>
+            <button class="chip" type="button" data-prompt="Read my CI/CD strategy document">Read CI/CD strategy</button>
+            <button class="chip" type="button" data-prompt="Status of all background tasks">Background tasks status</button>
+          </div>
+          <div class="feed" id="chat-feed"></div>
+        </section>
+      </div>
+
+      <div class="dock">
+        <button class="bg-pill" id="bg-tasks-pill" type="button" aria-label="Open background tasks">
+          <span aria-hidden="true">&#x28FF;</span>
+          <span id="bg-pill-label">3 background tasks</span>
+          <span aria-hidden="true">&rsaquo;</span>
+        </button>
+        <form class="composer" id="ask-form">
+          <input id="ask-input" type="text" placeholder="Steer or ask Wristcrew (Enter to send)…" autocomplete="off" />
+          <button class="btn primary xl" type="submit">Send</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <!-- Antigravity-style Background Tasks Bottom Sheet -->
+  <div class="modal-backdrop" id="bg-modal" role="dialog" aria-modal="true" aria-labelledby="bg-sheet-title">
+    <div class="sheet">
+      <div class="sheet-hdr">
+        <h3 id="bg-sheet-title">Background tasks</h3>
+        <button class="btn" id="bg-done" type="button" style="min-height:44px;min-width:44px;">Done</button>
+      </div>
+      <div class="bg-group" id="bg-list"></div>
+    </div>
+  </div>
+
+  <!-- Connect Live Server Drawer (Client-Side Only via sessionStorage) -->
+  <div class="modal-backdrop" id="connect-modal" role="dialog" aria-modal="true" aria-labelledby="connect-title">
+    <div class="sheet">
+      <div class="sheet-hdr">
+        <h3 id="connect-title">Connect Your Live Wristcrew Server</h3>
+        <button class="btn" id="connect-close" type="button" style="min-height:44px;min-width:44px;">Close</button>
+      </div>
+      <p style="color:var(--muted);margin:0;">Optional for invited beta testers &amp; owners. Credentials stay strictly in your browser&rsquo;s <code>sessionStorage</code> and connect directly to your Wristcrew Cloud Run WebSocket.</p>
+      <form class="field-stack" id="connect-form">
+        <input id="live-ws-url" type="url" placeholder="wss://your-wristcrew-voice.a.run.app/?mode=ask" required />
+        <input id="live-token" type="password" placeholder="Owner / Beta bearer token" required />
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
+          <button class="btn primary" type="submit">Connect Live</button>
+          <button class="btn" type="button" id="disconnect-btn">Use Preview Mode</button>
+        </div>
+        <p id="connect-status" style="margin:4px 0 0;color:var(--lime);font-size:0.9rem;"></p>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var projects = [
+        { key: 'all', name: 'All projects', waiting: 3 },
+        { key: 'wristcrew', name: 'Wristcrew', waiting: 1 },
+        { key: 'thumbgate', name: 'ThumbGate', waiting: 1 },
+        { key: 'dayglass', name: 'Dayglass', waiting: 1 }
+      ];
+      var approvals = [
+        {
+          id: 'demo-1', project: 'wristcrew', projectName: 'Wristcrew',
+          title: 'Ship Tesla Supercharger Cockpit v1',
+          subtitle: '39 unit tests passed · Parked-only safety gate verified',
+          question: 'Approve deploying wristcrew.app/tesla and wristcrew.app/app live?',
+          state: 'waiting'
+        },
+        {
+          id: 'demo-2', project: 'thumbgate', projectName: 'ThumbGate',
+          title: 'Publish weekly security digest draft',
+          subtitle: 'Draft staged from live CI & npm stats',
+          question: 'Approve posting this week’s ThumbGate release recap?',
+          state: 'waiting'
+        },
+        {
+          id: 'demo-3', project: 'dayglass', projectName: 'Dayglass',
+          title: 'Submit macOS 2.2 metadata update',
+          subtitle: 'Screenshots & ASO keywords verified',
+          question: 'Approve queueing the Dayglass Mac App Store metadata update?',
+          state: 'waiting'
+        }
+      ];
+      var bgTasks = [
+        { id: 't1', title: 'Sync Antigravity docs & PDFs to Cloud Run', preview: 'antigravity-docs-sync --quiet -> 89 personal docs indexed', status: 'running', started: 'Started 11:50AM' },
+        { id: 't2', title: 'Himalaya personal mailbox envelope sync', preview: 'wristcrew-mail sync-snapshot -> 22 envelopes (0 corporate)', status: 'running', started: 'Started 11:52AM' },
+        { id: 't3', title: 'Monitor Tesla Fleet API webhook readiness', preview: 'GET /api/tesla/status -> 200 OK · parked cockpit online', status: 'running', started: 'Started 11:53AM' }
+      ];
+      var picked = 'all';
+      var liveCfg = null;
+      try {
+        var saved = sessionStorage.getItem('wristcrew_live_cfg');
+        if (saved) liveCfg = JSON.parse(saved);
+      } catch (e) {}
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      function renderProjects() {
+        var el = document.getElementById('project-list');
+        el.innerHTML = projects.map(function (p) {
+          var w = approvals.filter(function (a) { return a.state === 'waiting' && (p.key === 'all' || a.project === p.key); }).length;
+          return '<button type="button" class="proj-btn ' + (picked === p.key ? 'active' : '') + '" data-proj="' + esc(p.key) + '">'
+            + '<span style="display:flex;align-items:center;gap:10px;font-weight:700;"><span class="proj-dot ' + (w ? 'wait' : '') + '"></span>' + esc(p.name) + '</span>'
+            + (w ? '<span class="proj-count">' + w + '</span>' : '')
+            + '</button>';
+        }).join('');
+      }
+
+      function renderApprovals() {
+        var list = approvals.filter(function (a) { return picked === 'all' || a.project === picked; });
+        var waiting = list.filter(function (a) { return a.state === 'waiting'; }).length;
+        document.getElementById('waiting-count').textContent = waiting + ' waiting';
+        var el = document.getElementById('approval-cards');
+        el.innerHTML = list.map(function (a) {
+          var done = a.state !== 'waiting';
+          return '<article class="decision-card ' + (done ? 'done' : '') + '">'
+            + '<div class="decision-top"><div><h3 class="decision-title">' + esc(a.title) + '</h3>'
+            + '<p class="decision-sub">' + esc(a.projectName + ' · ' + a.subtitle) + '</p></div>'
+            + '<span class="status-pill ' + (done ? 'running' : 'waiting') + '">' + (done ? esc(a.state.toUpperCase()) : 'Needs approval') + '</span></div>'
+            + '<p class="decision-q">' + esc(a.question) + '</p>'
+            + (done ? '' : '<div class="decision-actions">'
+              + '<button class="btn primary xl" type="button" data-act="approve" data-id="' + esc(a.id) + '">&#x2713; Approve</button>'
+              + '<button class="btn xl" type="button" data-act="decline" data-id="' + esc(a.id) + '">&#x2715; Decline</button>'
+              + '</div>')
+            + '</article>';
+        }).join('');
+      }
+
+      function renderBgTasks() {
+        var active = bgTasks.filter(function (t) { return t.status !== 'stopped'; });
+        document.getElementById('bg-pill-label').textContent = active.length === 1 ? '1 background task' : active.length + ' background tasks';
+        document.getElementById('bg-tasks-pill').style.display = active.length ? 'inline-flex' : 'none';
+        document.getElementById('bg-list').innerHTML = active.map(function (t) {
+          return '<div class="bg-row"><div class="bg-row-top"><strong>' + esc(t.title) + '</strong>'
+            + '<span class="status-pill ' + esc(t.status) + '">' + (t.status === 'waiting' ? 'Needs approval' : 'Running') + '</span></div>'
+            + '<div class="mono">' + esc(t.preview) + '</div>'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+            + '<span style="color:var(--muted);font-size:0.85rem;">' + esc(t.started) + '</span>'
+            + '<button class="btn danger" type="button" data-stop="' + esc(t.id) + '" style="min-height:44px;min-width:44px;padding:0 16px;font-size:0.88rem;">Stop</button>'
+            + '</div></div>';
+        }).join('');
+      }
+
+      function addMsg(who, text) {
+        var feed = document.getElementById('chat-feed');
+        var div = document.createElement('div');
+        div.className = 'msg ' + who;
+        div.innerHTML = '<div class="meta">' + (who === 'user' ? 'You' : 'Wristcrew') + '</div><div>' + esc(text) + '</div>';
+        feed.appendChild(div);
+        div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      }
+
+      function answerQuery(q) {
+        addMsg('user', q);
+        if (liveCfg && liveCfg.url && liveCfg.token) {
+          try {
+            var ws = new WebSocket(liveCfg.url);
+            ws.onopen = function () {
+              ws.send(JSON.stringify({ type: 'ask', text: q, authorization: 'Bearer ' + liveCfg.token }));
+            };
+            ws.onmessage = function (ev) {
+              try {
+                var d = JSON.parse(ev.data);
+                addMsg('bot', d.text || d.error || JSON.stringify(d));
+              } catch (e) { addMsg('bot', String(ev.data)); }
+              ws.close();
+            };
+            ws.onerror = function () { addMsg('bot', 'Could not reach live server from browser; check token/CORS or use preview mode.'); };
+            return;
+          } catch (e) {}
+        }
+        var low = q.toLowerCase();
+        var waiting = approvals.filter(function (a) { return a.state === 'waiting'; });
+        if (low.indexOf('email') !== -1 || low.indexOf('inbox') !== -1) {
+          addMsg('bot', 'Himalaya unified mailbox is armed on Wristcrew: personal Gmail + AgentMail envelopes sync every 5 minutes with OTP/secret redaction and strict corporate Outlook airgap. Connect your live server to read your inbox here.');
+        } else if (low.indexOf('background') !== -1 || low.indexOf('task') !== -1) {
+          addMsg('bot', 'There are ' + bgTasks.filter(function (t) { return t.status !== 'stopped'; }).length + ' background tasks active. Tap the bottom pill to inspect live logs or stop any task.');
+        } else if (low.indexOf('ci/cd') !== -1 || low.indexOf('document') !== -1) {
+          addMsg('bot', 'Universal Antigravity + Drive document access syncs 89 personal docs (including CI/CD Optimization Strategy 2027) every 5 minutes to your Cloud Run brain.');
+        } else {
+          addMsg('bot', waiting.length
+            ? waiting.length + ' decision' + (waiting.length === 1 ? '' : 's') + ' waiting right above. Tap Approve or Decline on any card — or connect your live Wristcrew server to act on real projects.'
+            : 'All pending decisions in this cockpit are cleared. Ready for your next command.');
+        }
+      }
+
+      document.getElementById('project-list').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-proj]');
+        if (!b) return;
+        picked = b.getAttribute('data-proj');
+        renderProjects();
+        renderApprovals();
+      });
+
+      document.getElementById('approval-cards').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-act]');
+        if (!b) return;
+        var id = b.getAttribute('data-id');
+        var act = b.getAttribute('data-act');
+        approvals.forEach(function (a) {
+          if (a.id === id) a.state = act === 'approve' ? 'approved' : 'declined';
+        });
+        renderProjects();
+        renderApprovals();
+        addMsg('bot', (act === 'approve' ? 'Approved: ' : 'Declined: ') + approvals.find(function (a) { return a.id === id; }).title + '.');
+      });
+
+      document.getElementById('bg-list').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-stop]');
+        if (!b) return;
+        var id = b.getAttribute('data-stop');
+        bgTasks.forEach(function (t) { if (t.id === id) t.status = 'stopped'; });
+        renderBgTasks();
+      });
+
+      document.querySelectorAll('.chip').forEach(function (c) {
+        c.addEventListener('click', function () { answerQuery(c.getAttribute('data-prompt')); });
+      });
+
+      document.getElementById('ask-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var input = document.getElementById('ask-input');
+        var q = input.value.trim();
+        if (!q) return;
+        input.value = '';
+        answerQuery(q);
+      });
+
+      document.getElementById('layout-toggle').addEventListener('click', function () {
+        var compact = document.body.classList.toggle('compact-mode');
+        document.body.classList.toggle('tesla-mode', !compact);
+        this.textContent = compact ? 'Compact View' : '15.4" Cockpit';
+      });
+
+      var bgModal = document.getElementById('bg-modal');
+      document.getElementById('bg-tasks-pill').addEventListener('click', function () { bgModal.classList.add('open'); });
+      document.getElementById('bg-done').addEventListener('click', function () { bgModal.classList.remove('open'); });
+      bgModal.addEventListener('click', function (e) { if (e.target === bgModal) bgModal.classList.remove('open'); });
+
+      var cModal = document.getElementById('connect-modal');
+      document.getElementById('connect-btn').addEventListener('click', function () { cModal.classList.add('open'); });
+      document.getElementById('connect-close').addEventListener('click', function () { cModal.classList.remove('open'); });
+      document.getElementById('disconnect-btn').addEventListener('click', function () {
+        liveCfg = null;
+        try { sessionStorage.removeItem('wristcrew_live_cfg'); } catch (e) {}
+        document.getElementById('connection-badge').textContent = 'Interactive Supercharger Preview';
+        cModal.classList.remove('open');
+      });
+      document.getElementById('connect-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        liveCfg = {
+          url: document.getElementById('live-ws-url').value.trim(),
+          token: document.getElementById('live-token').value.trim()
+        };
+        try { sessionStorage.setItem('wristcrew_live_cfg', JSON.stringify(liveCfg)); } catch (err) {}
+        document.getElementById('connection-badge').textContent = 'Live Server Connected (Session)';
+        document.getElementById('connect-status').textContent = 'Saved in sessionStorage for this tab.';
+        setTimeout(function () { cModal.classList.remove('open'); }, 500);
+      });
+
+      fetch('/api/tesla/status').then(function (r) { return r.json(); }).then(function (s) {
+        if (s && s.ok) {
+          document.getElementById('tesla-status-copy').textContent =
+            'Parked cockpit online · Tesla Fleet API ' + (s.readiness.oauthConfigured ? 'OAuth active' : 'ready ($10/mo free tier)') + '. Shift into Drive? Use hands-free Siri over Bluetooth.';
+        }
+      }).catch(function () {});
+
+      renderProjects();
+      renderApprovals();
+      renderBgTasks();
+      addMsg('bot', 'Welcome to Wristcrew Web & Tesla 15.4" Cockpit. Tap Approve or Decline on any decision above, open Background tasks below, or ask a question.');
+    })();
+  </script>
+</body>
+</html>

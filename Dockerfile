@@ -2,7 +2,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY server.js a2a-router.js agent-readiness.js analytics.js sentry.js waitlist.js ./
+COPY server.js a2a-router.js agent-readiness.js analytics.js sentry.js tesla-fleet.js waitlist.js ./
 COPY public ./public
 ENV NODE_ENV=production
 # Load the production module graph inside the image. The entry point only listens when run directly.

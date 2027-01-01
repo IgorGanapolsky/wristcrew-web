@@ -5,13 +5,13 @@ import crypto from 'node:crypto';
 import { AwsClient } from 'aws4fetch';
 
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
-const APPS = ['iphone', 'mac'];
+const APPS = ['iphone', 'mac', 'web', 'tesla'];
 
 export function parseSignup(fields) {
   const email = String(fields.get('email') || '').trim().toLowerCase();
   if (email.length > 254 || !EMAIL.test(email)) return { error: 'Enter a valid email address.' };
   const apps = APPS.filter((app) => fields.getAll('app').includes(app));
-  if (!apps.length) return { error: 'Pick iPhone, Mac or both.' };
+  if (!apps.length) return { error: 'Pick at least one platform (iPhone, Mac, Web App, or Tesla).' };
   if (fields.get('adult') !== 'yes') return { error: 'You need to be 18 or older to join.' };
   return { email, apps };
 }

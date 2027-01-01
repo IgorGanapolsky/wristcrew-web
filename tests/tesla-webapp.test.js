@@ -1,0 +1,226 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { createServer } from '../server.js';
+import {
+  buildTeslaOAuthStart,
+  buildTeslaStatus,
+  evaluateTeslaCommuteEvent,
+  normalizePublicKeyPem,
+  verifyTeslaWebhookSignature,
+} from '../tesla-fleet.js';
+
+function makeRuntimePublicKeyPem() {
+  const { publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  return publicKey.export({ type: 'spki', format: 'pem' }).toString();
+}
+
+function makeRuntimeHmacKey() {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+async function withServer(opts, fn) {
+  const srv = createServer(opts);
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  const { port } = srv.address();
+  try {
+    await fn(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise((resolve) => srv.close(resolve));
+  }
+}
+
+test('GET /app, /tesla, /manifest.webmanifest, and /health report live web app and Tesla cockpit', async () => {
+  await withServer({}, async (base) => {
+    const health = await (await fetch(`${base}/health`)).json();
+    assert.equal(health.ok, true);
+    assert.equal(health.webAppLive, true);
+    assert.equal(health.teslaReady, true);
+
+    const appRes = await fetch(`${base}/app`);
+    assert.equal(appRes.status, 200);
+    const appHtml = await appRes.text();
+    assert.match(appHtml, /Wristcrew Web/);
+    assert.match(appHtml, /bg-tasks-pill/);
+    assert.match(appHtml, /manifest\.webmanifest/);
+    assert.match(appHtml, /mode=tesla|Supercharger/i);
+
+    const teslaRes = await fetch(`${base}/tesla`);
+    assert.equal(teslaRes.status, 200);
+    const teslaHtml = await teslaRes.text();
+    assert.match(teslaHtml, /Supercharger/);
+    assert.match(teslaHtml, /Drive-Safe/);
+    assert.match(teslaHtml, /value="tesla"/);
+    assert.match(teslaHtml, /value="web"/);
+    assert.doesNotMatch(teslaHtml, /39\.99|6\.99|free trial|wristcrew\.io/i);
+
+    const manifestRes = await fetch(`${base}/manifest.webmanifest`);
+    assert.equal(manifestRes.status, 200);
+    const manifest = await manifestRes.json();
+    assert.equal(manifest.start_url, '/app?source=pwa');
+    assert.equal(manifest.display, 'standalone');
+  });
+});
+
+test('Tesla Fleet status, public key endpoint, and OAuth start fail closed until configured', async () => {
+  await withServer({}, async (base) => {
+    const status = await (await fetch(`${base}/api/tesla/status`)).json();
+    assert.equal(status.ok, true);
+    assert.equal(status.readiness.webAppLive, true);
+    assert.equal(status.readiness.publicKeyConfigured, false);
+    assert.equal(status.readiness.oauthConfigured, false);
+    assert.equal(status.readiness.webhookArmed, false);
+    assert.equal(status.readiness.checkoutConfigured, false);
+
+    const keyRes = await fetch(`${base}/.well-known/appspecific/com.tesla.3p.public-key.pem`);
+    assert.equal(keyRes.status, 404);
+
+    const oauthRes = await fetch(`${base}/api/tesla/oauth/start`, { redirect: 'manual' });
+    assert.equal(oauthRes.status, 503);
+  });
+});
+
+test('Tesla Fleet public key, OAuth start, and status work when configured', async () => {
+  const pem = makeRuntimePublicKeyPem();
+  const escapedPem = pem.replace(/\n/g, '\\n');
+  const signingKey = makeRuntimeHmacKey();
+  const appId = `wc-${crypto.randomBytes(4).toString('hex')}`;
+  const checkoutHref = 'https://buy.stripe.com/example-wristcrew-founding';
+
+  await withServer({
+    teslaPublicKeyPem: escapedPem,
+    teslaClientId: appId,
+    teslaWebhookSecret: signingKey,
+    teslaCheckoutUrl: checkoutHref,
+  }, async (base) => {
+    const status = await (await fetch(`${base}/api/tesla/status`)).json();
+    assert.equal(status.readiness.publicKeyConfigured, true);
+    assert.equal(status.readiness.oauthConfigured, true);
+    assert.equal(status.readiness.webhookArmed, true);
+    assert.equal(status.readiness.checkoutConfigured, true);
+    assert.equal(status.checkoutUrl, checkoutHref);
+
+    const keyRes = await fetch(`${base}/.well-known/appspecific/com.tesla.3p.public-key.pem`);
+    assert.equal(keyRes.status, 200);
+    assert.match(keyRes.headers.get('content-type') || '', /application\/x-pem-file/);
+    const servedPem = await keyRes.text();
+    assert.equal(servedPem, normalizePublicKeyPem(pem));
+
+    const oauthRes = await fetch(`${base}/api/tesla/oauth/start`, { redirect: 'manual' });
+    assert.equal(oauthRes.status, 302);
+    const loc = oauthRes.headers.get('location') || '';
+    assert.match(loc, /^https:\/\/fleet-auth\.prd\.vn\.cloud\.tesla\.com\/oauth2\/v3\/authorize\?/);
+    assert.ok(loc.includes(`client_id=${appId}`));
+  });
+});
+
+test('POST /api/tesla/webhook enforces HMAC signature and driving-safety invariant', async () => {
+  const signingKey = makeRuntimeHmacKey();
+  const sign = (body) => `sha256=${crypto.createHmac('sha256', signingKey).update(body, 'utf8').digest('hex')}`;
+
+  await withServer({ teslaWebhookSecret: signingKey }, async (base) => {
+    const parkedBody = JSON.stringify({
+      event: 'supercharging',
+      shift_state: 'P',
+      charging_state: 'Charging',
+      battery_level: 64,
+    });
+
+    const missingSig = await fetch(`${base}/api/tesla/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: parkedBody,
+    });
+    assert.equal(missingSig.status, 401);
+
+    const parkedRes = await fetch(`${base}/api/tesla/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Tesla-Signature': sign(parkedBody),
+      },
+      body: parkedBody,
+    });
+    assert.equal(parkedRes.status, 200);
+    const parked = await parkedRes.json();
+    assert.equal(parked.ok, true);
+    assert.equal(parked.isDriving, false);
+    assert.equal(parked.isSupercharging, true);
+    assert.equal(parked.touchscreenAllowed, true);
+    assert.equal(parked.action, 'open_supercharger_approval_deck');
+    assert.equal(parked.cockpitUrl, 'https://wristcrew.app/app?mode=tesla');
+
+    const drivingBody = JSON.stringify({
+      event: 'commute_start',
+      shift_state: 'D',
+      battery_level: 81,
+    });
+    const drivingRes = await fetch(`${base}/api/tesla/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Tesla-Signature': sign(drivingBody),
+      },
+      body: drivingBody,
+    });
+    assert.equal(drivingRes.status, 200);
+    const driving = await drivingRes.json();
+    assert.equal(driving.ok, true);
+    assert.equal(driving.isDriving, true);
+    assert.equal(driving.touchscreenAllowed, false);
+    assert.equal(driving.deliveryChannel, 'handsfree_audio_only');
+    assert.equal(driving.action, 'queue_siri_bluetooth_brief');
+    assert.equal(driving.cockpitUrl, null);
+
+    const badTriggerBody = JSON.stringify({ event: 'honk_horn', shift_state: 'P' });
+    const badTriggerRes = await fetch(`${base}/api/tesla/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Tesla-Signature': sign(badTriggerBody),
+      },
+      body: badTriggerBody,
+    });
+    assert.equal(badTriggerRes.status, 400);
+  });
+});
+
+test('POST /waitlist accepts tesla and web platform selections', async () => {
+  const saved = [];
+  await withServer({
+    saveSignup: async (entry) => saved.push(entry),
+    allowSignup: () => true,
+  }, async (base) => {
+    const form = new URLSearchParams();
+    form.append('email', 'driver@example.com');
+    form.append('app', 'tesla');
+    form.append('app', 'web');
+    form.append('adult', 'yes');
+    const res = await fetch(`${base}/waitlist`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+        'Sec-Fetch-Site': 'same-origin',
+      },
+      body: form.toString(),
+    });
+    assert.equal(res.status, 200);
+    const payload = await res.json();
+    assert.equal(payload.ok, true);
+    assert.equal(saved.length, 1);
+    assert.deepEqual(saved[0].apps, ['web', 'tesla']);
+  });
+});
+
+test('tesla-fleet unit helpers enforce strict validation', () => {
+  assert.equal(normalizePublicKeyPem('not-a-pem'), '');
+  const signingKey = makeRuntimeHmacKey();
+  const sample = '{"event":"park"}';
+  const digest = crypto.createHmac('sha256', signingKey).update(sample).digest('hex');
+  assert.equal(verifyTeslaWebhookSignature({ secret: signingKey, rawBody: sample, signatureHeader: `sha256=${digest}` }), true);
+  assert.equal(verifyTeslaWebhookSignature({ secret: signingKey, rawBody: sample, signatureHeader: 'sha256=deadbeef' }), false);
+  assert.equal(buildTeslaOAuthStart({ clientId: '' }).ok, false);
+  assert.equal(evaluateTeslaCommuteEvent({ event: 'park', shift_state: 'P' }).touchscreenAllowed, true);
+  assert.equal(buildTeslaStatus({ TESLA_CHECKOUT_URL: 'javascript:alert(1)' }).checkoutUrl, null);
+});

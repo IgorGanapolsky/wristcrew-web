@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>Wristcrew for Tesla Drivers | Supercharger Cockpit &amp; Hands-Free Commute AI</title>
+  <meta name="description" content="Run your projects from your Tesla's 15.4-inch touchscreen while Supercharging, and talk hands-free via iPhone &amp; Apple Watch over Bluetooth while driving." />
+  <link rel="canonical" href="https://wristcrew.app/tesla" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Wristcrew for Tesla Drivers | Supercharger Cockpit &amp; Hands-Free Commute AI" />
+  <meta property="og:description" content="Touch-friendly 15.4-inch parked Web App for Tesla's built-in Chromium browser plus Siri/Bluetooth hands-free driving briefs and Tesla Fleet API commute triggers." />
+  <meta property="og:url" content="https://wristcrew.app/tesla" />
+  <meta property="og:image" content="https://wristcrew.app/app-home.webp" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Wristcrew for Tesla Drivers",
+    "operatingSystem": ["Web", "Tesla Chromium Browser", "iOS", "watchOS", "macOS"],
+    "applicationCategory": "ProductivityApplication",
+    "url": "https://wristcrew.app/tesla",
+    "description": "A touch-first 15.4-inch parked web cockpit for Tesla Supercharger sessions paired with hands-free iPhone and Apple Watch voice briefs while driving and Tesla Fleet API commute triggers."
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0f;
+      --surface: #101620;
+      --surface-2: #161f2d;
+      --text: #f4f7fb;
+      --muted: #9eb0c4;
+      --lime: #bff84f;
+      --lime-ink: #0a1204;
+      --amber: #f5a524;
+      --blue: #6aa8ff;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 22% 0%, rgba(191, 248, 79, 0.10), transparent 46%),
+                  radial-gradient(circle at 82% 18%, rgba(106, 168, 255, 0.08), transparent 40%), var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      background: rgba(7, 10, 15, 0.82); border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; color: var(--text); letter-spacing: -0.02em; }
+    .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; }
+    .nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.95rem; }
+    .nav-links a { white-space: nowrap; }
+    .nav-links a:not(.cta) { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
+    .nav-links a:not(.cta):hover { color: var(--text); text-decoration: none; }
+    .cta {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 52px; padding: 0 24px; border-radius: 999px;
+      background: var(--lime); color: var(--lime-ink); font-weight: 700; font-size: 1rem; border: 0; cursor: pointer;
+    }
+    .cta:hover { text-decoration: none; filter: brightness(1.06); }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+      background: rgba(191, 248, 79, 0.12); color: var(--lime); font-weight: 600; font-size: 0.88rem;
+      border: 1px solid rgba(191, 248, 79, 0.28); margin-bottom: 18px;
+    }
+    .hero { padding: 54px 0 46px; }
+    h1 { font-size: clamp(2.4rem, 5.2vw, 4.1rem); line-height: 1.05; letter-spacing: -0.04em; margin: 0 0 18px; max-width: 860px; }
+    h1 span { color: var(--lime); }
+    .sub { color: var(--muted); font-size: clamp(1.06rem, 2vw, 1.24rem); max-width: 720px; margin: 0 0 28px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .safety-banner {
+      margin-top: 22px; padding: 14px 18px; border-radius: 16px;
+      background: rgba(245, 165, 36, 0.10); border: 1px solid rgba(245, 165, 36, 0.30);
+      color: #ffd58a; font-size: 0.94rem; max-width: 760px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin: 32px 0 54px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 26px; }
+    .card h2, .card h3 { margin: 0 0 10px; font-size: 1.2rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.97rem; }
+    .tag { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; margin-bottom: 12px; }
+    .tag.live { background: rgba(191, 248, 79, 0.16); color: var(--lime); }
+    .tag.blue { background: rgba(106, 168, 255, 0.18); color: var(--blue); }
+    .tag.amber { background: rgba(245, 165, 36, 0.18); color: var(--amber); }
+    table { width: 100%; border-collapse: collapse; margin: 18px 0 0; font-size: 0.95rem; }
+    th, td { text-align: left; padding: 14px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 22px 0 48px; }
+    .step-num { width: 34px; height: 34px; border-radius: 50%; background: rgba(191, 248, 79, 0.16); color: var(--lime); display: grid; place-items: center; font-weight: 800; margin-bottom: 12px; }
+    code { background: rgba(255,255,255,0.08); padding: 2px 7px; border-radius: 7px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; color: #e2f5b5; }
+    .signup-card { background: var(--surface); border: 1px solid rgba(191, 248, 79, 0.28); border-radius: 24px; padding: 30px; margin: 32px 0 64px; }
+    form { display: grid; gap: 14px; justify-items: start; margin-top: 16px; }
+    input[type="email"] {
+      width: 100%; max-width: 440px; min-height: 52px; border-radius: 14px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 0 16px; font: inherit;
+    }
+    fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 22px; }
+    label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 1rem; }
+    input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--lime); }
+    .trap { position: absolute; left: -9999px; }
+    #tesla-note { margin: 0; min-height: 1.4em; font-weight: 600; }
+    footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--muted); font-size: 0.92rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+    @media (max-width: 640px) { .nav-links a:not(.cta) { display: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/"><svg class="mark" aria-hidden="true" viewBox="0 0 64 64"><g fill="currentColor"><circle cx="15" cy="21" r="5"/><circle cx="32" cy="19" r="5.5"/><circle cx="49" cy="21" r="5"/></g><path d="M15 32 24 46 32 33 40 46 49 32" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg> Wristcrew</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/">Home</a>
+        <a href="/app">Web App</a>
+        <a href="/whats-new">What&rsquo;s new</a>
+        <a class="cta" href="/app?mode=tesla">Open in Tesla Browser</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="pill">Built for Tesla Model 3 · Y · S · X · Cybertruck</span>
+      <h1>Run your projects at the <span>Supercharger</span>. Talk hands-free on the highway.</h1>
+      <p class="sub">Tesla doesn&rsquo;t have a third-party app store&mdash;so Wristcrew meets you on both supported channels: a touch-first 15.4-inch Web Cockpit inside Tesla&rsquo;s Chromium browser while parked, plus hands-free iPhone &amp; Apple Watch Siri briefs over Tesla Bluetooth and official Tesla Fleet API commute triggers.</p>
+      <div class="actions">
+        <a class="cta" href="/app?mode=tesla" id="open-cockpit-cta">Open 15.4&Prime; Tesla Web App &rarr;</a>
+        <a class="cta secondary" href="#tesla-access" id="founding-driver-cta">Join Founding Driver Access</a>
+        <a class="cta secondary" href="#" id="checkout-cta" style="display:none;">Reserve Founding Driver Pass &rarr;</a>
+      </div>
+      <div class="safety-banner" role="note">
+        <strong>Drive-Safe Architecture:</strong> Tesla locks the center browser when you shift out of Park. Use <code>wristcrew.app/app</code> strictly while parked or Supercharging; while driving, Wristcrew routes recaps exclusively to hands-free Siri &amp; Bluetooth audio on your iPhone or Apple Watch.
+      </div>
+    </section>
+
+    <section class="grid" aria-label="Tesla capabilities">
+      <article class="card">
+        <span class="tag live">Live Now · Parked Browser</span>
+        <h2>15.4&Prime; Supercharger Cockpit</h2>
+        <p>Giant 56px+ touch buttons, dark OLED glare-free contrast, 1-tap Approve / Decline decision cards, and an Antigravity-style Background Tasks drawer designed specifically for arm&rsquo;s-length touchscreen taps while charging.</p>
+      </article>
+      <article class="card">
+        <span class="tag blue">Hands-Free · Driving</span>
+        <h2>Bluetooth &amp; Siri Highway Handoff</h2>
+        <p>Shift into Drive and keep your eyes on the road. Ask Wristcrew on your iPhone or Apple Watch over Tesla cabin Bluetooth to read your unread emails, project status, or approve next steps by voice.</p>
+      </article>
+      <article class="card">
+        <span class="tag amber">Official Tesla Fleet API</span>
+        <h2>Automatic Commute Triggers</h2>
+        <p>Connect via Tesla Fleet API OAuth 2.0 so unlocking your car, preconditioning the cabin, or plugging into a Supercharger automatically queues a fresh voice brief of the decisions waiting on you.</p>
+      </article>
+    </section>
+
+    <section class="card" aria-labelledby="how-tesla-works">
+      <h2 id="how-tesla-works">How Wristcrew works on Tesla (zero workarounds, 100% supported)</h2>
+      <table>
+        <thead>
+          <tr><th>Channel</th><th>Status</th><th>How You Use It</th><th>Safety &amp; Constraints</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Tesla In-Car Chromium Browser</strong></td>
+            <td>Live at <a href="/app?mode=tesla">wristcrew.app/app</a></td>
+            <td>Bookmark and open full-screen on the 15.4&Prime; display while Supercharging or parked.</td>
+            <td>Parked use only; Tesla locks browser interaction when shifted out of Park.</td>
+          </tr>
+          <tr>
+            <td><strong>iPhone &amp; Apple Watch Siri / Live Talk</strong></td>
+            <td>Private Beta</td>
+            <td>Hands-free voice briefings and replies routed over Tesla cabin Bluetooth.</td>
+            <td>Eyes-free, zero touchscreen tapping while driving.</td>
+          </tr>
+          <tr>
+            <td><strong>Tesla Fleet API (OAuth 2.0 + Webhooks)</strong></td>
+            <td>Partner Endpoints Live</td>
+            <td>Vehicle unlock, Park, and Supercharging events trigger context-aware recaps.</td>
+            <td>Official Tesla Developer API; never bypasses vehicle security or native OS limits.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section style="margin-top:44px;" aria-labelledby="pin-guide">
+      <h2 id="pin-guide">Pin Wristcrew to your Tesla screen in 30 seconds</h2>
+      <div class="steps">
+        <div class="card">
+          <div class="step-num">1</div>
+          <h3>Open the Tesla Browser</h3>
+          <p>While in <strong>Park</strong>, tap the Browser icon on your Tesla center screen and navigate to <code>wristcrew.app/app</code>.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">2</div>
+          <h3>Bookmark for Superchargers</h3>
+          <p>Tap the star icon in the Tesla address bar so your 15.4&Prime; approval cockpit opens in one tap at every charging stop.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">3</div>
+          <h3>Pair iPhone for Highway Voice</h3>
+          <p>Connect your iPhone via Tesla Bluetooth and use Wristcrew Siri or Live Talk hands-free once you pull back onto the road.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="tesla-access" class="signup-card" aria-labelledby="tesla-signup-heading">
+      <span class="pill">Founding Tesla Drivers · Early Access</span>
+      <h2 id="tesla-signup-heading" style="margin:0 0 8px;">Get Founding Driver Access &amp; Fleet API Onboarding</h2>
+      <p style="margin:0;color:var(--muted);max-width:680px;">Try the <a href="/app?mode=tesla">Web App right now</a>, and join the Founding Tesla Driver list for TestFlight iPhone/Watch invites, Mac access, and Tesla Fleet API commute-trigger onboarding.</p>
+      <form id="tesla-signup" action="/waitlist" method="post" data-clarity-mask="true">
+        <label for="tesla-email">Your email</label>
+        <input id="tesla-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="driver@example.com">
+        <fieldset>
+          <legend style="color:var(--muted);font-size:0.95rem;margin-bottom:6px;">Select every surface you want:</legend>
+          <label><input type="checkbox" name="app" value="tesla" checked> Tesla Cockpit</label>
+          <label><input type="checkbox" name="app" value="web" checked> Web App</label>
+          <label><input type="checkbox" name="app" value="iphone"> iPhone + Watch</label>
+          <label><input type="checkbox" name="app" value="mac"> Mac</label>
+        </fieldset>
+        <label><input type="checkbox" name="adult" value="yes" required> I&rsquo;m 18 or older</label>
+        <input class="trap" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="cta" type="submit">Join Founding Tesla Driver List</button>
+        <p id="tesla-note" role="status" aria-live="polite"></p>
+      </form>
+      <p style="margin:14px 0 0;color:var(--muted);font-size:0.86rem;">Questions or fleet partnership inquiries? Email <a href="mailto:igor+wristcrew@igorganapolsky.com?subject=Wristcrew%20for%20Tesla">igor+wristcrew@igorganapolsky.com</a> · <a href="/privacy">Privacy Policy</a></p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div>&copy; 2027 Wristcrew · Igor Ganapolsky · Not affiliated with or endorsed by Tesla, Inc.</div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;">
+      <a href="/app?mode=tesla">Web App</a>
+      <a href="/">Home</a>
+      <a href="/whats-new">What&rsquo;s new</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/api/tesla/status">Fleet API Status</a>
+    </div>
+  </footer>
+
+  <script>
+    fetch('/api/tesla/status').then(function (r) { return r.json(); }).then(function (s) {
+      if (s && s.checkoutUrl) {
+        var btn = document.getElementById('checkout-cta');
+        btn.href = s.checkoutUrl;
+        btn.style.display = 'inline-flex';
+      }
+    }).catch(function () {});
+
+    var form = document.getElementById('tesla-signup');
+    var note = document.getElementById('tesla-note');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var button = form.querySelector('button[type="submit"]');
+      if (button.disabled) return;
+      if (!form.querySelector('input[name="app"]:checked')) {
+        note.textContent = 'Pick at least one platform (Tesla, Web App, iPhone, or Mac).';
+        return;
+      }
+      button.disabled = true;
+      note.textContent = 'Saving\u2026';
+      fetch('/waitlist', {
+        method: 'POST',
+        referrerPolicy: 'no-referrer',
+        headers: { Accept: 'application/json' },
+        body: new URLSearchParams(new FormData(form))
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (r) {
+          if (r.ok) form.reset();
+          note.textContent = r.message;
+        })
+        .catch(function () { note.textContent = 'Could not save right now. Email igor+wristcrew@igorganapolsky.com instead.'; })
+        .then(function () { button.disabled = false; });
+    });
+  </script>
+</body>
+</html>

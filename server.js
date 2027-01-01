@@ -20,6 +20,13 @@ import {
 import { buildEvent, optedOut, posthogSender } from './analytics.js';
 import { bucketStore, parseSignup, rateLimiter, removeListed } from './waitlist.js';
 import { estimateMarkdownTokens, handleSiteMcpRequest } from './agent-readiness.js';
+import {
+  buildTeslaOAuthStart,
+  buildTeslaStatus,
+  evaluateTeslaCommuteEvent,
+  normalizePublicKeyPem,
+  verifyTeslaWebhookSignature,
+} from './tesla-fleet.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -103,14 +110,27 @@ export function createServer({
   track = posthogKey ? posthogSender(posthogKey) : () => {},
   saveSignup = bucketStore(),
   allowSignup = rateLimiter(),
+  teslaPublicKeyPem = process.env.TESLA_FLEET_PUBLIC_KEY_PEM || '',
+  teslaClientId = process.env.TESLA_CLIENT_ID || '',
+  teslaWebhookSecret = process.env.TESLA_WEBHOOK_SECRET || '',
+  teslaCheckoutUrl = process.env.TESLA_CHECKOUT_URL || '',
 } = {}) {
   const safeClarity = /^[a-zA-Z0-9]{6,20}$/.test(clarityId) ? clarityId : '';
   const count = (req, url, event) => {
     if (posthogKey && !optedOut(req)) track(buildEvent(req, url, event));
   };
-  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms']);
-  const TAPS = { '/e/waitlist': 'waitlist_click', '/e/mac': 'mac_contact_click' };
+  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/app']);
+  const TAPS = { '/e/waitlist': 'waitlist_click', '/e/mac': 'mac_contact_click', '/e/tesla': 'tesla_click', '/e/webapp': 'webapp_click' };
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  const teslaHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'tesla.html'), 'utf8');
+  const appHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'app.html'), 'utf8');
+  const manifestJson = fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8');
+  const teslaEnv = {
+    TESLA_FLEET_PUBLIC_KEY_PEM: teslaPublicKeyPem,
+    TESLA_CLIENT_ID: teslaClientId,
+    TESLA_WEBHOOK_SECRET: teslaWebhookSecret,
+    TESLA_CHECKOUT_URL: teslaCheckoutUrl,
+  };
   // What's new shares the home page's styles.
   const whatsNewHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'whats-new.html'), 'utf8')
     .replace('<!--STYLE-->', indexHtml.match(/<style>[\s\S]*?<\/style>/)[0]);
@@ -205,7 +225,90 @@ export function createServer({
         uptimeSeconds: Math.floor(process.uptime()),
         sentryConfigured: isSentryActive(),
         waitlistConfigured: Boolean(saveSignup),
+        webAppLive: true,
+        teslaReady: true,
       }));
+      return;
+    }
+
+    if (pathname === '/app' || pathname === '/app/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(appHtml);
+      return;
+    }
+
+    if (pathname === '/tesla' || pathname === '/tesla/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(teslaHtml);
+      return;
+    }
+
+    if (pathname === '/manifest.webmanifest') {
+      res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+      res.end(manifestJson);
+      return;
+    }
+
+    if (pathname === '/.well-known/appspecific/com.tesla.3p.public-key.pem') {
+      const pem = normalizePublicKeyPem(teslaPublicKeyPem);
+      if (!pem) {
+        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          error: 'tesla_public_key_not_configured',
+          hint: 'Set TESLA_FLEET_PUBLIC_KEY_PEM (EC P-256 public key) in Railway environment variables for Tesla Fleet API domain registration.',
+        }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/x-pem-file; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+      res.end(pem);
+      return;
+    }
+
+    if (pathname === '/api/tesla/status') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(buildTeslaStatus(teslaEnv)));
+      return;
+    }
+
+    if (pathname === '/api/tesla/oauth/start' && req.method === 'GET') {
+      const start = buildTeslaOAuthStart({ clientId: teslaClientId });
+      if (!start.ok) {
+        res.writeHead(start.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: start.error, hint: start.hint }));
+        return;
+      }
+      res.writeHead(302, { Location: start.location, 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+
+    if (pathname === '/api/tesla/webhook' && req.method === 'POST') {
+      let raw = '';
+      try {
+        raw = await readBody(req, 16384);
+      } catch {
+        res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'payload_too_large' }));
+        return;
+      }
+      if (!verifyTeslaWebhookSignature({
+        secret: teslaWebhookSecret,
+        rawBody: raw,
+        signatureHeader: req.headers['x-tesla-signature'] || '',
+      })) {
+        res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'invalid_tesla_signature' }));
+        return;
+      }
+      try {
+        const payload = JSON.parse(raw || '{}');
+        const decision = evaluateTeslaCommuteEvent(payload);
+        res.writeHead(decision.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(decision));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'invalid_json' }));
+      }
       return;
     }
 

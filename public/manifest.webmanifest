@@ -1,0 +1,12 @@
+{
+  "name": "Wristcrew Web App & Tesla Cockpit",
+  "short_name": "Wristcrew",
+  "description": "Review project decisions, approve agent work, check background tasks, and search your mailbox from desktop, mobile, or Tesla's 15.4-inch parked browser.",
+  "start_url": "/app?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070a0f",
+  "theme_color": "#bff84f",
+  "categories": ["productivity", "business", "utilities"]
+}
