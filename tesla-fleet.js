@@ -5,6 +5,13 @@ import crypto from 'node:crypto';
 export const TESLA_AUTH_URL = 'https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/authorize';
 export const TESLA_SCOPES = 'openid vehicle_device_data vehicle_location offline_access';
 export const SUPPORTED_TRIGGERS = ['park', 'supercharging', 'unlock', 'commute_start'];
+export const FLEET_API_PRICING = Object.freeze({
+  signalUsd: 0.0001,
+  commandUsd: 0.001,
+  wakeUsd: 0.02,
+  freeMonthlyCreditUsd: 10,
+  pilotTargetPerVehicleUsd: 29,
+});
 
 function safeEqualHex(a, b) {
   const bufA = Buffer.from(String(a || '').trim().toLowerCase());
@@ -97,6 +104,125 @@ export function evaluateTeslaCommuteEvent(payload = {}) {
     briefPrompt: isDriving
       ? 'Read Igor his top 3 urgent project decisions hands-free over Bluetooth audio (no screen interaction).'
       : 'Prepare pending project approvals, background task status, and unread inbox highlights for the 15.4-inch parked cockpit.',
+    receivedAt: new Date().toISOString(),
+  };
+}
+
+export function estimateFleetApiMonthlyCost({
+  vehicles = 5,
+  signalsPerVehiclePerDay = 60,
+  commandsPerVehiclePerDay = 4,
+  wakesPerVehiclePerDay = 0.5,
+  pricePerVehicleUsd = FLEET_API_PRICING.pilotTargetPerVehicleUsd,
+} = {}) {
+  const count = Math.max(1, Math.min(500, Math.round(Number(vehicles) || 1)));
+  const signals = Math.max(0, Math.min(50000, Number(signalsPerVehiclePerDay) || 0));
+  const commands = Math.max(0, Math.min(500, Number(commandsPerVehiclePerDay) || 0));
+  const wakes = Math.max(0, Math.min(100, Number(wakesPerVehiclePerDay) || 0));
+  const price = Math.max(0, Math.min(500, Number(pricePerVehicleUsd) || 0));
+  const days = 30;
+
+  const monthlySignalUsd = count * signals * days * FLEET_API_PRICING.signalUsd;
+  const monthlyCommandUsd = count * commands * days * FLEET_API_PRICING.commandUsd;
+  const monthlyWakeUsd = count * wakes * days * FLEET_API_PRICING.wakeUsd;
+  const grossApiUsd = monthlySignalUsd + monthlyCommandUsd + monthlyWakeUsd;
+  const netApiUsd = Math.max(0, grossApiUsd - FLEET_API_PRICING.freeMonthlyCreditUsd);
+  const projectedRevenueUsd = count * price;
+  const netMarginUsd = projectedRevenueUsd - netApiUsd;
+  const grossMarginPct = projectedRevenueUsd > 0 ? Math.round((netMarginUsd / projectedRevenueUsd) * 1000) / 10 : 0;
+
+  return {
+    ok: true,
+    vehicles: count,
+    assumptions: {
+      days,
+      signalsPerVehiclePerDay: signals,
+      commandsPerVehiclePerDay: commands,
+      wakesPerVehiclePerDay: wakes,
+      zeroWakePolicy: wakes <= 1,
+    },
+    unitRatesUsd: FLEET_API_PRICING,
+    monthlyCostBreakdownUsd: {
+      signals: Math.round(monthlySignalUsd * 100) / 100,
+      commands: Math.round(monthlyCommandUsd * 100) / 100,
+      wakes: Math.round(monthlyWakeUsd * 100) / 100,
+      grossApi: Math.round(grossApiUsd * 100) / 100,
+      freeCreditApplied: Math.round(Math.min(grossApiUsd, FLEET_API_PRICING.freeMonthlyCreditUsd) * 100) / 100,
+      netApi: Math.round(netApiUsd * 100) / 100,
+      netApiPerVehicle: Math.round((netApiUsd / count) * 100) / 100,
+    },
+    revenueModel: {
+      pilotPricePerVehicleUsd: price,
+      projectedMonthlyRevenueUsd: Math.round(projectedRevenueUsd * 100) / 100,
+      projectedMonthlyGrossProfitUsd: Math.round(netMarginUsd * 100) / 100,
+      grossMarginPct,
+    },
+  };
+}
+
+export function evaluateFleetTelemetryAnomaly(payload = {}) {
+  const vehicleId = String(payload.vehicle_id || payload.vehicleId || 'fleet-vehicle').trim().slice(0, 64);
+  const eventType = String(payload.event || 'telemetry_push').trim().toLowerCase();
+  const batterySoc = Number.isFinite(Number(payload.battery_level ?? payload.soc))
+    ? Math.max(0, Math.min(100, Number(payload.battery_level ?? payload.soc)))
+    : null;
+  const pluggedIn = Boolean(payload.plugged_in ?? payload.pluggedIn ?? false);
+  const tpms = payload.tire_pressure_psi || payload.tpms || {};
+  const pressures = Object.entries(tpms)
+    .map(([wheel, val]) => [wheel, Number(val)])
+    .filter(([, val]) => Number.isFinite(val) && val > 0);
+
+  const anomalies = [];
+  if (pressures.length) {
+    const vals = pressures.map(([, v]) => v);
+    const minPsi = Math.min(...vals);
+    const maxPsi = Math.max(...vals);
+    if (minPsi < 36) {
+      const lowWheels = pressures.filter(([, v]) => v < 36).map(([w, v]) => `${w}:${v}psi`);
+      anomalies.push({ code: 'low_tire_pressure', severity: 'high', detail: `Low tire pressure detected (${lowWheels.join(', ')})` });
+    }
+    if (pressures.length >= 2 && (maxPsi - minPsi) >= 4) {
+      anomalies.push({ code: 'tire_pressure_imbalance', severity: 'medium', detail: `Tire pressure spread ${Math.round((maxPsi - minPsi) * 10) / 10} PSI across wheels` });
+    }
+  }
+  if (batterySoc !== null && batterySoc < 15 && !pluggedIn) {
+    anomalies.push({ code: 'low_soc_unplugged', severity: 'high', detail: `Vehicle unplugged at ${batterySoc}% SOC` });
+  }
+  const whPerMile = Number(payload.wh_per_mile ?? payload.whPerMile);
+  if (Number.isFinite(whPerMile) && whPerMile > 380) {
+    anomalies.push({ code: 'efficiency_drop', severity: 'medium', detail: `High energy consumption (${whPerMile} Wh/mi) — inspect tires/alignment/HVAC` });
+  }
+
+  const turnoverActions = [];
+  const superchargingUsd = Number(payload.supercharging_cost_usd ?? payload.superchargingCostUsd ?? 0);
+  const tollUsd = Number(payload.toll_cost_usd ?? payload.tollCostUsd ?? 0);
+  if (eventType === 'turo_trip_end' || eventType === 'guest_checkout') {
+    turnoverActions.push('revoke_expired_guest_virtual_key');
+    if (superchargingUsd > 0 || tollUsd > 0) {
+      turnoverActions.push(`reconcile_reimbursement:$${(superchargingUsd + tollUsd).toFixed(2)}`);
+    }
+    turnoverActions.push('draft_guest_checkout_and_next_checkin_brief');
+    if (batterySoc !== null && batterySoc < 75) {
+      turnoverActions.push('schedule_pre_next_guest_charge');
+    }
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    vehicleId,
+    event: eventType,
+    transport: 'protobuf_fleet_telemetry_push',
+    wakeRequired: false,
+    estimatedSignalCostUsd: FLEET_API_PRICING.signalUsd,
+    anomalyCount: anomalies.length,
+    anomalies,
+    turnoverActions,
+    reimbursementSummaryUsd: {
+      supercharging: Math.round(Math.max(0, superchargingUsd) * 100) / 100,
+      tolls: Math.round(Math.max(0, tollUsd) * 100) / 100,
+      total: Math.round(Math.max(0, superchargingUsd + tollUsd) * 100) / 100,
+    },
     receivedAt: new Date().toISOString(),
   };
 }

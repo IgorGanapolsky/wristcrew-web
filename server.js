@@ -23,6 +23,8 @@ import { estimateMarkdownTokens, handleSiteMcpRequest } from './agent-readiness.
 import {
   buildTeslaOAuthStart,
   buildTeslaStatus,
+  estimateFleetApiMonthlyCost,
+  evaluateFleetTelemetryAnomaly,
   evaluateTeslaCommuteEvent,
   normalizePublicKeyPem,
   verifyTeslaWebhookSignature,
@@ -267,6 +269,49 @@ export function createServer({
     if (pathname === '/api/tesla/status') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(buildTeslaStatus(teslaEnv)));
+      return;
+    }
+
+    if (pathname === '/api/tesla/fleet/economics' && req.method === 'GET') {
+      const report = estimateFleetApiMonthlyCost({
+        vehicles: url.searchParams.get('vehicles') || 5,
+        signalsPerVehiclePerDay: url.searchParams.get('signalsPerDay') || 60,
+        commandsPerVehiclePerDay: url.searchParams.get('commandsPerDay') || 4,
+        wakesPerVehiclePerDay: url.searchParams.get('wakesPerDay') || 0.5,
+        pricePerVehicleUsd: url.searchParams.get('pricePerVehicle') || 29,
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(report));
+      return;
+    }
+
+    if (pathname === '/api/tesla/fleet/telemetry' && req.method === 'POST') {
+      let raw = '';
+      try {
+        raw = await readBody(req, 16384);
+      } catch {
+        res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'payload_too_large' }));
+        return;
+      }
+      if (!verifyTeslaWebhookSignature({
+        secret: teslaWebhookSecret,
+        rawBody: raw,
+        signatureHeader: req.headers['x-tesla-signature'] || '',
+      })) {
+        res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'invalid_tesla_signature' }));
+        return;
+      }
+      try {
+        const payload = JSON.parse(raw || '{}');
+        const report = evaluateFleetTelemetryAnomaly(payload);
+        res.writeHead(report.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(report));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'invalid_json' }));
+      }
       return;
     }
 

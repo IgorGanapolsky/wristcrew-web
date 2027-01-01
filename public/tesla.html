@@ -159,6 +159,40 @@
       </article>
     </section>
 
+    <section id="fleet-ops" class="card" style="margin-bottom:44px;border-color:rgba(191,248,79,0.28);" aria-labelledby="fleet-heading">
+      <span class="pill">B2B SaaS · Turo Hosts &amp; Commercial EV Fleets</span>
+      <h2 id="fleet-heading" style="font-size:1.55rem;margin-bottom:10px;">Built for Multi-Car Turo Hosts &amp; Commercial Tesla Fleets</h2>
+      <p style="margin-bottom:18px;max-width:780px;">Software-only Tesla Fleet API automation works cleanly regardless of lease restrictions and protects your margins against per-wake polling costs (<code>$0.0001</code>/signal, <code>$0.001</code>/command, <code>$0.02</code>/wake + <code>$10/mo</code> free developer credit).</p>
+      <div class="grid" style="margin:18px 0 24px;">
+        <div class="card" style="background:var(--surface-2);">
+          <span class="tag live">Zero-Touch Turnovers</span>
+          <h3>Automated Turo Host Agent</h3>
+          <p>Issues time-bound guest virtual keys when bookings verify, pulls post-trip Supercharging &amp; toll invoices automatically, and drafts guest check-in/check-out messages.</p>
+        </div>
+        <div class="card" style="background:var(--surface-2);">
+          <span class="tag blue">Zero-Wake Protobuf Stream</span>
+          <h3>Battery &amp; Tire Anomaly Monitor</h3>
+          <p>Streams Tesla Fleet Telemetry passively instead of waking sleeping cars—flagging low PSI, wheel imbalance, low unplugged SOC, or efficiency drops at pennies per car.</p>
+        </div>
+        <div class="card" style="background:var(--surface-2);">
+          <span class="tag amber">Founding Fleet Pilot</span>
+          <h3>South Florida &amp; Remote Fleets</h3>
+          <p>Pilot onboarding for 3&ndash;50+ Tesla operators (Fort Lauderdale, Miami, and nationwide) with a dedicated operations dashboard and voice approval briefs.</p>
+        </div>
+      </div>
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:16px;padding:18px;">
+        <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;">
+          <label for="fleet-size" style="min-height:44px;font-weight:700;">
+            Fleet size: <span id="fleet-size-val" style="color:var(--lime);margin-left:6px;">10 Teslas</span>
+          </label>
+          <input id="fleet-size" type="range" min="1" max="50" value="10" style="width:240px;accent-color:var(--lime);min-height:44px;" aria-label="Number of Teslas in fleet" />
+          <div id="fleet-econ-out" style="color:var(--muted);font-size:0.93rem;">
+            Zero-wake API est: <strong style="color:var(--text);">$0.00/mo net</strong> (covered by $10 Tesla credit)
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="how-tesla-works">
       <h2 id="how-tesla-works">How Wristcrew works on Tesla (zero workarounds, 100% supported)</h2>
       <table>
@@ -219,6 +253,7 @@
         <fieldset>
           <legend style="color:var(--muted);font-size:0.95rem;margin-bottom:6px;">Select every surface you want:</legend>
           <label><input type="checkbox" name="app" value="tesla" checked> Tesla Cockpit</label>
+          <label><input type="checkbox" name="app" value="fleet"> Turo / Commercial Fleet Pilot (3+ cars)</label>
           <label><input type="checkbox" name="app" value="web" checked> Web App</label>
           <label><input type="checkbox" name="app" value="iphone"> iPhone + Watch</label>
           <label><input type="checkbox" name="app" value="mac"> Mac</label>
@@ -252,6 +287,24 @@
         btn.style.display = 'inline-flex';
       }
     }).catch(function () {});
+
+    var fleetSlider = document.getElementById('fleet-size');
+    var fleetVal = document.getElementById('fleet-size-val');
+    var fleetOut = document.getElementById('fleet-econ-out');
+    function updateFleetEcon() {
+      var n = Number(fleetSlider && fleetSlider.value || 10);
+      if (fleetVal) fleetVal.textContent = n + (n === 1 ? ' Tesla' : ' Teslas');
+      var gross = n * (60 * 30 * 0.0001 + 4 * 30 * 0.001 + 0.5 * 30 * 0.02);
+      var net = Math.max(0, gross - 10);
+      var perCar = net / n;
+      if (fleetOut) {
+        fleetOut.innerHTML = 'Zero-wake Fleet API est: <strong style="color:var(--text);">$' + net.toFixed(2) + '/mo net</strong> ($' + perCar.toFixed(2) + '/car after $10 free credit)';
+      }
+    }
+    if (fleetSlider) {
+      fleetSlider.addEventListener('input', updateFleetEcon);
+      updateFleetEcon();
+    }
 
     var form = document.getElementById('tesla-signup');
     var note = document.getElementById('tesla-note');

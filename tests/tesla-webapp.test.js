@@ -5,6 +5,8 @@ import { createServer } from '../server.js';
 import {
   buildTeslaOAuthStart,
   buildTeslaStatus,
+  estimateFleetApiMonthlyCost,
+  evaluateFleetTelemetryAnomaly,
   evaluateTeslaCommuteEvent,
   normalizePublicKeyPem,
   verifyTeslaWebhookSignature,
@@ -194,6 +196,7 @@ test('POST /waitlist accepts tesla and web platform selections', async () => {
     const form = new URLSearchParams();
     form.append('email', 'driver@example.com');
     form.append('app', 'tesla');
+    form.append('app', 'fleet');
     form.append('app', 'web');
     form.append('adult', 'yes');
     const res = await fetch(`${base}/waitlist`, {
@@ -209,7 +212,7 @@ test('POST /waitlist accepts tesla and web platform selections', async () => {
     const payload = await res.json();
     assert.equal(payload.ok, true);
     assert.equal(saved.length, 1);
-    assert.deepEqual(saved[0].apps, ['web', 'tesla']);
+    assert.deepEqual(saved[0].apps, ['web', 'tesla', 'fleet']);
   });
 });
 
@@ -223,4 +226,62 @@ test('tesla-fleet unit helpers enforce strict validation', () => {
   assert.equal(buildTeslaOAuthStart({ clientId: '' }).ok, false);
   assert.equal(evaluateTeslaCommuteEvent({ event: 'park', shift_state: 'P' }).touchscreenAllowed, true);
   assert.equal(buildTeslaStatus({ TESLA_CHECKOUT_URL: 'javascript:alert(1)' }).checkoutUrl, null);
+  const econ = estimateFleetApiMonthlyCost({ vehicles: 10 });
+  assert.equal(econ.vehicles, 10);
+  assert.equal(econ.monthlyCostBreakdownUsd.netApi, 0);
+  assert.equal(econ.revenueModel.grossMarginPct, 100);
+});
+
+test('GET /api/tesla/fleet/economics and POST /api/tesla/fleet/telemetry enforce zero-wake Turo & anomaly ops', async () => {
+  const signingKey = makeRuntimeHmacKey();
+  const sign = (body) => `sha256=${crypto.createHmac('sha256', signingKey).update(body, 'utf8').digest('hex')}`;
+
+  await withServer({ teslaWebhookSecret: signingKey }, async (base) => {
+    const econRes = await fetch(`${base}/api/tesla/fleet/economics?vehicles=25&signalsPerDay=80&commandsPerDay=5&wakesPerDay=0.5`);
+    assert.equal(econRes.status, 200);
+    const econ = await econRes.json();
+    assert.equal(econ.ok, true);
+    assert.equal(econ.vehicles, 25);
+    assert.ok(econ.revenueModel.grossMarginPct > 95);
+
+    const telemetryBody = JSON.stringify({
+      vehicle_id: 'model-y-mia-04',
+      event: 'turo_trip_end',
+      battery_level: 12,
+      plugged_in: false,
+      tire_pressure_psi: { fl: 42, fr: 41, rl: 33, rr: 42 },
+      supercharging_cost_usd: 18.45,
+      toll_cost_usd: 6.20,
+    });
+
+    const unauth = await fetch(`${base}/api/tesla/fleet/telemetry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: telemetryBody,
+    });
+    assert.equal(unauth.status, 401);
+
+    const okRes = await fetch(`${base}/api/tesla/fleet/telemetry`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Tesla-Signature': sign(telemetryBody),
+      },
+      body: telemetryBody,
+    });
+    assert.equal(okRes.status, 200);
+    const report = await okRes.json();
+    assert.equal(report.ok, true);
+    assert.equal(report.wakeRequired, false);
+    assert.equal(report.anomalyCount, 3);
+    assert.ok(report.anomalies.some((a) => a.code === 'low_tire_pressure'));
+    assert.ok(report.anomalies.some((a) => a.code === 'tire_pressure_imbalance'));
+    assert.ok(report.anomalies.some((a) => a.code === 'low_soc_unplugged'));
+    assert.ok(report.turnoverActions.includes('revoke_expired_guest_virtual_key'));
+    assert.ok(report.turnoverActions.includes('reconcile_reimbursement:$24.65'));
+    assert.equal(report.reimbursementSummaryUsd.total, 24.65);
+
+    const direct = evaluateFleetTelemetryAnomaly({ event: 'telemetry_push', battery_level: 80, wh_per_mile: 410 });
+    assert.ok(direct.anomalies.some((a) => a.code === 'efficiency_drop'));
+  });
 });
