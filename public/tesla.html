@@ -749,8 +749,10 @@
       list.textContent = '';
       if (!packet.anomalies || packet.anomalies.length === 0) {
         var cleanItem = document.createElement('li');
-        cleanItem.className = 'anomaly-item';
-        cleanItem.textContent = 'No telemetry anomalies detected. Ready for immediate turnover.';
+        cleanItem.className = 'anomaly-item' + (packet.readinessState === 'needs_charge_or_service' ? ' medium' : '');
+        cleanItem.textContent = packet.readinessState === 'ready_for_next_guest'
+          ? 'No telemetry anomalies detected. Ready for immediate turnover.'
+          : 'No hardware anomalies detected. Recharge to at least 75% SOC before the next guest.';
         list.appendChild(cleanItem);
       } else {
         packet.anomalies.forEach(function (a) {
@@ -766,7 +768,10 @@
       document.getElementById('packet-csv-row').textContent = packet.csvHeader + '\n' + packet.csvRow;
     }
 
+    var packetRequestSeq = 0;
+
     function runTurnoverPacket() {
+      var seq = ++packetRequestSeq;
       var status = document.getElementById('packet-action-status');
       fetch('/api/tesla/fleet/turnover-packet', {
         method: 'POST',
@@ -777,6 +782,7 @@
           return r.json().then(function (body) { return { ok: r.ok, body: body }; });
         })
         .then(function (res) {
+          if (seq !== packetRequestSeq) return;
           if (res.ok && res.body && res.body.ok) {
             renderPacket(res.body);
             status.textContent = '';
@@ -785,6 +791,7 @@
           }
         })
         .catch(function () {
+          if (seq !== packetRequestSeq) return;
           status.textContent = 'Could not generate turnover packet right now.';
         });
     }
@@ -847,6 +854,7 @@
 
     var roiInputs = ['fleet-size', 'roi-trips', 'roi-leakage', 'roi-hours', 'roi-rate', 'fl-price', 'fl-fees', 'fl-trade', 'fl-third-party', 'fl-tax-year'];
     var roiTimer = null;
+    var roiRequestSeq = 0;
 
     function updateDynamicPilotLabel(n) {
       var fleetVal = document.getElementById('fleet-size-val');
@@ -856,6 +864,7 @@
     }
 
     function runExpansionRoi() {
+      var seq = ++roiRequestSeq;
       var n = Number(document.getElementById('fleet-size').value || 10);
       updateDynamicPilotLabel(n);
       var params = new URLSearchParams({
@@ -874,6 +883,7 @@
       fetch('/api/tesla/fleet/expansion-roi?' + params.toString())
         .then(function (r) { return r.json(); })
         .then(function (data) {
+          if (seq !== roiRequestSeq) return;
           if (!data || !data.ok) return;
           var zw = data.telemetryComparison.zeroWake;
           var np = data.telemetryComparison.naivePolling;
