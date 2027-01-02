@@ -13,8 +13,8 @@ test('Dockerfile copies every local JS module imported by server.js', () => {
   }
 });
 
-async function withServer(fn) {
-  const srv = createServer();
+async function withServer(fn, opts = {}) {
+  const srv = createServer(opts);
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${srv.address().port}`;
   try {
@@ -38,6 +38,8 @@ test('GET / supports Markdown for Agents headers, /index.md, /download, and /cha
     assert.ok(Number(mdRes.headers.get('x-markdown-tokens')) > 20);
     const md = await mdRes.text();
     assert.match(md, /# Wristcrew Beta/);
+    assert.doesNotMatch(md, /Nothing is for sale today/i);
+    assert.match(md, /https:\/\/wristcrew\.app\/services/);
 
     const idxMd = await fetch(`${base}/index.md`);
     assert.equal(idxMd.status, 200);
@@ -77,14 +79,61 @@ test('GET /.well-known/mcp.json and POST /mcp expose public read-only Site MCP t
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
     assert.equal(list.status, 200);
     const names = list.body.result.tools.map((t) => t.name);
-    assert.deepEqual(names, ['get_wristcrew_beta_overview', 'get_wristcrew_whats_new', 'get_wristcrew_waitlist_info']);
+    assert.deepEqual(names, [
+      'get_wristcrew_beta_overview',
+      'get_wristcrew_whats_new',
+      'get_wristcrew_waitlist_info',
+      'estimate_tesla_fleet_economics',
+      'build_turo_turnover_packet',
+      'audit_rideshare_tesla_fleet',
+      'appraise_used_tesla_battery',
+      'get_wristcrew_live_offers_and_checkout',
+    ]);
 
     const call = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_wristcrew_beta_overview', arguments: {} } });
     assert.equal(call.status, 200);
     assert.equal(call.body.result.isError, false);
     assert.equal(call.body.result.structuredContent.product, 'Wristcrew Beta');
 
+    const econ = await rpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'estimate_tesla_fleet_economics', arguments: { vehicles: 15, wakesPerVehiclePerDay: 0 } } });
+    assert.equal(econ.status, 200);
+    assert.equal(econ.body.result.isError, false);
+    assert.equal(econ.body.result.structuredContent.vehicles, 15);
+    assert.equal(econ.body.result.structuredContent.monthlyCostBreakdownUsd.netApi, 0);
+
+    const offers = await rpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'get_wristcrew_live_offers_and_checkout', arguments: {} } });
+    assert.equal(offers.status, 200);
+    assert.equal(offers.body.result.structuredContent.protocol, 'http-402-stripe-v1');
+    assert.equal(offers.body.result.structuredContent.offers.length, 4);
+    assert.equal(offers.body.result.structuredContent.liveCheckoutCount, 4);
+
+    const turo = await rpc({
+      jsonrpc: '2.0',
+      id: 6,
+      method: 'tools/call',
+      params: { name: 'build_turo_turnover_packet', arguments: { tripDays: 3, startSocPct: 85, endSocPct: 18, superchargingUsd: 42.5, idleFeeUsd: 10, tollUsd: 18.25 } },
+    });
+    assert.equal(turo.status, 200);
+    assert.equal(turo.body.result.isError, false);
+    assert.equal(turo.body.result.structuredContent.reimbursement.totalClaimUsd, 120.75);
+
+    const rs = await rpc({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'audit_rideshare_tesla_fleet', arguments: { fleetSize: 30, companyName: 'TowerEV' } } });
+    assert.equal(rs.status, 200);
+    assert.equal(rs.body.result.isError, false);
+    assert.equal(rs.body.result.structuredContent.inputs.companyName, 'TowerEV');
+    assert.ok(rs.body.result.structuredContent.monthlySuperchargingVolumeUsd > 0);
+
+    const dealer = await rpc({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'appraise_used_tesla_battery', arguments: { modelYear: 2024, odometerMi: 24000, currentFullRangeMi: 302, ratedRangeNewMi: 310 } } });
+    assert.equal(dealer.status, 200);
+    assert.equal(dealer.body.result.isError, false);
+    assert.ok(dealer.body.result.structuredContent.batteryHealth.estimatedSohPct > 90);
+
     const getRes = await fetch(`${base}/mcp`);
     assert.equal(getRes.status, 405);
+  }, {
+    wristcrewFleetCheckoutUrl: 'https://buy.stripe.com/test_fleet',
+    wristcrewConciergeCheckoutUrl: 'https://buy.stripe.com/test_concierge',
+    wristcrewProCheckoutUrl: 'https://buy.stripe.com/test_pro',
+    wristcrewGumroadKitUrl: 'https://iganapolsky.gumroad.com/l/wristcrew-kit',
   });
 });

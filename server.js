@@ -1050,7 +1050,7 @@ export function createServer({
       try {
         const raw = await readBody(req, 16384);
         const payload = JSON.parse(raw || '{}');
-        const out = handleSiteMcpRequest(payload);
+        const out = handleSiteMcpRequest(payload, teslaEnv);
         res.writeHead(out.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(out.body ? JSON.stringify(out.body) : '');
       } catch {
