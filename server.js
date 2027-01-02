@@ -22,7 +22,9 @@ import {
   FunnelAnalyticsStore,
   isBotUserAgent,
   optedOut,
+  parseClientReferenceId,
   posthogSender,
+  verifyStripeWebhookSignature,
 } from './analytics.js';
 import { bucketStore, parseSignup, rateLimiter, removeListed } from './waitlist.js';
 import { estimateMarkdownTokens, handleSiteMcpRequest } from './agent-readiness.js';
@@ -166,6 +168,7 @@ export function createServer({
   wristcrewProCheckoutUrl = process.env.WRISTCREW_PRO_CHECKOUT_URL || '',
   wristcrewConciergeCheckoutUrl = process.env.WRISTCREW_CONCIERGE_CHECKOUT_URL || '',
   wristcrewGumroadKitUrl = process.env.WRISTCREW_GUMROAD_KIT_URL || '',
+  stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '',
   analyticsLogPath = process.env.ANALYTICS_LOG_PATH || '/tmp/wristcrew-funnel.jsonl',
   funnelStore = new FunnelAnalyticsStore({ logPath: analyticsLogPath }),
 } = {}) {
@@ -544,6 +547,109 @@ export function createServer({
         ok: true,
         generatedAt: new Date().toISOString(),
         ...funnelStore.getSummary(),
+      }));
+      return;
+    }
+
+    if (pathname === '/api/analytics/revops' && req.method === 'GET') {
+      const teslaStatus = buildTeslaStatus({
+        publicKeyPem: teslaPublicKeyPem,
+        clientId: teslaClientId,
+        clientSecret: teslaClientSecret,
+        webhookSecret: teslaWebhookSecret,
+        checkoutUrl: teslaCheckoutUrl || wristcrewFleetCheckoutUrl,
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        ...funnelStore.getRevOpsObservability({
+          release: resolveSentryRelease(),
+          uptimeSeconds: (Date.now() - Date.parse(STARTED_AT)) / 1000,
+          sentryConfigured: isSentryActive(),
+          teslaReady: Boolean(teslaStatus.readiness && teslaStatus.readiness.oauthConfigured && teslaStatus.readiness.publicKeyConfigured),
+          stripeWebhookConfigured: Boolean(String(stripeWebhookSecret || '').trim()),
+        }),
+      }));
+      return;
+    }
+
+    if (pathname === '/api/stripe/webhook' && req.method === 'POST') {
+      if (!String(stripeWebhookSecret || '').trim()) {
+        res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'stripe_webhook_unconfigured' }));
+        return;
+      }
+      let rawBody = '';
+      try {
+        rawBody = await readBody(req, 65536);
+      } catch (err) {
+        if (err && err.message === 'payload_too_large') {
+          res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'close' });
+          res.end(JSON.stringify({ ok: false, error: 'payload_too_large' }));
+          return;
+        }
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_body' }));
+        return;
+      }
+      const sigCheck = verifyStripeWebhookSignature(rawBody, req.headers['stripe-signature'], stripeWebhookSecret);
+      if (!sigCheck.ok) {
+        res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: sigCheck.error }));
+        return;
+      }
+      let stripeEvent = null;
+      try {
+        stripeEvent = rawBody ? JSON.parse(rawBody) : null;
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      if (!stripeEvent || typeof stripeEvent !== 'object') {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const eventType = String(stripeEvent.type || '');
+      const obj = (stripeEvent.data && stripeEvent.data.object) || {};
+      const isPaidCheckout = eventType === 'checkout.session.completed' && String(obj.payment_status || '') === 'paid';
+      const isPaidInvoice = eventType === 'invoice.paid';
+      if (!isPaidCheckout && !isPaidInvoice) {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: true, recorded: false, ignoredEventType: eventType }));
+        return;
+      }
+      const refId = obj.client_reference_id || (obj.metadata && obj.metadata.client_reference_id) || '';
+      const amountCents = isPaidCheckout ? obj.amount_total : obj.amount_paid;
+      const recorded = funnelStore.recordStripeConversion({
+        eventId: stripeEvent.id,
+        eventType,
+        livemode: Boolean(stripeEvent.livemode),
+        amountCents,
+        currency: obj.currency || 'usd',
+        clientReferenceId: refId,
+      });
+      if (recorded.recorded && isSentryActive()) {
+        Sentry.addBreadcrumb({
+          category: 'revops.stripe',
+          level: 'info',
+          message: `Paid conversion attributed to ${recorded.attribution.utmSource}`,
+          data: {
+            utmSource: recorded.attribution.utmSource,
+            utmCampaign: recorded.attribution.utmCampaign,
+            amountUsd: recorded.conversion.amountUsd,
+          },
+        });
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        recorded: Boolean(recorded.recorded),
+        duplicate: Boolean(recorded.duplicate),
+        ignoredReason: recorded.ignoredReason || null,
+        attribution: recorded.attribution || parseClientReferenceId(refId),
       }));
       return;
     }

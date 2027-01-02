@@ -1,0 +1,25 @@
+{
+  "name": "wristcrew-tesla-fleet",
+  "version": "1.5.0",
+  "description": "Zero-wake Tesla Fleet API cost calculator, 72-hour Turo Supercharger + SunPass CSV matcher, Uber/Lyft weekly Friday ACH settlement audit, and Used Tesla Battery SoH PDF tools.",
+  "category": "automation",
+  "homepage": "https://wristcrew.app/tesla",
+  "author": {
+    "name": "Igor Ganapolsky",
+    "url": "https://wristcrew.app"
+  },
+  "keywords": [
+    "tesla-fleet-api",
+    "fleet-telemetry",
+    "turo",
+    "supercharger",
+    "sunpass",
+    "ev-fleet",
+    "rideshare",
+    "battery-soh"
+  ],
+  "domains": [
+    "wristcrew.app",
+    "developer.tesla.com"
+  ]
+}

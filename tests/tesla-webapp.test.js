@@ -9,7 +9,9 @@ import { createServer } from '../server.js';
 import {
   buildStripeClientReferenceId,
   FunnelAnalyticsStore,
+  parseClientReferenceId,
   sanitizeFunnelEvent,
+  verifyStripeWebhookSignature,
 } from '../analytics.js';
 import {
   buildLiveOauthAuditSummary,
@@ -2395,4 +2397,105 @@ test('bot user agents do not rewrite Stripe links or pollute funnel analytics, a
     const llms = await (await fetch(`${base}/llms.txt`)).text();
     assert.match(llms, /\/guide\/turo-fsd-supervised-extra-setup/);
   });
+});
+
+test('POST /api/stripe/webhook verifies HMAC signatures, attributes paid livemode revenue into GET /api/analytics/revops, and ships valid Grok Build plugin manifests', async () => {
+  const secret = `whsec_${crypto.randomBytes(16).toString('hex')}`;
+  const signStripe = (body, ts = Math.floor(Date.now() / 1000)) => {
+    const sig = crypto.createHmac('sha256', secret).update(`${ts}.${body}`, 'utf8').digest('hex');
+    return `t=${ts},v1=${sig}`;
+  };
+
+  const parsedRef = parseClientReferenceId('src_email_pvp__cmp_jan27_tesla__co_towerev__pg_rideshare__vid_v_abc123');
+  assert.deepEqual(parsedRef, {
+    utmSource: 'email_pvp',
+    utmCampaign: 'jan27_tesla',
+    company: 'towerev',
+    page: '/rideshare',
+    visitorId: 'v_abc123',
+  });
+  assert.equal(parseClientReferenceId('src___proto____co_constructor').utmSource, 'direct');
+
+  assert.equal(verifyStripeWebhookSignature('{}', '', secret).ok, false);
+  assert.equal(verifyStripeWebhookSignature('{}', signStripe('{}', 1000000000), secret).error, 'expired_stripe_signature');
+
+  await withServer({ analyticsLogPath: '' }, async (base) => {
+    const unconf = await fetch(`${base}/api/stripe/webhook`, { method: 'POST', body: '{}' });
+    assert.equal(unconf.status, 503);
+  });
+
+  await withServer({ analyticsLogPath: '', stripeWebhookSecret: secret }, async (base) => {
+    const badSig = await fetch(`${base}/api/stripe/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'stripe-signature': 't=1700000000,v1=deadbeef' },
+      body: '{}',
+    });
+    assert.equal(badSig.status, 401);
+
+    await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 Macintosh' },
+      body: JSON.stringify({ event: 'page_view', page: '/rideshare', utmSource: 'email_pvp', utmCampaign: 'jan27_tesla', company: 'TowerEV', visitorId: 'v_abc123' }),
+    });
+    await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 Macintosh' },
+      body: JSON.stringify({ event: 'checkout_clicked', page: '/rideshare', utmSource: 'email_pvp', utmCampaign: 'jan27_tesla', company: 'TowerEV', offer: 'setup_sprint_499', visitorId: 'v_abc123' }),
+    });
+
+    const testModePayload = JSON.stringify({
+      id: 'evt_test_001',
+      type: 'checkout.session.completed',
+      livemode: false,
+      data: { object: { payment_status: 'paid', amount_total: 49900, currency: 'usd', client_reference_id: 'src_email_pvp__cmp_jan27_tesla__co_towerev__pg_rideshare__vid_v_abc123' } },
+    });
+    const testRes = await fetch(`${base}/api/stripe/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'stripe-signature': signStripe(testModePayload) },
+      body: testModePayload,
+    });
+    assert.equal(testRes.status, 200);
+    const testJson = await testRes.json();
+    assert.equal(testJson.recorded, false);
+    assert.equal(testJson.ignoredReason, 'test_mode');
+
+    const livePayload = JSON.stringify({
+      id: 'evt_live_499',
+      type: 'checkout.session.completed',
+      livemode: true,
+      data: { object: { payment_status: 'paid', amount_total: 49900, currency: 'usd', client_reference_id: 'src_email_pvp__cmp_jan27_tesla__co_towerev__pg_rideshare__vid_v_abc123' } },
+    });
+    const liveRes = await fetch(`${base}/api/stripe/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'stripe-signature': signStripe(livePayload) },
+      body: livePayload,
+    });
+    assert.equal(liveRes.status, 200);
+    const liveJson = await liveRes.json();
+    assert.equal(liveJson.recorded, true);
+    assert.equal(liveJson.attribution.utmSource, 'email_pvp');
+
+    const dupRes = await fetch(`${base}/api/stripe/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'stripe-signature': signStripe(livePayload) },
+      body: livePayload,
+    });
+    assert.equal(dupRes.status, 200);
+    assert.equal((await dupRes.json()).duplicate, true);
+
+    const revops = await (await fetch(`${base}/api/analytics/revops`)).json();
+    assert.equal(revops.ok, true);
+    assert.equal(revops.revenue.settledRevenueUsd, 499);
+    assert.equal(revops.revenue.paidConversionsCount, 1);
+    assert.equal(revops.revenue.bySource.email_pvp.revenueUsd, 499);
+    assert.equal(revops.conversionRates.checkoutToPaidPct, 100);
+    assert.equal(revops.observability.stripeWebhookConfigured, true);
+    assert.equal(revops.observability.botFilteringEnabled, true);
+  });
+
+  const pluginJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), '.grok-plugin', 'plugin.json'), 'utf8'));
+  const mcpJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), '.mcp.json'), 'utf8'));
+  assert.equal(pluginJson.name, 'wristcrew-tesla-fleet');
+  assert.ok(pluginJson.domains.includes('wristcrew.app'));
+  assert.equal(mcpJson.mcpServers['wristcrew-tesla-fleet'].url, 'https://wristcrew.app/mcp');
 });
