@@ -1,5 +1,3 @@
-// Tesla Fleet API v1 partner endpoints & driving-safety guard for Wristcrew.
-// Free tier: Tesla Developer Fleet API provides $10/month free credit (~1.5M streamed signals or 10k commands).
 import crypto from 'node:crypto';
 
 export const TESLA_AUTH_URL = 'https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/authorize';
@@ -8,12 +6,14 @@ export const TESLA_FLEET_API_BASE = 'https://fleet-api.prd.na.vn.cloud.tesla.com
 export const TESLA_SCOPES = 'openid vehicle_device_data vehicle_location offline_access';
 export const SUPPORTED_TRIGGERS = ['park', 'supercharging', 'unlock', 'commute_start'];
 export const FLEET_API_PRICING = Object.freeze({
-  signalUsd: 0.0001,
+  signalsPerDollar: 150000,
+  signalUsd: 1 / 150000,
   commandUsd: 0.001,
   wakeUsd: 0.02,
   freeMonthlyCreditUsd: 10,
   pilotTargetPerVehicleUsd: 29,
 });
+const BAR_TO_PSI = 14.5038;
 
 const TURO_EV_RECHARGE_TIERS = Object.freeze([
   Object.freeze({ maxExclusiveSocPct: 20, feeUsd: 50 }),
@@ -33,7 +33,7 @@ const TURNOVER_READINESS_LABELS = Object.freeze({
   ready_for_next_guest: 'ready for the next guest',
 });
 
-const TURO_TURNOVER_CSV_HEADER = 'trip_id,vehicle,vin,guest,supercharging_usd,tolls_usd,recharge_fee_usd,total_claim_usd,end_soc_pct,readiness_state';
+const TURO_TURNOVER_CSV_HEADER = 'trip_id,vehicle,vin,guest,supercharging_usd,idle_fee_usd,tolls_usd,recharge_fee_usd,mileage_overage_usd,total_claim_usd,end_soc_pct,readiness_state';
 const TURO_REIMBURSEMENT_WINDOW_HOURS = 72;
 const TESLA_VIRTUAL_KEY_PAIRING_URL = 'https://tesla.com/_ak/wristcrew.app';
 const DEFAULT_INCLUDED_MILES_PER_DAY = 200;
@@ -60,10 +60,11 @@ function clampNumber(raw, fallback, min, max) {
 }
 
 function parseOptionalNumber(raw, min, max) {
-  if (raw === undefined || raw === null || raw === '') return null;
+  if (raw === undefined || raw === null || typeof raw === 'boolean' || Array.isArray(raw)) return null;
+  if (typeof raw === 'string' && raw.trim() === '') return null;
   const n = Number(raw);
-  if (!Number.isFinite(n)) return null;
-  return Math.max(min, Math.min(max, n));
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  return n;
 }
 
 function escapeCsvCell(value) {
@@ -265,7 +266,6 @@ export function evaluateTeslaCommuteEvent(payload = {}) {
     };
   }
 
-  // Safety rule: never prompt touchscreen/browser interaction while the vehicle is out of Park.
   const deliveryChannel = isDriving ? 'handsfree_audio_only' : 'tesla_cockpit_and_voice';
   const action = isDriving
     ? 'queue_siri_bluetooth_brief'
@@ -350,10 +350,22 @@ export function evaluateFleetTelemetryAnomaly(payload = {}) {
     ? Math.max(0, Math.min(100, Number(payload.battery_level ?? payload.soc)))
     : null;
   const pluggedIn = Boolean(payload.plugged_in ?? payload.pluggedIn ?? false);
-  const tpms = payload.tire_pressure_psi || payload.tpms || {};
-  const pressures = Object.entries(tpms)
-    .map(([wheel, val]) => [wheel, Number(val)])
-    .filter(([, val]) => Number.isFinite(val) && val > 0);
+  const rawTpmsBar = payload.tire_pressure_bar || {};
+  const protoBar = {
+    ...(payload.TpmsPressureFl !== undefined ? { fl: payload.TpmsPressureFl } : {}),
+    ...(payload.TpmsPressureFr !== undefined ? { fr: payload.TpmsPressureFr } : {}),
+    ...(payload.TpmsPressureRl !== undefined ? { rl: payload.TpmsPressureRl } : {}),
+    ...(payload.TpmsPressureRr !== undefined ? { rr: payload.TpmsPressureRr } : {}),
+  };
+  const mergedBar = { ...protoBar, ...rawTpmsBar };
+  const tpmsPsi = payload.tire_pressure_psi || payload.tpms || {};
+  const pressures = Object.keys(tpmsPsi).length
+    ? Object.entries(tpmsPsi)
+      .map(([wheel, val]) => [wheel, Number(val)])
+      .filter(([, val]) => Number.isFinite(val) && val > 0)
+    : Object.entries(mergedBar)
+      .map(([wheel, val]) => [wheel, Math.round(Number(val) * BAR_TO_PSI * 10) / 10])
+      .filter(([, val]) => Number.isFinite(val) && val > 0);
 
   const anomalies = [];
   if (pressures.length) {
@@ -428,9 +440,8 @@ export function buildTuroTurnoverPacket(input = {}) {
   const rawEndOdo = parseOptionalNumber(input.endOdometerMi, 0, 2000000);
   const startOdometerMi = rawStartOdo === null ? null : Math.round(rawStartOdo * 10) / 10;
   const endOdometerMi = rawEndOdo === null ? null : Math.round(rawEndOdo * 10) / 10;
-  const whPerMile = input.whPerMile === undefined || input.whPerMile === null || input.whPerMile === ''
-    ? null
-    : Math.round(clampNumber(input.whPerMile, 280, 100, 1500));
+  const rawWh = parseOptionalNumber(input.whPerMile, 100, 1500);
+  const whPerMile = rawWh === null ? null : Math.round(rawWh);
 
   const rawTpms = input.tirePressurePsi && typeof input.tirePressurePsi === 'object' ? input.tirePressurePsi : {};
   const tirePressurePsi = {};
@@ -465,21 +476,26 @@ export function buildTuroTurnoverPacket(input = {}) {
       : TURNOVER_READINESS_STATES.READY);
 
   let mileage = null;
+  let mileageWarning = null;
   let mileageOverageUsd = 0;
-  if (startOdometerMi !== null && endOdometerMi !== null && endOdometerMi >= startOdometerMi) {
-    const milesDriven = Math.round((endOdometerMi - startOdometerMi) * 10) / 10;
-    const includedMiles = roundCents(tripDays * includedMilesPerDay);
-    const overageMiles = Math.round(Math.max(0, milesDriven - includedMiles) * 10) / 10;
-    mileageOverageUsd = roundCents(overageMiles * overageRatePerMileUsd);
-    mileage = {
-      startOdometerMi,
-      endOdometerMi,
-      milesDriven,
-      includedMiles,
-      overageMiles,
-      overageRatePerMileUsd,
-      mileageOverageUsd,
-    };
+  if (startOdometerMi !== null && endOdometerMi !== null) {
+    if (endOdometerMi < startOdometerMi) {
+      mileageWarning = 'End odometer must be greater than or equal to start odometer.';
+    } else {
+      const milesDriven = Math.round((endOdometerMi - startOdometerMi) * 10) / 10;
+      const includedMiles = tripDays * includedMilesPerDay;
+      const overageMiles = Math.round(Math.max(0, milesDriven - includedMiles) * 10) / 10;
+      mileageOverageUsd = roundCents(overageMiles * overageRatePerMileUsd);
+      mileage = {
+        startOdometerMi,
+        endOdometerMi,
+        milesDriven,
+        includedMiles,
+        overageMiles,
+        overageRatePerMileUsd,
+        mileageOverageUsd,
+      };
+    }
   }
 
   const turoDeadline = {
@@ -556,8 +572,10 @@ export function buildTuroTurnoverPacket(input = {}) {
     vin,
     guestName,
     reimbursement.superchargingUsd.toFixed(2),
+    reimbursement.idleFeeUsd.toFixed(2),
     reimbursement.tollUsd.toFixed(2),
     reimbursement.lowReturnBatteryFeeUsd.toFixed(2),
+    reimbursement.mileageOverageUsd.toFixed(2),
     reimbursement.totalClaimUsd.toFixed(2),
     String(endSocPct),
     readinessState,
@@ -583,6 +601,7 @@ export function buildTuroTurnoverPacket(input = {}) {
     anomalies: telemetry.anomalies,
     anomalyCount: telemetry.anomalies.length,
     mileage,
+    mileageWarning,
     turoDeadline,
     reimbursement,
     virtualKey,
@@ -852,6 +871,23 @@ export function buildOpenApiSpec() {
           operationId: 'estimateTeslaFleetEconomics',
           summary: 'Calculate zero-wake Tesla Fleet Telemetry API cost vs naive wake polling',
           responses: { '200': { description: 'Monthly API cost & gross margin breakdown' } },
+        },
+      },
+      '/api/tesla/fleet/turnover-packet': {
+        post: {
+          operationId: 'buildTuroTurnoverPacket',
+          summary: 'Generate itemized Turo Tesla turnover reimbursement packet, 72h cutoff, guest message, and RFC-4180 CSV',
+          responses: {
+            '200': { description: 'Itemized turnover packet with claim summary, guest message, and CSV row' },
+            '400': { description: 'Invalid JSON request body' },
+          },
+        },
+      },
+      '/api/tesla/fleet/expansion-roi': {
+        get: {
+          operationId: 'evaluateFleetExpansionEconomics',
+          summary: 'Compare zero-wake Fleet Telemetry vs wake polling and compute Florida 2027 Broward surtax trade-in break-even',
+          responses: { '200': { description: 'Zero-wake ROI and Florida 2027 fleet expansion tax report' } },
         },
       },
     },

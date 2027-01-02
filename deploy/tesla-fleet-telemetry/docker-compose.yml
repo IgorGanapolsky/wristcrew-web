@@ -4,14 +4,13 @@ services:
     restart: unless-stopped
     ports:
       - "${TELEMETRY_PORT:-443}:443"
-    environment:
-      TESLA_WEBHOOK_HMAC_SECRET: "${TESLA_WEBHOOK_HMAC_SECRET:?Set TESLA_WEBHOOK_HMAC_SECRET before starting}"
-      WRISTCREW_TELEMETRY_WEBHOOK_URL: "${WRISTCREW_TELEMETRY_WEBHOOK_URL:-https://wristcrew.app/api/tesla/fleet/telemetry}"
     volumes:
-      - ./config.json:/etc/tesla/fleet-telemetry.json:ro
-      - ${TESLA_TLS_DIR:-./certs}:/etc/tesla/certs:ro
+      - ./config.json:/etc/fleet-telemetry/config.json:ro
+      - ${TESLA_TLS_DIR:-./certs}:/etc/fleet-telemetry/certs:ro
     command:
-      - "-config=/etc/tesla/fleet-telemetry.json"
+      - "/fleet-telemetry"
+      - "-config"
+      - "/etc/fleet-telemetry/config.json"
 
   tesla-http-proxy:
     image: tesla/vehicle-command:latest
@@ -20,20 +19,13 @@ services:
       - "127.0.0.1:${TESLA_PROXY_PORT:-4443}:4443"
     environment:
       TESLA_KEY_FILE: "/etc/tesla/keys/private-key.pem"
-      TESLA_TLS_CERT: "/etc/tesla/certs/fullchain.pem"
-      TESLA_TLS_KEY: "/etc/tesla/certs/privkey.pem"
+      TESLA_HTTP_PROXY_TLS_CERT: "/etc/tesla/certs/fullchain.pem"
+      TESLA_HTTP_PROXY_TLS_KEY: "/etc/tesla/certs/privkey.pem"
     volumes:
       - ${TESLA_TLS_DIR:-./certs}:/etc/tesla/certs:ro
       - ${TESLA_KEYS_DIR:-./keys}:/etc/tesla/keys:ro
     command:
-      - "tesla-http-proxy"
       - "-host"
       - "0.0.0.0"
       - "-port"
       - "4443"
-      - "-cert"
-      - "/etc/tesla/certs/fullchain.pem"
-      - "-tls-key"
-      - "/etc/tesla/certs/privkey.pem"
-      - "-key-file"
-      - "/etc/tesla/keys/private-key.pem"

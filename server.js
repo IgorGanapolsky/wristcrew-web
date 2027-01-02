@@ -860,10 +860,10 @@ export function createServer({
           <h2>This website</h2>
           <p>We count page views, waitlist link clicks and successful signup submissions, using PostHog and cookie-free Cloudflare Web Analytics. Your email address is never sent to analytics. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted by PostHog.</p>
           ${safeClarity ? '<p>The home page also uses Microsoft Clarity, which records how the page is used (such as taps and scrolling) and may set cookies. It is not loaded for browsers that send Do Not Track or Global Privacy Control. See <a href="https://privacy.microsoft.com/privacystatement">Microsoft\'s privacy statement</a>.</p>' : ''}
-          <h2>Waitlist</h2>
-          <p>If you join the waitlist, we keep your email address, the apps you picked (iPhone, Mac) and the date. We use it only to email you about testing and launching Wristcrew. We do not sell or share it. It is stored in a private file store run by Railway, our web host. To be removed, email <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a>.</p>
+          <h2>Waitlist and Fleet Audit Requests</h2>
+          <p>If you join the waitlist or submit a Fleet Audit request, we keep your email address, the apps you picked (iPhone, Mac, Web App, Tesla, Fleet), any optional fleet details you enter (fleet size, airport market, top bottleneck), and the date. We use it only to email you about onboarding, audits, and launching Wristcrew. We do not sell or share it. It is stored in a private file store run by Railway, our web host. To be removed, email <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a>.</p>
           <h2>Billing</h2>
-          <p>Nothing is for sale today, so no payment details are collected. Contact <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a> for deletion or privacy requests.</p>
+          <p>Paid plans and setup sprints on <a href="/services">/services</a> and <a href="/tesla">/tesla</a> are processed directly by Stripe. Wristcrew does not store credit card numbers on its servers. Contact <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a> for invoices, cancellations, refunds, or privacy requests.</p>
         `,
       }));
       return;
@@ -875,12 +875,12 @@ export function createServer({
         path: '/terms',
         title: 'Terms of Use',
         heading: 'Wristcrew Terms of Use',
-        updated: 'December 29, 2026',
+        updated: 'January 1, 2027',
         bodyHtml: `
-          <h2>Beta</h2>
-          <p>Wristcrew is in private testing. Nothing is for sale: there is no subscription, trial or charge today.</p>
+          <h2>Services, Subscriptions, and Beta Access</h2>
+          <p>Wristcrew offers live web software and paid fleet automation plans through Stripe on <a href="/services">/services</a> and <a href="/tesla">/tesla</a>, while native iPhone, Apple Watch, and Mac apps remain in private testing. Monthly plans carry zero long-term contracts and can be cancelled anytime from your Stripe receipts. The 48-Hour Setup Sprint is wired end to end within 48 hours of onboarding access or refunded 100%.</p>
           <h2>Human-in-the-Loop Safety</h2>
-          <p>You remain responsible for approving outbound calls, messages, and agent actions. Wristcrew blocks emergency number dialing and requires explicit confirmation before high-impact external actions.</p>
+          <p>You remain responsible for approving outbound calls, messages, reimbursement claims, and agent actions. Wristcrew blocks emergency number dialing and requires explicit confirmation before high-impact external actions.</p>
         `,
       }));
       return;

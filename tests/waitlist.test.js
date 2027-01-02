@@ -82,7 +82,29 @@ test('the home page has the form and the privacy page explains it', async () => 
   await withServer({}, async ({ base }) => {
     const html = await (await fetch(`${base}/`)).text();
     assert.match(html, /<form id="signup" action="\/waitlist" method="post" data-clarity-mask="true">/);
-    assert.match(await (await fetch(`${base}/privacy`)).text(), /<h2>Waitlist<\/h2>/);
+    assert.match(await (await fetch(`${base}/privacy`)).text(), /<h2>Waitlist/);
+  });
+});
+
+test('fleet audit submissions persist bounded fleetSize, market, bottleneck, and intent', async () => {
+  await withServer({}, async ({ join, saved }) => {
+    const res = await join([
+      ['email', 'owner@miamievfleet.com'],
+      ['app', 'fleet'],
+      ['adult', 'yes'],
+      ['intent', 'fleet_audit'],
+      ['fleetSize', '16-50+ Teslas'],
+      ['market', 'MIA / FLL'],
+      ['bottleneck', 'Supercharging & toll claims'],
+    ]);
+    assert.equal(res.status, 200);
+    assert.equal(saved.length, 1);
+    assert.deepEqual(saved[0].fleetAudit, {
+      intent: 'fleet_audit',
+      fleetSize: '16-50+ Teslas',
+      market: 'MIA / FLL',
+      bottleneck: 'Supercharging & toll claims',
+    });
   });
 });
 

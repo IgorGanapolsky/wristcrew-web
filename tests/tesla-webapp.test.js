@@ -419,11 +419,11 @@ test('buildTuroTurnoverPacket enforces Turo recharge tiers, 3-state readiness, v
   assert.match(blocked.guestMessage, /\$74\.65/);
   assert.equal(
     blocked.csvHeader,
-    'trip_id,vehicle,vin,guest,supercharging_usd,tolls_usd,recharge_fee_usd,total_claim_usd,end_soc_pct,readiness_state',
+    'trip_id,vehicle,vin,guest,supercharging_usd,idle_fee_usd,tolls_usd,recharge_fee_usd,mileage_overage_usd,total_claim_usd,end_soc_pct,readiness_state',
   );
   assert.equal(
     blocked.csvRow,
-    'TURO-MIA-8492,2025 Model Y Long Range,7SAYGDEE4SF412088,"Vance, ""Marcus"" Jr.",18.45,6.20,50.00,74.65,18,blocked_safety_alert',
+    'TURO-MIA-8492,2025 Model Y Long Range,7SAYGDEE4SF412088,"Vance, ""Marcus"" Jr.",18.45,0.00,6.20,50.00,0.00,74.65,18,blocked_safety_alert',
   );
 
   const tier20 = buildTuroTurnoverPacket({ startSocPct: 85, endSocPct: 49, tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 } });
@@ -465,10 +465,10 @@ test('evaluateFleetExpansionEconomics computes zero-wake savings, Florida 2027/2
   });
 
   assert.equal(report2027.ok, true);
-  assert.equal(report2027.telemetryComparison.zeroWake.grossApi, 6);
+  assert.equal(report2027.telemetryComparison.zeroWake.grossApi, 4.32);
   assert.equal(report2027.telemetryComparison.zeroWake.netApi, 0);
-  assert.equal(report2027.telemetryComparison.naivePolling.grossApi, 54.6);
-  assert.equal(report2027.telemetryComparison.naivePolling.netApi, 44.6);
+  assert.equal(report2027.telemetryComparison.naivePolling.grossApi, 49.56);
+  assert.equal(report2027.telemetryComparison.naivePolling.netApi, 39.56);
 
   assert.equal(report2027.floridaTax.withoutTradeIn.countySurtaxUsd, 62.5);
   assert.equal(report2027.floridaTax.withoutTradeIn.totalTaxUsd, 2713.6);
@@ -480,9 +480,9 @@ test('evaluateFleetExpansionEconomics computes zero-wake savings, Florida 2027/2
   assert.equal(report2027.roi.wristcrewMonthlyFeeUsd, 290);
   assert.equal(report2027.roi.monthlyRecoveredLeakageUsd, 840);
   assert.equal(report2027.roi.monthlyLaborSavedUsd, 1225);
-  assert.equal(report2027.roi.monthlyPollingWasteAvoidedUsd, 44.6);
-  assert.equal(report2027.roi.totalMonthlyValueUsd, 2109.6);
-  assert.equal(report2027.roi.netMonthlyRoiUsd, 1819.6);
+  assert.equal(report2027.roi.monthlyPollingWasteAvoidedUsd, 39.56);
+  assert.equal(report2027.roi.totalMonthlyValueUsd, 2104.56);
+  assert.equal(report2027.roi.netMonthlyRoiUsd, 1814.56);
   assert.equal(report2027.roi.paybackDays, 4.1);
 
   assert.equal(report2027.fleetProfit.monthlyGrossRevenueUsd, 16500);
@@ -760,6 +760,36 @@ test('buildTuroTurnoverPacket computes idle fees, mileage overage, 72h Turo dead
   assert.match(overagePacket.guestMessage, /Supercharger idle fee \(\$8\.50\)/);
   assert.match(overagePacket.guestMessage, /mileage overage \(\$42\.00\)/);
   assert.equal(overagePacket.csvRow.split(',').length, overagePacket.csvHeader.split(',').length);
+  const cols = overagePacket.csvRow.split(',');
+  const feeSum = Number(cols[4]) + Number(cols[5]) + Number(cols[6]) + Number(cols[7]) + Number(cols[8]);
+  assert.equal(Math.round(feeSum * 100) / 100, Number(cols[9]));
+  assert.equal(overagePacket.mileageWarning, null);
+
+  const barTelemetry = evaluateFleetTelemetryAnomaly({
+    TpmsPressureFl: 2.9,
+    TpmsPressureFr: 2.9,
+    TpmsPressureRl: 2.9,
+    TpmsPressureRr: 2.9,
+  });
+  assert.equal(barTelemetry.anomalyCount, 0);
+  const lowBarTelemetry = evaluateFleetTelemetryAnomaly({
+    tire_pressure_bar: { fl: 2.9, fr: 2.9, rl: 2.2, rr: 2.9 },
+  });
+  assert.ok(lowBarTelemetry.anomalies.some((a) => a.code === 'low_tire_pressure'));
+
+  const invalidOdo = buildTuroTurnoverPacket({
+    startOdometerMi: '   ',
+    endOdometerMi: false,
+    whPerMile: 'bad',
+  });
+  assert.equal(invalidOdo.mileage, null);
+  assert.equal(invalidOdo.vehicle.whPerMile, null);
+
+  const negOdo = buildTuroTurnoverPacket({
+    startOdometerMi: -10,
+    endOdometerMi: 500,
+  });
+  assert.equal(negOdo.mileage, null);
 
   const withinLimit = buildTuroTurnoverPacket({
     tripDays: 3,
@@ -784,6 +814,7 @@ test('buildTuroTurnoverPacket computes idle fees, mileage overage, 72h Turo dead
   });
   assert.equal(reversedOdo.mileage, null);
   assert.equal(reversedOdo.reimbursement.mileageOverageUsd, 0);
+  assert.match(reversedOdo.mileageWarning, /greater than or equal to start odometer/i);
 
   await withServer({}, async (base) => {
     const res = await fetch(`${base}/api/tesla/fleet/turnover-packet`, {
@@ -834,20 +865,25 @@ test('conversion pages, FAQPage JSON-LD, fleet audit form, llms.txt, and deploy 
     assert.ok(faqLd, 'Expected FAQPage JSON-LD block on /tesla');
     assert.ok(Array.isArray(faqLd.mainEntity) && faqLd.mainEntity.length >= 4);
     const faqText = JSON.stringify(faqLd.mainEntity);
-    assert.match(faqText, /\$0\.0001/);
+    assert.match(faqText, /150,000/);
     assert.match(faqText, /\$0\.02/);
     assert.match(faqText, /\$10\/month/);
-    assert.match(faqText, /\$50/);
+    assert.match(faqText, /\$64\.34/);
     assert.match(faqText, /72-hour/);
     assert.match(faqText, /Lease Trust/);
     assert.match(faqText, /\$62\.50/);
     assert.match(faqText, /https:\/\/tesla\.com\/_ak\/wristcrew\.app/);
 
     assert.match(teslaHtml, /id="fleet-faq"/);
-    assert.match(teslaHtml, /Co-Host Permission Bridge/);
+    assert.match(teslaHtml, /48h Setup Sprint Deliverable/);
+    assert.doesNotMatch(teslaHtml, /<span class="tag live">Co-Host Permission Bridge<\/span>/);
     assert.match(teslaHtml, /id="tw-idle-usd"/);
     assert.match(teslaHtml, /id="tw-start-odo"/);
     assert.match(teslaHtml, /id="tw-end-odo"/);
+    assert.match(teslaHtml, /id="tw-return-at"/);
+    assert.match(teslaHtml, /id="btn-print-pdf"/);
+    assert.match(teslaHtml, /@media print/);
+    assert.match(teslaHtml, /id="pvp-fleet-banner"/);
     assert.match(teslaHtml, /id="out-turo-deadline"/);
     assert.match(teslaHtml, /https:\/\/tesla\.com\/_ak\/wristcrew\.app/);
 
@@ -856,12 +892,14 @@ test('conversion pages, FAQPage JSON-LD, fleet audit form, llms.txt, and deploy 
       assert.match(html, /Stripe PDF invoice/i, `${label} missing Stripe PDF invoice copy`);
       assert.match(html, /Zero long-term contracts/i, `${label} missing zero long-term contracts copy`);
       assert.match(html, /15 cars = \$435\/mo/, `${label} missing 15-car multi-car anchor`);
+      assert.match(html, /\$64\.34\/mo/, `${label} missing updated 150k signals/$1 naive polling savings`);
     }
 
     assert.match(teslaHtml, /id="fleet-audit-form"/);
     assert.match(teslaHtml, /action="\/waitlist"/);
     assert.match(teslaHtml, /name="app" value="fleet"/);
-    assert.match(teslaHtml, /name="adult" value="yes"/);
+    assert.match(teslaHtml, /id="audit-adult" type="checkbox" name="adult" value="yes" required/);
+    assert.doesNotMatch(teslaHtml, /<input type="hidden" name="adult" value="yes"/);
     assert.match(teslaHtml, /3-5 Teslas/);
     assert.match(teslaHtml, /6-15 Teslas/);
     assert.match(teslaHtml, /16-50\+ Teslas/);
@@ -870,6 +908,17 @@ test('conversion pages, FAQPage JSON-LD, fleet audit form, llms.txt, and deploy 
     assert.match(teslaHtml, /Tesla Fleet API wake fees/);
     assert.match(teslaHtml, /Tire &amp; low-SOC alerts/);
     assert.match(teslaHtml, /mailto:igor\+wristcrew@igorganapolsky\.com\?subject=Free%20Tesla%20Fleet%20Audit/);
+
+    const openApi = await (await fetch(`${base}/openapi.json`)).json();
+    assert.ok(openApi.paths['/api/tesla/fleet/turnover-packet'], 'OpenAPI missing turnover-packet');
+    assert.ok(openApi.paths['/api/tesla/fleet/expansion-roi'], 'OpenAPI missing expansion-roi');
+
+    const privacyHtml = await (await fetch(`${base}/privacy`)).text();
+    const termsHtml = await (await fetch(`${base}/terms`)).text();
+    assert.match(privacyHtml, /processed directly by Stripe/i);
+    assert.doesNotMatch(privacyHtml, /Nothing is for sale today/i);
+    assert.match(termsHtml, /Stripe/i);
+    assert.doesNotMatch(termsHtml, /Nothing is for sale/i);
 
     assert.match(llmsTxt, /https:\/\/wristcrew\.app\/tesla/);
     assert.match(llmsTxt, /\/api\/tesla\/fleet\/turnover-packet/);
@@ -884,17 +933,23 @@ test('conversion pages, FAQPage JSON-LD, fleet audit form, llms.txt, and deploy 
     }
   });
 
-  const telemetryCfgRaw = fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/config.json', import.meta.url), 'utf8');
-  const telemetryCfg = JSON.parse(telemetryCfgRaw);
-  assert.equal(telemetryCfg.webhooks[0].url, 'https://wristcrew.app/api/tesla/fleet/telemetry');
+  const serverCfg = JSON.parse(fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/config.json', import.meta.url), 'utf8'));
+  assert.deepEqual(serverCfg.records.V, ['logger']);
+  assert.equal(serverCfg.webhooks, undefined);
+  assert.equal(serverCfg.fields, undefined);
+
+  const vehicleCfg = JSON.parse(fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/vehicle-fields-config.json', import.meta.url), 'utf8'));
   for (const field of ['Odometer', 'ChargeState', 'Soc', 'TpmsPressureFl', 'TpmsPressureFr', 'TpmsPressureRl', 'TpmsPressureRr', 'Location', 'Locked']) {
-    assert.ok(telemetryCfg.fields[field], `Expected zero-wake telemetry field ${field}`);
+    assert.ok(vehicleCfg.fields[field], `Expected zero-wake telemetry field ${field}`);
   }
-  assert.equal(Object.keys(telemetryCfg.fields).length, 9);
+  assert.equal(Object.keys(vehicleCfg.fields).length, 9);
 
   const composeRaw = fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/docker-compose.yml', import.meta.url), 'utf8');
   assert.match(composeRaw, /tesla\/fleet-telemetry:latest/);
+  assert.match(composeRaw, /"\/fleet-telemetry"/);
   assert.match(composeRaw, /tesla\/vehicle-command:latest/);
-  assert.match(composeRaw, /\/etc\/tesla\/fleet-telemetry\.json/);
+  assert.match(composeRaw, /TESLA_HTTP_PROXY_TLS_CERT/);
+  assert.match(composeRaw, /TESLA_HTTP_PROXY_TLS_KEY/);
+  assert.doesNotMatch(composeRaw, /- "tesla-http-proxy"/);
   assert.doesNotMatch(composeRaw, /BEGIN (EC )?PRIVATE KEY|sk_live_|whsec_/i);
 });
