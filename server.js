@@ -468,6 +468,11 @@ export function createServer({
     }
 
     if (pathname === '/api/analytics/event' && req.method === 'POST') {
+      if (optedOut(req)) {
+        res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: true, skipped: 'opted_out' }));
+        return;
+      }
       let body = null;
       try {
         const raw = await readBody(req, 8192);

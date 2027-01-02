@@ -193,8 +193,7 @@ export function sanitizeFunnelEvent(raw) {
   const visitorId = sanitizeIdentifier(raw.visitorId ?? raw.visitor_id, 40);
   const referrerHost = sanitizeHost(raw.referrerHost ?? raw.referrer_host);
 
-  const providedRef = sanitizeIdentifier(raw.clientReferenceId ?? raw.client_reference_id, 190);
-  const clientReferenceId = providedRef || buildStripeClientReferenceId({
+  const clientReferenceId = buildStripeClientReferenceId({
     utmSource,
     utmCampaign,
     company,

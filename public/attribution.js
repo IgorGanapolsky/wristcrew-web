@@ -2,10 +2,23 @@
   var STORAGE_KEY = 'wc_attr_v1';
   var ENDPOINT = '/api/analytics/event';
 
+  function isOptedOut() {
+    try {
+      var nav = typeof navigator !== 'undefined' ? navigator : null;
+      if (nav && (nav.doNotTrack === '1' || nav.globalPrivacyControl === true)) return true;
+      if (typeof window !== 'undefined' && window.doNotTrack === '1') return true;
+    } catch (e) {}
+    return false;
+  }
+
   function sanitizeToken(val, maxLen) {
     var token = String(val || '')
       .replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, ' ')
       .replace(/(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\b\d{3})[\s.-]?\d{3}[\s.-]?\d{4}\b/g, ' ')
+      .replace(/\b(?:sk|pk|rk|whsec|ghp|gho|xox[baprs])_[A-Za-z0-9_-]{8,}\b/gi, ' ')
+      .replace(/\bbearer\s+[A-Za-z0-9._-]{8,}\b/gi, ' ')
+      .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]*)?/g, ' ')
+      .replace(/\b[a-f0-9]{32,}\b/gi, ' ')
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, '_')
       .replace(/_+/g, '_')
@@ -115,20 +128,29 @@
     return state;
   }
 
+  var optedOut = isOptedOut();
+  if (optedOut) {
+    window.wcTrack = function () {};
+    window.wcAttribution = function () { return { utmSource: 'direct', page: currentPagePath() }; };
+    return;
+  }
+
   var state = initState();
 
   function activeAttribution() {
     var lt = state.lastTouch || {};
     var ft = state.firstTouch || {};
+    var hasLastUtm = Boolean(lt.utmSource || lt.utmMedium || lt.utmCampaign || lt.utmContent || lt.ref);
+    var utm = hasLastUtm ? lt : ft;
     return {
       visitorId: state.visitorId,
       page: currentPagePath(),
       referrerHost: currentReferrerHost(),
-      utmSource: lt.utmSource || ft.utmSource || 'direct',
-      utmMedium: lt.utmMedium || ft.utmMedium || '',
-      utmCampaign: lt.utmCampaign || ft.utmCampaign || '',
-      utmContent: lt.utmContent || ft.utmContent || '',
-      ref: lt.ref || ft.ref || '',
+      utmSource: utm.utmSource || 'direct',
+      utmMedium: utm.utmMedium || '',
+      utmCampaign: utm.utmCampaign || '',
+      utmContent: utm.utmContent || '',
+      ref: utm.ref || '',
       company: lt.company || ft.company || '',
       fleetSize: lt.fleetSize || ft.fleetSize || '',
       market: lt.market || ft.market || '',
