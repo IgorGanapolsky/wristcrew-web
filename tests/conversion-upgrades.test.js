@@ -38,6 +38,30 @@ test('GET /services renders honest Stack Calculator, Outcome Estimator, Capabili
   });
 });
 
+test('GET /app renders T3-style Continue to Wristcrew sign-in card and Connect preferences without forbidden copy', async () => {
+  await withServer(async (base) => {
+    const res = await fetch(`${base}/app`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    for (const marker of [
+      'Continue to Wristcrew',
+      'id="signin-email"',
+      'id="signin-providers"',
+      '/api/tesla/oauth/start?returnTo=/app',
+      'id="pref-publish-activity"',
+      'id="pref-only-needs-you"',
+      'id="pref-send-traces"',
+      'id="connect-form"',
+      'id="live-ws-url"',
+      'id="live-token"',
+      'Zero password storage',
+    ]) {
+      assert.ok(html.includes(marker), `missing ${marker}`);
+    }
+    assert.doesNotMatch(html, /Microsoft|Sign in with Apple/i);
+  });
+});
+
 test('wristcrew-web IDE launch, tasks, and devcontainer configs are valid JSON', () => {
   for (const rel of ['../.vscode/launch.json', '../.vscode/tasks.json', '../.devcontainer/devcontainer.json']) {
     const parsed = JSON.parse(fs.readFileSync(new URL(rel, import.meta.url), 'utf8'));
