@@ -100,6 +100,18 @@ test('analyzePowerwallFleetMl enforces all 3 pricing tiers, all 4 regions, custo
   assert.equal(escapeCsvFormulaSafe('@cmd'), "'@cmd");
   assert.equal(escapeCsvFormulaSafe('-cmd|test'), "'-cmd|test");
   assert.equal(escapeCsvFormulaSafe('-2.56'), '-2.56');
+
+  const oversizedSites = Array.from({ length: 101 }, (_, i) => ({
+    siteId: `S-${i}`,
+    expectedKwh: 50,
+    actualKwh: i === 100 ? 10 : 50,
+  }));
+  const rejected = analyzePowerwallFleetMl({ sites: oversizedSites });
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.status, 400);
+  assert.equal(rejected.error, 'too_many_sites');
+  assert.equal(rejected.maxSites, 100);
+  assert.equal(rejected.receivedSites, 101);
 });
 
 test('diagnoseTeslaServiceGraphRag parses all 10 alert codes including ldvs suffixes, traverses full GraphRAG path, handles symptoms without alerts, and keeps zero OEM copy', () => {
@@ -126,8 +138,10 @@ test('diagnoseTeslaServiceGraphRag parses all 10 alert codes including ldvs suff
   assert.equal(full.shopRoi.wristcrewShopMonthlyUsd, 199);
   assert.equal(full.shopRoi.teslaApiMonthlyCostUsd, 0);
   assert.ok(full.shopRoi.monthlyBillableCapacityRecoveredUsd > 5000);
+  assert.equal(full.inputs.vin, '***612088');
   assert.match(full.customerDviPlainEnglish, /Broward EV Specialists/);
-  assert.match(full.customerDviPlainEnglish, /7SAYGDEE4PF612088/);
+  assert.match(full.customerDviPlainEnglish, /\*\*\*612088/);
+  assert.doesNotMatch(JSON.stringify(full), /7SAYGDEE4PF612088/);
   assert.match(full.customerDviPlainEnglish, /nhtsa\.gov/);
 
   const nodeTypes = new Set(full.graphPath.nodes.map((n) => n.type));
@@ -153,6 +167,18 @@ test('diagnoseTeslaServiceGraphRag parses all 10 alert codes including ldvs suff
   assert.ok(codes.includes('THC_d0018'));
   assert.ok(codes.includes('CP_a051'));
   assert.ok(symptomOnly.alerts.every((a) => a.matchedBy === 'symptom_keyword'));
+
+  const acAndDegrad = diagnoseTeslaServiceGraphRag({
+    model: 'Model Y',
+    modelYear: 2023,
+    symptomText: 'AC charging fails. Battery degradation noticed and AC blowing warm air.',
+    rawAlertsLog: '',
+  });
+  assert.equal(acAndDegrad.matchMode, 'symptom_keyword_graph_traversal');
+  const stemCodes = acAndDegrad.alerts.map((a) => a.code);
+  assert.ok(stemCodes.includes('PCS_a019'));
+  assert.ok(stemCodes.includes('BMS_a066'));
+  assert.ok(stemCodes.includes('THC_d0018'));
 
   const intakeOnly = diagnoseTeslaServiceGraphRag({
     model: 'Model X',
@@ -241,6 +267,18 @@ test('GET /energy, GET /repair, POST /api/tesla/energy/ml-audit, POST /api/tesla
       body: JSON.stringify({ pad: 'a'.repeat(17000) }),
     });
     assert.equal(bigEnergy.status, 413);
+
+    const tooManySites = await fetch(`${base}/api/tesla/energy/ml-audit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sites: Array.from({ length: 101 }, (_, i) => ({ siteId: `S${i}`, expectedKwh: 50, actualKwh: 50 })),
+      }),
+    });
+    assert.equal(tooManySites.status, 400);
+    const tooManyJson = await tooManySites.json();
+    assert.equal(tooManyJson.ok, false);
+    assert.equal(tooManyJson.error, 'too_many_sites');
 
     const badRepairJson = await fetch(`${base}/api/tesla/repair/graphrag-diagnose`, {
       method: 'POST',

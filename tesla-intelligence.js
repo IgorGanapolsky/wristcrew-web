@@ -1,3 +1,7 @@
+import { maskTeslaVin } from './tesla-fleet.js';
+
+const MAX_CUSTOM_SITES = 100;
+
 const POWERWALL_REGIONS = Object.freeze({
   FL_FPL: Object.freeze({
     code: 'FL_FPL',
@@ -488,16 +492,16 @@ const ALERT_CATALOG = Object.freeze({
 });
 
 const SYMPTOM_RULES = Object.freeze([
-  Object.freeze({ code: 'THC_d0018', pattern: /\b(heat\s*pump|no\s*heat|cabin\s*heat|ac\s*blow|cold\s*air|supermanifold|octovalve|defrost|hvac|refrigerant)\b/i }),
-  Object.freeze({ code: 'BMS_a079', pattern: /\b(max\s*charge|unable\s*to\s*charge|charge\s*limit|hv\s*battery|traction\s*battery|pack\s*imbalance|brick\s*voltage|bms)\b/i }),
-  Object.freeze({ code: 'BMS_a066', pattern: /\b(range\s*drop|battery\s*degrad|pack\s*health|won'?t\s*charge\s*past)\b/i }),
+  Object.freeze({ code: 'THC_d0018', pattern: /\b(heat\s*pump|no\s*heat|cabin\s*heat|ac\s*blow\w*|cold\s*air|supermanifold|octovalve|defrost\w*|hvac|refrigerant)\b/i }),
+  Object.freeze({ code: 'BMS_a079', pattern: /\b(max\s*charge|unable\s*to\s*charge|charge\s*limit\w*|hv\s*battery|traction\s*battery|pack\s*imbalance|brick\s*voltage|bms)\b/i }),
+  Object.freeze({ code: 'BMS_a066', pattern: /\b(range\s*drop\w*|battery\s*degrad\w*|pack\s*health|won'?t\s*charge\s*past)\b/i }),
   Object.freeze({ code: 'VCFRONT_a182', pattern: /\b(12v|16v|low\s*voltage|dead\s*battery|vcfront|car\s*won'?t\s*wake|electrical\s*power\s*reduced)\b/i }),
-  Object.freeze({ code: 'PCS_a019', pattern: /\b(level\s*2|ac\s*charg|onboard\s*charger|wall\s*connector|pcs|dc-dc|slow\s*ac)\b/i }),
-  Object.freeze({ code: 'CP_a051', pattern: /\b(charge\s*port|latch|cable\s*stuck|won'?t\s*unlock\s*charger|pilot\s*signal|charge\s*door)\b/i }),
+  Object.freeze({ code: 'PCS_a019', pattern: /\b(level\s*2|ac\s*charg\w*|onboard\s*charger|wall\s*connector|pcs|dc-dc|slow\s*ac)\b/i }),
+  Object.freeze({ code: 'CP_a051', pattern: /\b(charge\s*port|latch\w*|cable\s*stuck|won'?t\s*unlock\s*charger|pilot\s*signal|charge\s*door)\b/i }),
   Object.freeze({ code: 'DI_a138', pattern: /\b(drive\s*unit|inverter|reduced\s*power|won'?t\s*shift|isolation\s*fault|motor\s*fault|propulsion)\b/i }),
-  Object.freeze({ code: 'UI_a137', pattern: /\b(camera|black\s*screen|autopilot\s*unavailable|mcu|infotainment|touchscreen|display\s*blank)\b/i }),
+  Object.freeze({ code: 'UI_a137', pattern: /\b(cameras?|black\s*screen|autopilot\s*unavailable|mcu|infotainment|touchscreen|display\s*blank)\b/i }),
   Object.freeze({ code: 'GTW_w157', pattern: /\b(gateway|can\s*bus|communication\s*lost|no\s*comms|water\s*footwell|module\s*offline)\b/i }),
-  Object.freeze({ code: 'PM_a032', pattern: /\b(accelerator|pedal|throttle|limp\s*mode|torque\s*limit)\b/i }),
+  Object.freeze({ code: 'PM_a032', pattern: /\b(accelerator|pedal|throttl\w*|limp\s*mode|torque\s*limit\w*)\b/i }),
 ]);
 
 function round2(value) {
@@ -599,8 +603,17 @@ export function analyzePowerwallFleetMl(input = {}) {
   const monthlyTruckRollCostUsd = round2(clampNumber(safeInput.monthlyTruckRollCostUsd, 285, 0, 5000));
 
   const usingCustomSites = Array.isArray(safeInput.sites) && safeInput.sites.length > 0;
+  if (usingCustomSites && safeInput.sites.length > MAX_CUSTOM_SITES) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'too_many_sites',
+      maxSites: MAX_CUSTOM_SITES,
+      receivedSites: safeInput.sites.length,
+    };
+  }
   const rawSites = usingCustomSites
-    ? safeInput.sites.slice(0, 100).map((s, idx) => normalizeSite(s, idx, avgSystemKw))
+    ? safeInput.sites.map((s, idx) => normalizeSite(s, idx, avgSystemKw))
     : buildDefaultPowerwallSites(avgSystemKw);
 
   const residuals = rawSites.map((s) => s.actualKwh - s.expectedKwh);
@@ -792,8 +805,10 @@ function buildNhtsaLookupUrl(modelYear, model) {
 
 export function diagnoseTeslaServiceGraphRag(input = {}) {
   const safeInput = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
-  const shopName = sanitizeText(safeInput.shopName, 'Independent EV Service Center', 80);
-  const vin = sanitizeText(safeInput.vin, '7SAYGDEE4RF412088', 32).toUpperCase();
+  const shopName = sanitizeText(safeInput.shopName, 'Independent EV Service Center', 80)
+    .replace(/\b[A-HJ-NPR-Z0-9]{17}\b/gi, (m) => maskTeslaVin(m) || '***');
+  const rawVin = sanitizeText(safeInput.vin, '', 32).toUpperCase();
+  const vin = maskTeslaVin(rawVin) || '***412088';
   const model = normalizeTeslaModel(safeInput.model);
   const modelYear = Math.round(clampNumber(safeInput.modelYear, 2023, 2016, 2027));
   const odometerMi = Math.round(clampNumber(safeInput.odometerMi, 64500, 0, 500000));

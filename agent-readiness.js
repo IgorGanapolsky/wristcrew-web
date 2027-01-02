@@ -272,7 +272,7 @@ export function handleSiteMcpRequest(payload, env = process.env) {
         jsonrpc: '2.0',
         id,
         result: {
-          isError: false,
+          isError: data?.ok === false,
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
           structuredContent: data,
         },
