@@ -1,0 +1,42 @@
+{
+  "hostname": "telemetry.yourfleetdomain.com",
+  "port": 443,
+  "ca": "-----BEGIN CERTIFICATE-----\nREPLACE_WITH_YOUR_TLS_CA_OR_FULLCHAIN_CERT\n-----END CERTIFICATE-----",
+  "prefer_typed": true,
+  "fields": {
+    "Odometer": {
+      "interval_seconds": 300,
+      "minimum_delta": 1
+    },
+    "ChargeState": {
+      "interval_seconds": 60
+    },
+    "Soc": {
+      "interval_seconds": 300,
+      "minimum_delta": 2
+    },
+    "TpmsPressureFl": {
+      "interval_seconds": 600,
+      "minimum_delta": 0.1
+    },
+    "TpmsPressureFr": {
+      "interval_seconds": 600,
+      "minimum_delta": 0.1
+    },
+    "TpmsPressureRl": {
+      "interval_seconds": 600,
+      "minimum_delta": 0.1
+    },
+    "TpmsPressureRr": {
+      "interval_seconds": 600,
+      "minimum_delta": 0.1
+    },
+    "Location": {
+      "interval_seconds": 300,
+      "minimum_delta": 100
+    },
+    "Locked": {
+      "interval_seconds": 60
+    }
+  }
+}

@@ -7,12 +7,30 @@ import { AwsClient } from 'aws4fetch';
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
 const APPS = ['iphone', 'watch', 'mac', 'web', 'tesla', 'fleet'];
 
+const cleanField = (raw, maxLen = 80) => String(raw || '').trim().slice(0, maxLen);
+
 export function parseSignup(fields) {
   const email = String(fields.get('email') || '').trim().toLowerCase();
   if (email.length > 254 || !EMAIL.test(email)) return { error: 'Enter a valid email address.' };
   const apps = APPS.filter((app) => fields.getAll('app').includes(app));
   if (!apps.length) return { error: 'Pick at least one platform (iPhone, Apple Watch, Mac, Web App, Tesla, or Fleet).' };
   if (fields.get('adult') !== 'yes') return { error: 'You need to be 18 or older to join.' };
+  const fleetSize = cleanField(fields.get('fleetSize'), 40);
+  const market = cleanField(fields.get('market'), 100);
+  const bottleneck = cleanField(fields.get('bottleneck'), 100);
+  const intent = cleanField(fields.get('intent'), 40);
+  if (fleetSize || market || bottleneck || intent) {
+    return {
+      email,
+      apps,
+      fleetAudit: {
+        ...(intent ? { intent } : {}),
+        ...(fleetSize ? { fleetSize } : {}),
+        ...(market ? { market } : {}),
+        ...(bottleneck ? { bottleneck } : {}),
+      },
+    };
+  }
   return { email, apps };
 }
 

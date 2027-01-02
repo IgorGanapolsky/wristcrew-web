@@ -24,6 +24,54 @@
     "description": "Multi-car Tesla Fleet API automation for Turo hosts and commercial EV fleets, including guest virtual key revocation, Supercharging and toll claim generation, zero-wake telemetry anomaly detection, and a 15.4-inch parked Supercharger cockpit."
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How much does the Tesla Fleet API cost per vehicle per month?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Tesla Fleet API bills 150,000 streamed telemetry signals per $1 ($0.0000067/signal), $0.001 per vehicle command, $0.002 per active data poll, and $0.02 per vehicle wake, with a $10/month free credit per developer account. At 60 signals, 4 commands, and 0.5 wakes per vehicle per day, 15 Teslas generate $6.48/month in gross API usage, leaving $0.00/month net after Tesla's $10/month credit. Naive wake polling at 8 wakes, 180 signals, and 4 commands per vehicle per day costs $74.34/month gross ($64.34/month net) for the same 15 cars."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do Turo hosts automate Tesla Supercharging, toll, and EV recharge reimbursement claims?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Wristcrew combines trip Supercharging invoices, Supercharger idle and congestion fees, tolls, mileage overage from start and end odometer readings, and default EV recharge estimates ($50 below 20%, $20 below 50%, and $10 below 80% when below the 10% grace window; verify against Turo's current difference-based recharge, $10 inconvenience, and $20 under-20% fee schedule) into one packet before Turo's 72-hour claim cutoff. Use the live workbench on wristcrew.app/tesla to generate a copyable Turo claim summary, guest checkout message, printable PDF receipt, and reconciled RFC-4180 CSV export."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can Turo co-hosts and cleaners view Tesla battery, charging, and odometer data without the owner's Tesla login?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Turo blocks co-hosts from linking Tesla accounts directly. During the 48-hour Setup Sprint, Wristcrew configures per-fleet read-only battery, charging, and odometer views for co-hosts and turnover cleaners while the owner keeps Tesla account control and pairs vehicles through https://tesla.com/_ak/wristcrew.app."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Wristcrew Tesla Fleet Autopilot violate Tesla Lease Trust terms?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Wristcrew is software only and connects exclusively through the official Tesla Fleet API using OAuth 2.0 and EC P-256 domain signing. Wristcrew installs no aftermarket hardware and does not rent leased cars on Turo."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does the Florida 2027 fleet expansion tax calculator work?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The calculator applies Florida's 6% state sales tax plus Broward County's 1.25% discretionary sales surtax for 2027, capped on the first $5,000 of taxable price ($62.50 maximum surtax, up from 1.00% and $50.00 in 2026). It computes the dealer trade-in tax credit on the net price difference and shows the exact third-party cash offer break-even required to beat a dealer trade-in."
+        }
+      }
+    ]
+  }
+  </script>
   <style>
     :root {
       color-scheme: dark;
@@ -168,6 +216,25 @@
       padding: 12px 14px; border-radius: 12px; background: rgba(106, 168, 255, 0.12);
       border: 1px solid rgba(106, 168, 255, 0.32); font-size: 0.9rem; color: #dbe9ff;
     }
+    .meta-strip {
+      display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px;
+      background: var(--surface-2); border: 1px solid var(--border); font-size: 0.86rem; color: var(--muted);
+    }
+    .meta-strip strong { color: var(--text); }
+    .guarantee-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 14px;
+      margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--border);
+    }
+    .guarantee-card {
+      background: var(--surface-3); border: 1px solid rgba(191, 248, 79, 0.32); border-radius: 16px; padding: 16px 18px;
+    }
+    .guarantee-card h3 { font-size: 1rem; margin: 0 0 6px; color: var(--text); }
+    .guarantee-card p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+    .faq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; margin-top: 18px; }
+    .faq-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 18px; padding: 20px; }
+    .faq-item h3 { margin: 0 0 8px; font-size: 1.04rem; color: var(--text); }
+    .faq-item p { margin: 0; color: var(--muted); font-size: 0.93rem; }
+    #fleet-audit-status { margin: 0; min-height: 1.3em; font-weight: 600; font-size: 0.9rem; color: var(--lime); }
     .safety-banner {
       margin: 18px 0 22px; padding: 14px 18px; border-radius: 16px;
       background: rgba(245, 165, 36, 0.10); border: 1px solid rgba(245, 165, 36, 0.30);
@@ -206,6 +273,15 @@
       .tpms-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .panel, .signup-card { padding: 18px; }
     }
+    @media print {
+      body { background: #ffffff !important; color: #111111 !important; }
+      header, footer, .hero, #fleet-ops, #fleet-audit, #fleet-faq, #tesla-access, section:not(#turnover-workbench), #turnover-workbench .grid, #turnover-workbench .preset-bar, #turnover-form, #turnover-workbench .actions, #packet-action-status { display: none !important; }
+      #turnover-workbench { border: 0 !important; background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+      .workbench-grid { display: block !important; }
+      .output-box, .kpi, .meta-strip, pre.code-out, .anomaly-item { background: #ffffff !important; color: #111111 !important; border-color: #cccccc !important; }
+      .kpi-val, .kpi-label, .preview-label, .meta-strip strong, .badge { color: #111111 !important; border-color: #666666 !important; background: #f4f4f4 !important; }
+      #turnover-workbench::after { content: "Generated via Wristcrew Tesla Fleet Workbench (https://wristcrew.app/tesla) - Verify final Turo reimbursement rates before submitting within 72 hours."; display: block; margin-top: 16px; font-size: 11px; color: #444444; }
+    }
   </style>
 </head>
 <body>
@@ -233,11 +309,12 @@
         <a class="cta secondary" id="connect-tesla-cta" href="/api/tesla/oauth/start">Connect Tesla Fleet (OAuth)</a>
         <a class="cta secondary" href="#turnover-workbench">Try Live Turnover Generator</a>
       </div>
+      <div id="pvp-fleet-banner" class="tax-callout" style="display:none;margin-top:16px;" role="status" aria-live="polite"></div>
       <div id="tesla-oauth-banner" class="tax-callout" style="display:none;margin-top:16px;" role="status" aria-live="polite"></div>
       <div class="proof-strip" aria-label="Fleet operating metrics">
         <div class="proof-item">
-          <strong>$0.0001/signal vs $0.02/wake</strong>
-          <span>Passive Fleet Telemetry push keeps 10 cars at $0.00/mo net after Tesla's $10/mo free API credit.</span>
+          <strong>150k signals/$1 vs $0.02/wake</strong>
+          <span>Passive Fleet Telemetry push keeps up to 23 cars at $0.00/mo net after Tesla's $10/mo free API credit.</span>
         </div>
         <div class="proof-item">
           <strong>3-state turnover readiness</strong>
@@ -245,7 +322,7 @@
         </div>
         <div class="proof-item">
           <strong>48h turnkey setup sprint</strong>
-          <span>Domain EC P-256 key, OAuth 2.0, HMAC telemetry webhooks, and Turo claim templates wired for you.</span>
+          <span>Domain EC P-256 key, OAuth 2.0, HMAC webhooks, and Turo templates wired in 48 hours or 100% refunded.</span>
         </div>
       </div>
     </section>
@@ -253,12 +330,30 @@
     <section id="turnover-workbench" class="section panel accent" aria-labelledby="turnover-heading">
       <span class="pill">Interactive Workbench | POST /api/tesla/fleet/turnover-packet</span>
       <h2 id="turnover-heading">Live Turo turnover and reimbursement packet generator</h2>
-      <p style="margin:0;color:var(--muted);max-width:780px;">Load a South Florida airport return preset or enter your own trip values. Wristcrew computes the Turo EV recharge tier, readiness state, guest virtual key revocation step, claim summary, guest message, and RFC-4180 CSV row.</p>
+      <p style="margin:0;color:var(--muted);max-width:780px;">Load a South Florida airport return preset or enter your own trip values. Wristcrew computes the Turo EV recharge tier, Supercharger idle fees, odometer overage, 72-hour claim cutoff, readiness state, guest virtual key revocation step, claim summary, guest message, and RFC-4180 CSV row.</p>
+
+      <div class="grid" aria-label="Turo Tesla operational gaps solved">
+        <article class="card">
+          <span class="tag blue">48h Setup Sprint Deliverable</span>
+          <h3>Co-Host Permission Bridge</h3>
+          <p>Turo blocks co-hosts from linking Tesla accounts. During the 48-hour Setup Sprint, Wristcrew configures per-fleet read-only battery, charging, and odometer views for co-hosts and cleaners without sharing the owner's Tesla login.</p>
+        </article>
+        <article class="card">
+          <span class="tag amber">72-Hour Claim + Idle &amp; Mileage Audit</span>
+          <h3>Catch fees before Turo's 72-hour cutoff</h3>
+          <p>Reconcile Supercharging, idle and congestion fees, SunPass tolls, EV recharge tiers, and odometer mileage overage in one timestamped packet before Turo's 72-hour window closes.</p>
+        </article>
+        <article class="card">
+          <span class="tag blue">Virtual Key Pairing</span>
+          <h3>Official Tesla key pairing link</h3>
+          <p>Pair fleet vehicles directly at <a href="https://tesla.com/_ak/wristcrew.app" target="_blank" rel="noopener">tesla.com/_ak/wristcrew.app</a> so guest virtual keys revoke automatically at trip end plus 15 min grace.</p>
+        </article>
+      </div>
 
       <div class="preset-bar" role="group" aria-label="Turnover scenario presets">
-        <button type="button" class="preset-btn active" data-preset="mia_low_tire">MIA Airport Return: Low Tire + $24.65 Supercharge/Tolls</button>
+        <button type="button" class="preset-btn active" data-preset="mia_low_tire">MIA Airport Return: Low Tire + Idle Fee + Mileage Overage</button>
         <button type="button" class="preset-btn" data-preset="fll_clean">FLL Clean Return: Ready for Next Guest</button>
-        <button type="button" class="preset-btn" data-preset="pbi_recharge">PBI Low Charge: Needs Charge + $10 Recharge Fee</button>
+        <button type="button" class="preset-btn" data-preset="pbi_recharge">PBI Low Charge: Needs Charge + Mileage Overage</button>
       </div>
 
       <div class="workbench-grid">
@@ -303,9 +398,33 @@
             <label for="tw-sc-kwh">Supercharging (kWh)</label>
             <input id="tw-sc-kwh" name="superchargingKwh" type="number" min="0" step="0.1" value="43.9" />
           </div>
-          <div class="field full">
+          <div class="field">
             <label for="tw-tolls">Tolls / SunPass (USD)</label>
             <input id="tw-tolls" name="tollUsd" type="number" min="0" step="0.01" value="6.20" />
+          </div>
+          <div class="field">
+            <label for="tw-idle-usd">Idle / congestion fee (USD)</label>
+            <input id="tw-idle-usd" name="idleFeeUsd" type="number" min="0" step="0.01" value="8.50" />
+          </div>
+          <div class="field">
+            <label for="tw-start-odo">Start odometer (mi)</label>
+            <input id="tw-start-odo" name="startOdometerMi" type="number" min="0" step="1" value="14200" placeholder="Optional, e.g. 14200" />
+          </div>
+          <div class="field">
+            <label for="tw-end-odo">End odometer (mi)</label>
+            <input id="tw-end-odo" name="endOdometerMi" type="number" min="0" step="1" value="15120" placeholder="Optional, e.g. 15120" />
+          </div>
+          <div class="field">
+            <label for="tw-included-mi">Included miles / day</label>
+            <input id="tw-included-mi" name="includedMilesPerDay" type="number" min="0" max="5000" step="25" value="200" />
+          </div>
+          <div class="field">
+            <label for="tw-overage-rate">Overage rate (USD/mi)</label>
+            <input id="tw-overage-rate" name="overageRatePerMileUsd" type="number" min="0" max="50" step="0.05" value="0.35" />
+          </div>
+          <div class="field full">
+            <label for="tw-return-at">Trip return date and time (UTC, sets 72h Turo cutoff)</label>
+            <input id="tw-return-at" name="returnAtIso" type="datetime-local" value="2027-01-02T17:15" />
           </div>
           <div class="field full">
             <label>Tire pressure PSI (FL / FR / RL / RR)</label>
@@ -333,6 +452,10 @@
               <div class="kpi-val" id="out-sc-usd">$18.45</div>
             </div>
             <div class="kpi">
+              <div class="kpi-label">Idle Fee</div>
+              <div class="kpi-val" id="out-idle-usd">$8.50</div>
+            </div>
+            <div class="kpi">
               <div class="kpi-label">Tolls</div>
               <div class="kpi-val" id="out-toll-usd">$6.20</div>
             </div>
@@ -341,9 +464,19 @@
               <div class="kpi-val amber" id="out-recharge-usd">$50.00</div>
             </div>
             <div class="kpi">
-              <div class="kpi-label">Total Claim</div>
-              <div class="kpi-val lime" id="out-total-usd">$74.65</div>
+              <div class="kpi-label">Mileage Overage</div>
+              <div class="kpi-val amber" id="out-mileage-usd">$42.00</div>
             </div>
+            <div class="kpi">
+              <div class="kpi-label">Total Claim</div>
+              <div class="kpi-val lime" id="out-total-usd">$125.15</div>
+            </div>
+          </div>
+
+          <div class="meta-strip">
+            <div><strong>72-Hour Turo Cutoff:</strong> <span id="out-turo-deadline">Submit by 2027-01-05T17:15:00.000Z (72h window)</span></div>
+            <div><strong>Odometer Audit:</strong> <span id="out-mileage-meta">920 mi driven vs 800 mi included (120 mi overage at $0.35/mi)</span></div>
+            <div><strong>Virtual Key Pairing:</strong> <a id="out-pairing-link" href="https://tesla.com/_ak/wristcrew.app" target="_blank" rel="noopener">Pair Vehicle Key (tesla.com/_ak/wristcrew.app)</a></div>
           </div>
 
           <div class="preview-block">
@@ -370,6 +503,7 @@
             <button type="button" class="cta small" id="btn-copy-claim">Copy Claim</button>
             <button type="button" class="cta secondary small" id="btn-copy-guest">Copy Guest Message</button>
             <button type="button" class="cta secondary small" id="btn-download-csv">Download CSV</button>
+            <button type="button" class="cta secondary small" id="btn-print-pdf">Print / Save Turo PDF</button>
           </div>
           <p id="packet-action-status" role="status" aria-live="polite"></p>
         </div>
@@ -443,11 +577,11 @@
             </div>
             <div class="kpi">
               <div class="kpi-label">Polling Waste Avoided</div>
-              <div class="kpi-val lime" id="roi-polling-saved">$44.60/mo</div>
+              <div class="kpi-val lime" id="roi-polling-saved">$39.56/mo</div>
             </div>
             <div class="kpi">
               <div class="kpi-label">Net Monthly ROI</div>
-              <div class="kpi-val lime" id="roi-net-monthly">$1,819.60/mo</div>
+              <div class="kpi-val lime" id="roi-net-monthly">$1,814.56/mo</div>
             </div>
             <div class="kpi">
               <div class="kpi-label">Payback Window</div>
@@ -502,6 +636,69 @@
           </div>
         </div>
       </div>
+
+      <div id="fleet-guarantee" class="guarantee-grid" aria-label="Risk-reversal guarantees and multi-car pricing">
+        <article class="guarantee-card">
+          <h3>48-Hour Setup Sprint ($499)</h3>
+          <p>Wired end to end in 48 hours or 100% refunded. Stripe PDF invoice included for business write-off.</p>
+        </article>
+        <article class="guarantee-card">
+          <h3>Tesla Fleet &amp; Turo Autopilot ($29/vehicle/mo)</h3>
+          <p>Zero long-term contracts. Add, remove, or cancel any vehicle directly from your Stripe receipts.</p>
+        </article>
+        <article class="guarantee-card">
+          <h3>Multi-car ROI anchor (15 cars = $435/mo)</h3>
+          <p>15 cars = $435/mo in Wristcrew software against $64.34/mo in avoided wake-polling API fees ($0.00/mo net Tesla API after the $10/mo credit) and $1,260/mo in recovered Supercharging, toll, and recharge claims at 6 trips per car.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="fleet-audit" class="section panel accent" aria-labelledby="fleet-audit-heading">
+      <span class="pill">Proof Before Checkout | 24h Turnaround</span>
+      <h2 id="fleet-audit-heading">Request a Free 1-Car Fleet Audit (24h Turnaround)</h2>
+      <p style="margin:0;color:var(--muted);max-width:780px;">Want proof on one of your own vehicles before adding a card? Share your fleet size, airport market, and top bottleneck. We audit one Tesla and send back your recovered Supercharging, idle fee, mileage overage, and zero-wake API savings within 24 hours.</p>
+      <form id="fleet-audit-form" action="/waitlist" method="post" data-clarity-mask="true" class="form-grid" style="margin-top:18px;">
+        <input type="hidden" name="app" value="fleet" />
+        <input type="hidden" name="intent" value="fleet_audit" />
+        <input class="trap" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <div class="field">
+          <label for="audit-email">Work email</label>
+          <input id="audit-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="ops@yourfleet.com" />
+        </div>
+        <div class="field">
+          <label for="audit-fleet-size">Fleet size</label>
+          <select id="audit-fleet-size" name="fleetSize">
+            <option value="3-5 Teslas">3-5 Teslas</option>
+            <option value="6-15 Teslas" selected>6-15 Teslas</option>
+            <option value="16-50+ Teslas">16-50+ Teslas</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="audit-market">Primary airport / city</label>
+          <input id="audit-market" name="market" type="text" maxlength="100" placeholder="MIA / FLL" />
+        </div>
+        <div class="field">
+          <label for="audit-bottleneck">Biggest bottleneck</label>
+          <select id="audit-bottleneck" name="bottleneck">
+            <option value="Supercharging & toll claims">Supercharging &amp; toll claims</option>
+            <option value="Guest virtual keys">Guest virtual keys</option>
+            <option value="Tesla Fleet API wake fees">Tesla Fleet API wake fees</option>
+            <option value="Tire & low-SOC alerts">Tire &amp; low-SOC alerts</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label style="display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--text);font-size:0.94rem;"><input id="audit-adult" type="checkbox" name="adult" value="yes" required /> I am 18 or older</label>
+        </div>
+        <div class="field full">
+          <div class="actions">
+            <button type="submit" class="cta" id="btn-fleet-audit-submit">Request Free 1-Car Fleet Audit</button>
+            <a class="cta secondary" id="fleet-audit-mailto" href="mailto:igor+wristcrew@igorganapolsky.com?subject=Free%20Tesla%20Fleet%20Audit">Send Audit Details by Email</a>
+          </div>
+        </div>
+        <div class="field full">
+          <p id="fleet-audit-status" role="status" aria-live="polite"></p>
+        </div>
+      </form>
     </section>
 
     <section class="section panel" aria-labelledby="cockpit-heading">
@@ -561,6 +758,33 @@
       </div>
     </section>
 
+    <section id="fleet-faq" class="section panel" aria-labelledby="fleet-faq-heading">
+      <span class="pill">Fleet Operator FAQ</span>
+      <h2 id="fleet-faq-heading">Tesla Fleet API costs, Turo claims, co-hosts, and Florida 2027 tax</h2>
+      <div class="faq-grid">
+        <article class="faq-item">
+          <h3>How much does the Tesla Fleet API cost per vehicle per month?</h3>
+          <p>Tesla Fleet API bills 150,000 streamed telemetry signals per $1 ($0.0000067/signal), $0.001 per vehicle command, $0.002 per active data poll, and $0.02 per vehicle wake, with a $10/month free credit per developer account. At 60 signals, 4 commands, and 0.5 wakes per vehicle per day, 15 Teslas generate $6.48/month in gross API usage, leaving $0.00/month net after Tesla's $10/month credit. Naive wake polling at 8 wakes, 180 signals, and 4 commands per vehicle per day costs $74.34/month gross ($64.34/month net) for the same 15 cars.</p>
+        </article>
+        <article class="faq-item">
+          <h3>How do Turo hosts automate Tesla Supercharging, toll, and EV recharge reimbursement claims?</h3>
+          <p>Wristcrew combines trip Supercharging invoices, Supercharger idle and congestion fees, tolls, mileage overage from start and end odometer readings, and default EV recharge estimates ($50 below 20%, $20 below 50%, and $10 below 80% when below the 10% grace window; verify against Turo's current difference-based recharge, $10 inconvenience, and $20 under-20% fee schedule) into one packet before Turo's 72-hour claim cutoff. Use the live workbench on wristcrew.app/tesla to generate a copyable Turo claim summary, guest checkout message, printable PDF receipt, and reconciled RFC-4180 CSV export.</p>
+        </article>
+        <article class="faq-item">
+          <h3>Can Turo co-hosts and cleaners view Tesla battery, charging, and odometer data without the owner's Tesla login?</h3>
+          <p>Turo blocks co-hosts from linking Tesla accounts directly. During the 48-hour Setup Sprint, Wristcrew configures per-fleet read-only battery, charging, and odometer views for co-hosts and turnover cleaners while the owner keeps Tesla account control and pairs vehicles through <a href="https://tesla.com/_ak/wristcrew.app" target="_blank" rel="noopener">https://tesla.com/_ak/wristcrew.app</a>.</p>
+        </article>
+        <article class="faq-item">
+          <h3>Does Wristcrew Tesla Fleet Autopilot violate Tesla Lease Trust terms?</h3>
+          <p>No. Wristcrew is software only and connects exclusively through the official Tesla Fleet API using OAuth 2.0 and EC P-256 domain signing. Wristcrew installs no aftermarket hardware and does not rent leased cars on Turo.</p>
+        </article>
+        <article class="faq-item">
+          <h3>How does the Florida 2027 fleet expansion tax calculator work?</h3>
+          <p>The calculator applies Florida's 6% state sales tax plus Broward County's 1.25% discretionary sales surtax for 2027, capped on the first $5,000 of taxable price ($62.50 maximum surtax, up from 1.00% and $50.00 in 2026). It computes the dealer trade-in tax credit on the net price difference and shows the exact third-party cash offer break-even required to beat a dealer trade-in.</p>
+        </article>
+      </div>
+    </section>
+
     <section id="tesla-access" class="signup-card" aria-labelledby="tesla-signup-heading">
       <span class="pill">Founding Fleet Operators &amp; Drivers | Early Access</span>
       <h2 id="tesla-signup-heading" style="margin:0 0 8px;">Get Founding Driver Access and Fleet API Onboarding</h2>
@@ -610,7 +834,10 @@
         endSocPct: 18,
         superchargingUsd: 18.45,
         superchargingKwh: 43.9,
+        idleFeeUsd: 8.50,
         tollUsd: 6.20,
+        startOdometerMi: 14200,
+        endOdometerMi: 15120,
         whPerMile: 396,
         tirePressurePsi: { fl: 42, fr: 41, rl: 33, rr: 42 },
         returnAtIso: '2027-01-02T17:15:00.000Z'
@@ -625,7 +852,10 @@
         endSocPct: 81,
         superchargingUsd: 0,
         superchargingKwh: 0,
+        idleFeeUsd: 0,
         tollUsd: 0,
+        startOdometerMi: 21400,
+        endOdometerMi: 21840,
         whPerMile: 248,
         tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 },
         returnAtIso: '2027-01-02T14:00:00.000Z'
@@ -640,7 +870,10 @@
         endSocPct: 62,
         superchargingUsd: 14.80,
         superchargingKwh: 35.2,
+        idleFeeUsd: 4.00,
         tollUsd: 9.40,
+        startOdometerMi: 18500,
+        endOdometerMi: 19650,
         whPerMile: 312,
         tirePressurePsi: { fl: 41, fr: 41, rl: 40, rr: 41 },
         returnAtIso: '2027-01-02T19:30:00.000Z'
@@ -648,7 +881,19 @@
     };
 
     var latestPacket = null;
-    var activeReturnIso = PRESETS.mia_low_tire.returnAtIso;
+
+    function isoToLocalInput(iso) {
+      if (!iso) return '';
+      var d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 16);
+    }
+
+    function readReturnIso() {
+      var raw = (document.getElementById('tw-return-at').value || '').trim();
+      if (!raw) return null;
+      var parsed = new Date(raw.endsWith('Z') ? raw : raw + ':00.000Z');
+      return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+    }
 
     function fmtUsd(n) {
       return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -698,7 +943,12 @@
         endSocPct: optionalNum('tw-end-soc'),
         superchargingUsd: optionalNum('tw-sc-usd'),
         superchargingKwh: optionalNum('tw-sc-kwh'),
+        idleFeeUsd: optionalNum('tw-idle-usd'),
         tollUsd: optionalNum('tw-tolls'),
+        startOdometerMi: optionalNum('tw-start-odo'),
+        endOdometerMi: optionalNum('tw-end-odo'),
+        includedMilesPerDay: optionalNum('tw-included-mi'),
+        overageRatePerMileUsd: optionalNum('tw-overage-rate'),
         whPerMile: optionalNum('tw-wh'),
         tirePressurePsi: {
           fl: optionalNum('tw-psi-fl'),
@@ -706,7 +956,7 @@
           rl: optionalNum('tw-psi-rl'),
           rr: optionalNum('tw-psi-rr')
         },
-        returnAtIso: activeReturnIso
+        returnAtIso: readReturnIso()
       };
     }
 
@@ -720,13 +970,18 @@
       document.getElementById('tw-end-soc').value = preset.endSocPct;
       document.getElementById('tw-sc-usd').value = preset.superchargingUsd.toFixed(2);
       document.getElementById('tw-sc-kwh').value = preset.superchargingKwh;
+      document.getElementById('tw-idle-usd').value = Number(preset.idleFeeUsd || 0).toFixed(2);
       document.getElementById('tw-tolls').value = preset.tollUsd.toFixed(2);
+      document.getElementById('tw-start-odo').value = preset.startOdometerMi === undefined ? '' : preset.startOdometerMi;
+      document.getElementById('tw-end-odo').value = preset.endOdometerMi === undefined ? '' : preset.endOdometerMi;
+      document.getElementById('tw-included-mi').value = preset.includedMilesPerDay === undefined ? 200 : preset.includedMilesPerDay;
+      document.getElementById('tw-overage-rate').value = Number(preset.overageRatePerMileUsd === undefined ? 0.35 : preset.overageRatePerMileUsd).toFixed(2);
       document.getElementById('tw-wh').value = preset.whPerMile;
       document.getElementById('tw-psi-fl').value = preset.tirePressurePsi.fl;
       document.getElementById('tw-psi-fr').value = preset.tirePressurePsi.fr;
       document.getElementById('tw-psi-rl').value = preset.tirePressurePsi.rl;
       document.getElementById('tw-psi-rr').value = preset.tirePressurePsi.rr;
-      activeReturnIso = preset.returnAtIso;
+      document.getElementById('tw-return-at').value = isoToLocalInput(preset.returnAtIso);
     }
 
     function renderPacket(packet) {
@@ -743,9 +998,23 @@
       keyMeta.textContent = packet.virtualKey.scheduleWindow + ' | $' + packet.virtualKey.estimatedApiCostUsd.toFixed(3) + ' cmd | 0 wakes';
 
       document.getElementById('out-sc-usd').textContent = fmtUsd(packet.reimbursement.superchargingUsd);
+      document.getElementById('out-idle-usd').textContent = fmtUsd(packet.reimbursement.idleFeeUsd);
       document.getElementById('out-toll-usd').textContent = fmtUsd(packet.reimbursement.tollUsd);
       document.getElementById('out-recharge-usd').textContent = fmtUsd(packet.reimbursement.lowReturnBatteryFeeUsd);
+      document.getElementById('out-mileage-usd').textContent = fmtUsd(packet.reimbursement.mileageOverageUsd);
       document.getElementById('out-total-usd').textContent = fmtUsd(packet.reimbursement.totalClaimUsd);
+
+      document.getElementById('out-turo-deadline').textContent = packet.turoDeadline && packet.turoDeadline.deadlineIso
+        ? 'Submit by ' + packet.turoDeadline.deadlineIso + ' (' + packet.turoDeadline.windowHours + 'h window)'
+        : 'Enter return date and time to compute exact 72-hour Turo cutoff.';
+      var mileageEl = document.getElementById('out-mileage-meta');
+      if (packet.mileage) {
+        mileageEl.textContent = packet.mileage.milesDriven + ' mi driven vs ' + packet.mileage.includedMiles + ' mi included (' + packet.mileage.overageMiles + ' mi overage at ' + fmtUsd(packet.mileage.overageRatePerMileUsd) + '/mi)';
+      } else if (packet.mileageWarning) {
+        mileageEl.textContent = packet.mileageWarning;
+      } else {
+        mileageEl.textContent = 'Enter start and end odometer values to compute mileage overage.';
+      }
 
       var list = document.getElementById('packet-anomalies');
       list.textContent = '';
@@ -798,10 +1067,6 @@
         });
     }
 
-    document.getElementById('turnover-form').addEventListener('input', function () {
-      activeReturnIso = null;
-    });
-
     document.querySelectorAll('.preset-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var key = btn.getAttribute('data-preset');
@@ -852,6 +1117,11 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       document.getElementById('packet-action-status').textContent = 'CSV downloaded.';
+    });
+
+    document.getElementById('btn-print-pdf').addEventListener('click', function () {
+      window.print();
+      document.getElementById('packet-action-status').textContent = 'Print dialog opened. Choose Save as PDF to upload to Turo.';
     });
 
     var roiInputs = ['fleet-size', 'roi-trips', 'roi-leakage', 'roi-hours', 'roi-rate', 'fl-price', 'fl-fees', 'fl-trade', 'fl-third-party', 'fl-tax-year'];
@@ -925,31 +1195,147 @@
       });
     });
 
-    var oauthParams = new URLSearchParams(window.location.search);
+    var pageParams = new URLSearchParams(window.location.search);
+    (function applyPvpPrefill() {
+      var qFleet = Number(pageParams.get('fleet'));
+      var qCompany = (pageParams.get('company') || '').trim().slice(0, 80);
+      var qMarket = (pageParams.get('market') || '').trim().slice(0, 60);
+      var qVehicle = (pageParams.get('vehicle') || '').trim().slice(0, 80);
+      var qTrips = Number(pageParams.get('trips'));
+      var parts = [];
+      if (Number.isFinite(qFleet) && qFleet >= 1 && qFleet <= 50) {
+        document.getElementById('fleet-size').value = String(Math.round(qFleet));
+        var sizeSel = document.getElementById('audit-fleet-size');
+        if (sizeSel) sizeSel.value = qFleet <= 5 ? '3-5 Teslas' : (qFleet <= 15 ? '6-15 Teslas' : '16-50+ Teslas');
+        parts.push(Math.round(qFleet) + ' Teslas');
+      }
+      if (Number.isFinite(qTrips) && qTrips >= 1 && qTrips <= 30) {
+        document.getElementById('roi-trips').value = String(Math.round(qTrips));
+      }
+      if (qVehicle) {
+        document.getElementById('tw-vehicle').value = qVehicle;
+      }
+      if (qMarket) {
+        document.getElementById('audit-market').value = qMarket;
+        parts.push(qMarket);
+      }
+      if (qCompany || parts.length) {
+        var pvpBanner = document.getElementById('pvp-fleet-banner');
+        var label = qCompany ? 'Pre-loaded for ' + qCompany : 'Pre-loaded fleet workbench';
+        pvpBanner.textContent = label + (parts.length ? ' (' + parts.join(', ') + ')' : '') + '. Edit any trip or fleet value below and export a PDF receipt or CSV with zero login.';
+        pvpBanner.style.display = 'block';
+      }
+    })();
+
     var oauthBanner = document.getElementById('tesla-oauth-banner');
     if (oauthBanner) {
-      if (oauthParams.get('tesla_verified') === '1' || oauthParams.get('tesla_connected') === '1') {
-        if (oauthParams.get('vehicle_check') === 'unavailable') {
+      if (pageParams.get('tesla_verified') === '1' || pageParams.get('tesla_connected') === '1') {
+        if (pageParams.get('vehicle_check') === 'unavailable') {
           oauthBanner.textContent = 'Tesla OAuth scopes verified. Live vehicle list check was unavailable (retry after partner registration). No tokens are stored until you start a Founding Fleet Pilot or 48h Setup Sprint above.';
         } else {
-          var count = Number(oauthParams.get('vehicles') || 0);
+          var count = Number(pageParams.get('vehicles') || 0);
           oauthBanner.textContent = 'Tesla OAuth scopes verified. Detected ' + count + (count === 1 ? ' vehicle' : ' vehicles') + ' via zero-wake check. No tokens are stored until you start a Founding Fleet Pilot or 48h Setup Sprint above.';
         }
         oauthBanner.style.display = 'block';
-      } else if (oauthParams.get('tesla_error')) {
+      } else if (pageParams.get('tesla_error')) {
         var errMap = {
           access_denied: 'Tesla authorization was cancelled before granting Fleet API scopes.',
           invalid_state: 'Tesla OAuth verification expired. Click Connect Tesla Fleet (OAuth) to try again.',
           client_secret_missing: 'Tesla Fleet OAuth callback is live. Finish pairing by setting TESLA_CLIENT_SECRET in Railway variables.',
           token_exchange_failed: 'Tesla token exchange did not complete. Verify redirect URI and try again.'
         };
-        oauthBanner.textContent = errMap[oauthParams.get('tesla_error')] || 'Tesla Fleet OAuth did not complete. Try connecting again.';
+        oauthBanner.textContent = errMap[pageParams.get('tesla_error')] || 'Tesla Fleet OAuth did not complete. Try connecting again.';
         oauthBanner.style.display = 'block';
       }
     }
 
     runTurnoverPacket();
     runExpansionRoi();
+
+    var auditForm = document.getElementById('fleet-audit-form');
+    var auditStatus = document.getElementById('fleet-audit-status');
+    var auditMailto = document.getElementById('fleet-audit-mailto');
+
+    function buildAuditMailtoHref() {
+      var email = (document.getElementById('audit-email').value || '').trim();
+      var fleetSize = document.getElementById('audit-fleet-size').value || '6-15 Teslas';
+      var market = (document.getElementById('audit-market').value || '').trim() || 'Not specified';
+      var bottleneck = document.getElementById('audit-bottleneck').value || 'Supercharging & toll claims';
+      var lines = [
+        'Hi Igor,',
+        '',
+        'Please run a Free 1-Car Tesla Fleet Audit (24h turnaround).',
+        'Work email: ' + (email || 'Not specified'),
+        'Fleet size: ' + fleetSize,
+        'Primary airport/city: ' + market,
+        'Biggest bottleneck: ' + bottleneck
+      ];
+      return 'mailto:igor+wristcrew@igorganapolsky.com?subject=Free%20Tesla%20Fleet%20Audit&body=' + encodeURIComponent(lines.join('\n'));
+    }
+
+    function refreshAuditMailto() {
+      if (auditMailto) auditMailto.href = buildAuditMailtoHref();
+    }
+
+    if (auditForm) {
+      ['audit-email', 'audit-fleet-size', 'audit-market', 'audit-bottleneck'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', refreshAuditMailto);
+      });
+      refreshAuditMailto();
+
+      auditForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var button = document.getElementById('btn-fleet-audit-submit');
+        if (button && button.disabled) return;
+        refreshAuditMailto();
+        var email = (document.getElementById('audit-email').value || '').trim();
+        var fleetSize = document.getElementById('audit-fleet-size').value || '6-15 Teslas';
+        var market = (document.getElementById('audit-market').value || '').trim() || 'your market';
+        var bottleneck = document.getElementById('audit-bottleneck').value || 'Supercharging & toll claims';
+        var adultBox = document.getElementById('audit-adult');
+        if (adultBox && !adultBox.checked) {
+          auditStatus.textContent = 'Please confirm you are 18 or older before submitting.';
+          return;
+        }
+        var payload = new URLSearchParams();
+        payload.append('email', email);
+        payload.append('app', 'fleet');
+        payload.append('adult', 'yes');
+        payload.append('intent', 'fleet_audit');
+        payload.append('fleetSize', fleetSize);
+        payload.append('market', market);
+        payload.append('bottleneck', bottleneck);
+        var trap = auditForm.querySelector('input[name="company"]');
+        if (trap && trap.value) payload.append('company', trap.value);
+
+        if (button) button.disabled = true;
+        auditStatus.textContent = 'Submitting audit request...';
+        fetch('/waitlist', {
+          method: 'POST',
+          referrerPolicy: 'no-referrer',
+          headers: { Accept: 'application/json' },
+          body: payload
+        })
+          .then(function (res) {
+            return res.json().then(function (body) { return { ok: res.ok, body: body }; });
+          })
+          .then(function (result) {
+            if (result.ok && result.body && result.body.ok) {
+              auditStatus.textContent = 'Audit request received for ' + email + ' (' + fleetSize + ', ' + market + ', focus: ' + bottleneck + '). Expect your 1-car breakdown within 24 hours, or click Send Audit Details by Email to attach a sample VIN now.';
+            } else {
+              auditStatus.textContent = (result.body && result.body.message) || 'Could not save right now. Use Send Audit Details by Email to send your fleet info directly.';
+            }
+          })
+          .catch(function () {
+            auditStatus.textContent = 'Could not save right now. Use Send Audit Details by Email to send your fleet info directly.';
+          })
+          .then(function () {
+            if (button) button.disabled = false;
+          });
+      });
+    }
 
     var form = document.getElementById('tesla-signup');
     var note = document.getElementById('tesla-note');
