@@ -2424,7 +2424,8 @@ test('POST /api/stripe/webhook verifies HMAC signatures, attributes paid livemod
     assert.equal(unconf.status, 503);
   });
 
-  await withServer({ analyticsLogPath: '', stripeWebhookSecret: secret }, async (base) => {
+  const pem = makeRuntimePublicKeyPem();
+  await withServer({ analyticsLogPath: '', stripeWebhookSecret: secret, teslaPublicKeyPem: pem, teslaClientId: 'wc-test-id' }, async (base) => {
     const badSig = await fetch(`${base}/api/stripe/webhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'stripe-signature': 't=1700000000,v1=deadbeef' },
@@ -2490,6 +2491,7 @@ test('POST /api/stripe/webhook verifies HMAC signatures, attributes paid livemod
     assert.equal(revops.revenue.bySource.email_pvp.revenueUsd, 499);
     assert.equal(revops.conversionRates.checkoutToPaidPct, 100);
     assert.equal(revops.observability.stripeWebhookConfigured, true);
+    assert.equal(revops.observability.teslaReady, true);
     assert.equal(revops.observability.botFilteringEnabled, true);
   });
 
