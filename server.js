@@ -32,8 +32,13 @@ import {
   estimateFleetApiMonthlyCost,
   evaluateFleetExpansionEconomics,
   evaluateFleetTelemetryAnomaly,
+  evaluateGuestConciergeQuestion,
   evaluateTeslaCommuteEvent,
+  evaluateUsedTeslaAppraisal,
   exchangeTeslaOAuthCode,
+  fetchZeroWakeCachedSnapshot,
+  manageTeslaGuestKey,
+  matchSunPassCsv,
   normalizePublicKeyPem,
   signTeslaOAuthState,
   verifyTeslaOAuthState,
@@ -165,11 +170,13 @@ export function createServer({
   const count = (req, url, event) => {
     if (posthogKey && !optedOut(req)) track(buildEvent(req, url, event));
   };
-  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/guest', '/app', '/services', '/start']);
+  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/guest', '/dealer', '/guide/turo-tesla-supercharger-reimbursement', '/app', '/services', '/start']);
   const TAPS = { '/e/waitlist': 'waitlist_click', '/e/mac': 'mac_contact_click', '/e/tesla': 'tesla_click', '/e/webapp': 'webapp_click', '/e/services': 'services_click', '/e/start': 'start_quiz_click' };
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const teslaHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'tesla.html'), 'utf8');
   const guestHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guest.html'), 'utf8');
+  const dealerHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'dealer.html'), 'utf8');
+  const guideTuroHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guide-turo-supercharger.html'), 'utf8');
   const appHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'app.html'), 'utf8');
   const servicesHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'services.html'), 'utf8');
   const startHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'start.html'), 'utf8');
@@ -404,6 +411,18 @@ export function createServer({
       return;
     }
 
+    if (pathname === '/dealer' || pathname === '/dealer/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(dealerHtml);
+      return;
+    }
+
+    if (pathname === '/guide/turo-tesla-supercharger-reimbursement' || pathname === '/guide/turo-tesla-supercharger-reimbursement/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(guideTuroHtml);
+      return;
+    }
+
     if (pathname === '/fleet' || pathname === '/fleet/') {
       res.writeHead(302, { Location: '/tesla' });
       res.end();
@@ -454,6 +473,112 @@ export function createServer({
       const report = evaluateFleetExpansionEconomics(Object.fromEntries(url.searchParams));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(report));
+      return;
+    }
+
+    if (pathname === '/api/tesla/guest/concierge' && req.method === 'POST') {
+      let body = {};
+      try {
+        const raw = await readBody(req, 8192);
+        body = raw ? JSON.parse(raw) : {};
+      } catch (err) {
+        if (err && err.message === 'payload_too_large') {
+          res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
+          res.end(JSON.stringify({ ok: false, error: 'payload_too_large' }));
+          return;
+        }
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const reply = evaluateGuestConciergeQuestion(body);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(reply));
+      return;
+    }
+
+    if (pathname === '/api/tesla/dealer/appraisal-report' && req.method === 'POST') {
+      let body = {};
+      try {
+        const raw = await readBody(req, 8192);
+        body = raw ? JSON.parse(raw) : {};
+      } catch (err) {
+        if (err && err.message === 'payload_too_large') {
+          res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
+          res.end(JSON.stringify({ ok: false, error: 'payload_too_large' }));
+          return;
+        }
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const appraisal = evaluateUsedTeslaAppraisal(body);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(appraisal));
+      return;
+    }
+
+    if (pathname === '/api/tesla/fleet/cached-snapshot' && req.method === 'GET') {
+      const snap = await fetchZeroWakeCachedSnapshot({
+        vin: url.searchParams.get('vin') || '',
+        authorizationHeader: req.headers.authorization || '',
+        fetchImpl: teslaFetch,
+      });
+      res.writeHead(snap.status || 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(snap));
+      return;
+    }
+
+    if (pathname === '/api/tesla/fleet/match-sunpass' && req.method === 'POST') {
+      let body = {};
+      try {
+        const raw = await readBody(req, 65536);
+        body = raw ? JSON.parse(raw) : {};
+      } catch (err) {
+        if (err && err.message === 'payload_too_large') {
+          res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
+          res.end(JSON.stringify({ ok: false, error: 'payload_too_large' }));
+          return;
+        }
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const matched = matchSunPassCsv(body);
+      res.writeHead(matched.status || 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(matched));
+      return;
+    }
+
+    if (pathname === '/api/tesla/fleet/guest-key' && (req.method === 'POST' || req.method === 'DELETE')) {
+      let body = {};
+      try {
+        const raw = await readBody(req, 4096);
+        body = raw ? JSON.parse(raw) : {};
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const out = await manageTeslaGuestKey({
+        action: req.method === 'DELETE' ? 'revoke' : 'create',
+        vin: body.vin || url.searchParams.get('vin') || '',
+        shareUserId: body.shareUserId || url.searchParams.get('share_user_id') || '',
+        authorizationHeader: req.headers.authorization || '',
+        fetchImpl: teslaFetch,
+      });
+      res.writeHead(out.status || 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(out));
       return;
     }
 

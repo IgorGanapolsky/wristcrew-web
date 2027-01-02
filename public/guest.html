@@ -169,6 +169,17 @@
         <button type="button" class="qa-btn" data-qa="emergency">Flat tire, low battery under 10%, or accident?</button>
       </div>
       <div id="qa-answer" class="qa-answer" role="status" aria-live="polite"></div>
+      <form id="concierge-form" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;" novalidate>
+        <input id="concierge-input" type="text" maxlength="300" placeholder="Ask anything (e.g. Where is the MIA Supercharger? Flat tire? FSD?)" style="flex:1;min-width:220px;min-height:44px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);padding:0 12px;font:inherit;" />
+        <button type="submit" class="cta" id="btn-ask-concierge">Ask Concierge</button>
+      </form>
+      <div id="concierge-escalation" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(255,107,107,0.16);border:1px solid rgba(255,107,107,0.45);color:#ffd0d0;font-size:0.88rem;font-weight:700;"></div>
+    </section>
+
+    <section class="card" aria-labelledby="rebook-heading">
+      <h2 id="rebook-heading">Book Direct Next Trip (Save Marketplace Fees)</h2>
+      <p class="sub" style="margin-bottom:10px;">Loved this Tesla? Scan the console QR or save this link to book direct with <span id="g-company-repeat">your host</span> next time with automated contactless key handoff.</p>
+      <a class="cta secondary full" href="/services">Request White-Label Direct Booking Engine ($1,500 Setup)</a>
     </section>
 
     <footer>
@@ -187,6 +198,7 @@
     var milesPerDay = Math.max(50, Math.min(1000, Number(params.get('milesPerDay')) || 200));
 
     document.getElementById('g-company').textContent = fleetCompany;
+    document.getElementById('g-company-repeat').textContent = fleetCompany;
     document.getElementById('g-vehicle').textContent = vehicleName;
     document.getElementById('g-trip').textContent = tripId;
     document.getElementById('g-airport').textContent = airportZone;
@@ -249,6 +261,34 @@
       } else {
         st.textContent = 'Select and copy the check-in receipt below.';
       }
+    });
+
+    document.getElementById('concierge-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var qText = (document.getElementById('concierge-input').value || '').trim();
+      if (!qText) return;
+      var escBox = document.getElementById('concierge-escalation');
+      escBox.style.display = 'none';
+      fetch('/api/tesla/guest/concierge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: qText,
+          vehicleName: vehicleName,
+          airport: airportZone,
+          batterySocPct: Number(document.getElementById('g-start-soc').value || 78),
+          returnSocPct: returnSoc,
+          milesPerDay: milesPerDay,
+          fsdEnabled: params.get('fsd') === '1'
+        })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok) return;
+        document.getElementById('qa-answer').textContent = d.answer;
+        if (d.escalateToHost) {
+          escBox.textContent = 'HOST ALERT TRIGGERED: ' + (d.escalationReason || 'Urgent incident escalated via SMS/WhatsApp.');
+          escBox.style.display = 'block';
+        }
+      }).catch(function () {});
     });
 
     selectQa('charge_port');
