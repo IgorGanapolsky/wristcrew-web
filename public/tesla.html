@@ -305,13 +305,32 @@
       <h1>Automate <span>Tesla fleet turnovers</span>, guest keys, and Turo claims.</h1>
       <p class="sub">Wristcrew connects to the official Tesla Fleet API to schedule guest virtual key revocation, itemize Supercharging, toll, and low-battery reimbursements, and monitor tire and battery health without waking sleeping cars.</p>
       <div class="actions">
+        <a class="cta" id="connect-tesla-cta" href="/api/tesla/oauth/start?returnTo=/tesla">Connect 1 Tesla Free (Zero-Wake, 60s)</a>
         <a class="cta" id="checkout-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo)</a>
         <a class="cta secondary" id="setup-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
-        <a class="cta secondary" id="connect-tesla-cta" href="/api/tesla/oauth/start">Connect Tesla Fleet (OAuth)</a>
         <a class="cta secondary" href="#turnover-workbench">Try Live Turnover Generator</a>
       </div>
       <div id="pvp-fleet-banner" class="tax-callout" style="display:none;margin-top:16px;" role="status" aria-live="polite"></div>
       <div id="tesla-oauth-banner" class="tax-callout" style="display:none;margin-top:16px;" role="status" aria-live="polite"></div>
+      <section id="live-oauth-audit-card" class="panel accent" style="display:none;margin-top:18px;" aria-live="polite">
+        <span class="pill">Live OAuth Audit | 0 Wakes ($0.00 Wake Cost)</span>
+        <h2 style="margin:6px 0 8px;">Connected Zero-Wake Tesla Audit</h2>
+        <p id="audit-session-summary" style="margin:0 0 14px;color:var(--muted);"></p>
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Vehicles</div><div class="kpi-val lime" id="audit-kpi-vehicles">-</div></div>
+          <div class="kpi"><div class="kpi-label">Masked VIN</div><div class="kpi-val" id="audit-kpi-vin">-</div></div>
+          <div class="kpi"><div class="kpi-label">Battery %</div><div class="kpi-val lime" id="audit-kpi-battery">-</div></div>
+          <div class="kpi"><div class="kpi-label">Odometer</div><div class="kpi-val" id="audit-kpi-odometer">-</div></div>
+          <div class="kpi"><div class="kpi-label">Full Rated Range</div><div class="kpi-val" id="audit-kpi-range">-</div></div>
+          <div class="kpi"><div class="kpi-label">Wake Cost</div><div class="kpi-val lime" id="audit-kpi-wakes">0 wakes ($0.00 wake cost)</div></div>
+        </div>
+        <div id="audit-session-fsd" class="tax-callout" style="margin-top:14px;"></div>
+        <div class="actions" style="margin-top:16px;">
+          <a class="cta" id="audit-virtual-key-cta" href="https://tesla.com/_ak/wristcrew.app" target="_blank" rel="noopener">Pair Virtual Key (1-Click)</a>
+          <a class="cta secondary" id="audit-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+          <a class="cta secondary" id="audit-pilot-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo)</a>
+        </div>
+      </section>
       <div class="proof-strip" aria-label="Fleet operating metrics">
         <div class="proof-item">
           <strong>150k signals/$1 vs $0.02/wake</strong>
@@ -1290,8 +1309,47 @@
       }
     })();
 
+    function renderLiveOauthAudit(audit) {
+      var card = document.getElementById('live-oauth-audit-card');
+      if (!card || !audit) return;
+      var vehLabel = audit.primaryDisplayName || 'Connected Tesla Fleet';
+      var cachedNote = audit.cachedDataStatus === 'ok'
+        ? 'Pulled from Tesla cached telemetry with zero vehicle wakes.'
+        : (audit.cachedDataStatus === 'no_vehicle'
+          ? 'OAuth scopes verified. No vehicles found on this Tesla account yet.'
+          : (audit.vehicleCheckOk
+            ? 'Vehicle is asleep or cached snapshot unavailable (' + (audit.cachedHttpStatus || 'no cache') + '). Wristcrew did not wake your car.'
+            : 'OAuth scopes verified. Vehicle list unavailable right now.'));
+      var emptyMetric = audit.cachedDataStatus === 'no_vehicle' ? 'No vehicle' : 'Asleep (0 wakes)';
+      document.getElementById('audit-session-summary').textContent = vehLabel + (audit.primaryVehicleState ? ' (' + audit.primaryVehicleState + ')' : '') + '. ' + cachedNote;
+      document.getElementById('audit-kpi-vehicles').textContent = String(audit.vehicleCount || 0);
+      document.getElementById('audit-kpi-vin').textContent = audit.maskedVin || 'Not returned';
+      document.getElementById('audit-kpi-battery').textContent = audit.batterySocPct !== null && audit.batterySocPct !== undefined ? audit.batterySocPct + '%' : emptyMetric;
+      document.getElementById('audit-kpi-odometer').textContent = audit.odometerMi !== null && audit.odometerMi !== undefined ? Number(audit.odometerMi).toLocaleString('en-US') + ' mi' : emptyMetric;
+      document.getElementById('audit-kpi-range').textContent = audit.fullRatedRangeMi !== null && audit.fullRatedRangeMi !== undefined ? audit.fullRatedRangeMi + ' mi' : emptyMetric;
+      document.getElementById('audit-kpi-wakes').textContent = (audit.wakesUsed || 0) + ' wakes ($0.00 wake cost)';
+      document.getElementById('audit-session-fsd').textContent = (audit.fsdReadinessHint || '') + ' Zero OAuth tokens stored.';
+      var keyLink = document.getElementById('audit-virtual-key-cta');
+      if (keyLink && typeof audit.virtualKeyPairingUrl === 'string' && audit.virtualKeyPairingUrl.indexOf('https://tesla.com/') === 0) {
+        keyLink.href = audit.virtualKeyPairingUrl;
+      }
+      card.style.display = 'block';
+    }
+
     var oauthBanner = document.getElementById('tesla-oauth-banner');
-    if (oauthBanner) {
+    if (pageParams.get('connected') === '1') {
+      fetch('/api/tesla/oauth/audit-session', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data && data.ok && data.connected && data.audit) {
+            renderLiveOauthAudit(data.audit);
+          } else if (oauthBanner) {
+            oauthBanner.textContent = 'Your 15-minute Tesla zero-wake audit session expired. Click Connect 1 Tesla Free (Zero-Wake, 60s) to run a fresh check.';
+            oauthBanner.style.display = 'block';
+          }
+        })
+        .catch(function () {});
+    } else if (oauthBanner) {
       if (pageParams.get('tesla_verified') === '1' || pageParams.get('tesla_connected') === '1') {
         if (pageParams.get('vehicle_check') === 'unavailable') {
           oauthBanner.textContent = 'Tesla OAuth scopes verified. Live vehicle list check was unavailable (retry after partner registration). No tokens are stored until you start a Founding Fleet Pilot or 48h Setup Sprint above.';
@@ -1303,7 +1361,7 @@
       } else if (pageParams.get('tesla_error')) {
         var errMap = {
           access_denied: 'Tesla authorization was cancelled before granting Fleet API scopes.',
-          invalid_state: 'Tesla OAuth verification expired. Click Connect Tesla Fleet (OAuth) to try again.',
+          invalid_state: 'Tesla OAuth verification expired. Click Connect 1 Tesla Free (Zero-Wake, 60s) to try again.',
           client_secret_missing: 'Tesla Fleet OAuth callback is live. Finish pairing by setting TESLA_CLIENT_SECRET in Railway variables.',
           token_exchange_failed: 'Tesla token exchange did not complete. Verify redirect URI and try again.'
         };
