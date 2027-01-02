@@ -26,6 +26,7 @@ import {
   buildAgentSkillMarkdown,
   buildOffersCatalog,
   buildOpenApiSpec,
+  buildRideshareFleetAudit,
   buildTeslaOAuthStart,
   buildTeslaStatus,
   buildTuroTurnoverPacket,
@@ -172,12 +173,13 @@ export function createServer({
   const count = (req, url, event) => {
     if (posthogKey && !optedOut(req)) track(buildEvent(req, url, event));
   };
-  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/guest', '/dealer', '/guide/turo-tesla-supercharger-reimbursement', '/app', '/services', '/start']);
+  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/guest', '/dealer', '/rideshare', '/guide/turo-tesla-supercharger-reimbursement', '/app', '/services', '/start']);
   const TAPS = { '/e/waitlist': 'waitlist_click', '/e/mac': 'mac_contact_click', '/e/tesla': 'tesla_click', '/e/webapp': 'webapp_click', '/e/services': 'services_click', '/e/start': 'start_quiz_click' };
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const teslaHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'tesla.html'), 'utf8');
   const guestHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guest.html'), 'utf8');
   const dealerHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'dealer.html'), 'utf8');
+  const rideshareHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'rideshare.html'), 'utf8');
   const guideTuroHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guide-turo-supercharger.html'), 'utf8');
   const appHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'app.html'), 'utf8');
   const servicesHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'services.html'), 'utf8');
@@ -419,6 +421,12 @@ export function createServer({
       return;
     }
 
+    if (pathname === '/rideshare' || pathname === '/rideshare/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(rideshareHtml);
+      return;
+    }
+
     if (pathname === '/guide/turo-tesla-supercharger-reimbursement' || pathname === '/guide/turo-tesla-supercharger-reimbursement/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(guideTuroHtml);
@@ -615,6 +623,37 @@ export function createServer({
       const packet = buildTuroTurnoverPacket(payload);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(packet));
+      return;
+    }
+
+    if (pathname === '/api/tesla/fleet/rideshare-audit' && req.method === 'POST') {
+      let raw = '';
+      try {
+        raw = await readBody(req, 16384);
+      } catch (err) {
+        const isTooLarge = err && err.message === 'payload_too_large';
+        res.writeHead(isTooLarge ? 413 : 400, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          Connection: 'close',
+        });
+        res.end(JSON.stringify({ ok: false, error: isTooLarge ? 'payload_too_large' : 'request_read_error' }));
+        return;
+      }
+      let payload;
+      try {
+        payload = JSON.parse(raw || '{}');
+      } catch {
+        payload = null;
+      }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const audit = buildRideshareFleetAudit(payload);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: true, ...audit }));
       return;
     }
 

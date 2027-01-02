@@ -48,6 +48,30 @@ const NAIVE_POLLING_BASELINE = Object.freeze({
   wakesPerVehiclePerDay: 8,
 });
 
+const RIDESHARE_WEEKS_PER_MONTH = 4.33;
+const RIDESHARE_ADMIN_HOURS_SAVED_PER_CAR_MONTH = 1.5;
+const RIDESHARE_OPERATOR_HOURLY_RATE_USD = 35;
+const RIDESHARE_RETAINER_THRESHOLD_CARS = 18;
+const RIDESHARE_COMMERCIAL_SETUP_USD = 1500;
+const RIDESHARE_FLAT_RETAINER_MONTHLY_USD = 499;
+const FRIDAY_ACH_CSV_HEADER = 'settlement_date,company,market,driver_id,driver_name,vehicle_vin,weekly_rent_usd,supercharging_usd,tolls_usd,total_ach_debit_usd,payment_status,lockout_action';
+
+const RIDESHARE_SAMPLE_DRIVERS = Object.freeze([
+  Object.freeze({ id: 'DRV-101', name: 'Marcus Vega', vin: '5YJ3E1EA8RF410101' }),
+  Object.freeze({ id: 'DRV-102', name: 'Devon Brooks', vin: '7SAYGDEE4RF410202' }),
+  Object.freeze({ id: 'DRV-103', name: 'Elena Morales', vin: '5YJ3E1EB2RF410303' }),
+  Object.freeze({ id: 'DRV-104', name: 'Tariq Hassan', vin: '7SAYGDEF6RF410404' }),
+  Object.freeze({ id: 'DRV-105', name: 'Jordan Kim', vin: '5YJ3E1EA9RF410505' }),
+]);
+
+const RIDESHARE_SAMPLE_MULTIPLIERS = Object.freeze({
+  1: Object.freeze([1.0]),
+  2: Object.freeze([1.05, 0.95]),
+  3: Object.freeze([1.0, 1.1, 0.9]),
+  4: Object.freeze([1.1, 0.9, 1.05, 0.95]),
+  5: Object.freeze([1.0, 1.15, 0.85, 1.1, 0.9]),
+});
+
 function roundCents(value) {
   return Math.round(value * 100) / 100;
 }
@@ -298,7 +322,7 @@ export function estimateFleetApiMonthlyCost({
   wakesPerVehiclePerDay = 0.5,
   pricePerVehicleUsd = FLEET_API_PRICING.pilotTargetPerVehicleUsd,
 } = {}) {
-  const count = Math.max(1, Math.min(500, Math.round(Number(vehicles) || 1)));
+  const count = Math.max(1, Math.min(1000, Math.round(Number(vehicles) || 1)));
   const signals = Math.max(0, Math.min(50000, Number(signalsPerVehiclePerDay) || 0));
   const commands = Math.max(0, Math.min(500, Number(commandsPerVehiclePerDay) || 0));
   const wakes = Math.max(0, Math.min(100, Number(wakesPerVehiclePerDay) || 0));
@@ -734,6 +758,159 @@ export function evaluateFleetExpansionEconomics(input = {}) {
       monthlyNetProfitUsd,
       perCarMonthlyNetProfitUsd,
     },
+  };
+}
+
+function sanitizeSingleLineText(raw, fallback, maxLen = 80) {
+  const cleaned = String(raw ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+function nextFridayIso(now = new Date()) {
+  const day = now.getUTCDay();
+  const daysUntilFriday = (5 - day + 7) % 7;
+  const target = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + daysUntilFriday));
+  return target.toISOString().slice(0, 10);
+}
+
+export function buildRideshareFleetAudit(input = {}) {
+  const safeInput = input && typeof input === 'object' ? input : {};
+  const fleetSize = Math.round(clampNumber(safeInput.fleetSize, 30, 1, 1000));
+  const weeklyRentUsd = roundCents(clampNumber(safeInput.weeklyRentUsd, 450, 0, 5000));
+  const avgWeeklySuperchargingUsd = roundCents(clampNumber(safeInput.avgWeeklySuperchargingUsd, 145, 0, 1000));
+  const avgWeeklyTollsUsd = roundCents(clampNumber(safeInput.avgWeeklyTollsUsd, 45, 0, 500));
+  const latePaymentPct = roundCents(clampNumber(safeInput.latePaymentPct, 8, 0, 50));
+  const companyName = sanitizeSingleLineText(safeInput.companyName, 'Your Rideshare Fleet', 80);
+  const market = sanitizeSingleLineText(safeInput.market, 'LAS / CHI / ATL / MIA', 80);
+
+  const weeklySuperchargingVolumeUsd = roundCents(fleetSize * avgWeeklySuperchargingUsd);
+  const weeklyTollsVolumeUsd = roundCents(fleetSize * avgWeeklyTollsUsd);
+  const weeklyRentVolumeUsd = roundCents(fleetSize * weeklyRentUsd);
+
+  const monthlySuperchargingVolumeUsd = roundCents(fleetSize * avgWeeklySuperchargingUsd * RIDESHARE_WEEKS_PER_MONTH);
+  const monthlyTollsVolumeUsd = roundCents(fleetSize * avgWeeklyTollsUsd * RIDESHARE_WEEKS_PER_MONTH);
+  const uncollectedPassThroughMonthlyUsd = roundCents(
+    (monthlySuperchargingVolumeUsd + monthlyTollsVolumeUsd) * (latePaymentPct / 100),
+  );
+  const adminHoursSavedMonthly = roundCents(fleetSize * RIDESHARE_ADMIN_HOURS_SAVED_PER_CAR_MONTH);
+  const adminSavingsMonthlyUsd = roundCents(adminHoursSavedMonthly * RIDESHARE_OPERATOR_HOURLY_RATE_USD);
+  const estimatedMonthlyLeakagePreventedUsd = roundCents(
+    uncollectedPassThroughMonthlyUsd + adminSavingsMonthlyUsd,
+  );
+
+  const zeroWake = estimateFleetApiMonthlyCost({ vehicles: fleetSize });
+  const naivePolling = estimateFleetApiMonthlyCost({
+    vehicles: fleetSize,
+    signalsPerVehiclePerDay: NAIVE_POLLING_BASELINE.signalsPerVehiclePerDay,
+    commandsPerVehiclePerDay: NAIVE_POLLING_BASELINE.commandsPerVehiclePerDay,
+    wakesPerVehiclePerDay: NAIVE_POLLING_BASELINE.wakesPerVehiclePerDay,
+  });
+  const teslaApiZeroWakeNetMonthlyUsd = zeroWake.monthlyCostBreakdownUsd.netApi;
+  const teslaApiNaivePollingNetMonthlyUsd = naivePolling.monthlyCostBreakdownUsd.netApi;
+  const teslaApiMonthlySavingsUsd = roundCents(
+    teslaApiNaivePollingNetMonthlyUsd - teslaApiZeroWakeNetMonthlyUsd,
+  );
+
+  const isPerCarTier = fleetSize < RIDESHARE_RETAINER_THRESHOLD_CARS;
+  const retainerMonthlyUsd = isPerCarTier
+    ? roundCents(fleetSize * FLEET_API_PRICING.pilotTargetPerVehicleUsd)
+    : RIDESHARE_FLAT_RETAINER_MONTHLY_USD;
+  const recommendedOffer = {
+    tier: isPerCarTier ? 'fleet_pilot_per_car' : 'commercial_white_label_retainer',
+    billingModel: isPerCarTier ? 'per_car' : 'flat_retainer',
+    setupUsd: RIDESHARE_COMMERCIAL_SETUP_USD,
+    sprintSetupUsd: 499,
+    perCarMonthlyUsd: FLEET_API_PRICING.pilotTargetPerVehicleUsd,
+    retainerMonthlyUsd,
+    guarantee: '48-Hour 100% ROI Guarantee',
+    summary: isPerCarTier
+      ? `$29/car/mo ($${retainerMonthlyUsd.toFixed(0)}/mo for ${fleetSize} ${fleetSize === 1 ? 'car' : 'cars'}) + optional $499 48h Setup Sprint or $1,500 White-Label Commercial Deployment`
+      : `$1,500 White-Label Commercial Deployment + $499/mo flat fleet retainer for ${fleetSize} cars`,
+  };
+
+  const settlementDate = nextFridayIso();
+  const sampleCount = Math.min(fleetSize, RIDESHARE_SAMPLE_DRIVERS.length);
+  const multipliers = RIDESHARE_SAMPLE_MULTIPLIERS[sampleCount];
+  const delinquentSlots = latePaymentPct <= 0
+    ? 0
+    : sampleCount === 1
+      ? (latePaymentPct >= 50 ? 1 : 0)
+      : Math.min(sampleCount, Math.max(1, Math.round(sampleCount * (latePaymentPct / 100))));
+
+  const sampleDrivers = [];
+  const fridayAchCsvRows = [];
+  for (let i = 0; i < sampleCount; i += 1) {
+    const driver = RIDESHARE_SAMPLE_DRIVERS[i];
+    const mult = multipliers[i];
+    const rent = weeklyRentUsd;
+    const supercharging = roundCents(avgWeeklySuperchargingUsd * mult);
+    const tolls = roundCents(avgWeeklyTollsUsd * mult);
+    const totalDebit = roundCents(rent + supercharging + tolls);
+    const isDelinquent = delinquentSlots > 0 && i >= sampleCount - delinquentSlots;
+    const paymentStatus = isDelinquent ? 'past_due_ach_retry' : 'scheduled_friday_ach';
+    const lockoutAction = isDelinquent ? 'speed_limit_55_pin_to_drive_armed' : 'none';
+
+    sampleDrivers.push({
+      settlementDate,
+      driverId: driver.id,
+      driverName: driver.name,
+      vehicleVin: driver.vin,
+      weeklyRentUsd: rent,
+      superchargingUsd: supercharging,
+      tollsUsd: tolls,
+      totalAchDebitUsd: totalDebit,
+      paymentStatus,
+      lockoutAction,
+    });
+
+    fridayAchCsvRows.push([
+      settlementDate,
+      companyName,
+      market,
+      driver.id,
+      driver.name,
+      driver.vin,
+      rent.toFixed(2),
+      supercharging.toFixed(2),
+      tolls.toFixed(2),
+      totalDebit.toFixed(2),
+      paymentStatus,
+      lockoutAction,
+    ].map(escapeCsvCell).join(','));
+  }
+
+  return {
+    ok: true,
+    inputs: {
+      fleetSize,
+      weeklyRentUsd,
+      avgWeeklySuperchargingUsd,
+      avgWeeklyTollsUsd,
+      latePaymentPct,
+      companyName,
+      market,
+    },
+    weeklySuperchargingVolumeUsd,
+    weeklyTollsVolumeUsd,
+    weeklyRentVolumeUsd,
+    monthlySuperchargingVolumeUsd,
+    monthlyTollsVolumeUsd,
+    estimatedMonthlyLeakagePreventedUsd,
+    leakageBreakdown: {
+      uncollectedPassThroughMonthlyUsd,
+      adminHoursSavedMonthly,
+      operatorHourlyRateUsd: RIDESHARE_OPERATOR_HOURLY_RATE_USD,
+      adminSavingsMonthlyUsd,
+    },
+    teslaApiZeroWakeNetMonthlyUsd,
+    teslaApiNaivePollingNetMonthlyUsd,
+    teslaApiMonthlySavingsUsd,
+    teslaApiUnitRatesUsd: FLEET_API_PRICING,
+    recommendedOffer,
+    settlementDate,
+    sampleDrivers,
+    fridayAchCsvHeader: FRIDAY_ACH_CSV_HEADER,
+    fridayAchCsvRows,
   };
 }
 
@@ -1358,6 +1535,17 @@ export function buildOpenApiSpec() {
           operationId: 'evaluateUsedTeslaAppraisal',
           summary: 'Compute used Tesla Battery State of Health (SoH %), factory warranty remaining, AI4/FSD eligibility, and Florida 2027 tax credit for EV dealerships',
           responses: { '200': { description: 'Dealership battery health and appraisal report' } },
+        },
+      },
+      '/api/tesla/fleet/rideshare-audit': {
+        post: {
+          operationId: 'buildRideshareFleetAudit',
+          summary: 'Calculate commercial Uber/Lyft weekly Tesla fleet Supercharging & toll leakage, zero-wake API savings, recommended commercial offer, and reconciled Friday ACH settlement CSV',
+          responses: {
+            '200': { description: 'Commercial rideshare fleet audit metrics and RFC-4180 Friday ACH settlement CSV' },
+            '400': { description: 'Invalid JSON request body' },
+            '413': { description: 'Payload exceeds 16KB limit' },
+          },
         },
       },
     },
