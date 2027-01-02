@@ -388,7 +388,19 @@ export function evaluateFleetTelemetryAnomaly(payload = {}) {
     anomalies.push({ code: 'efficiency_drop', severity: 'medium', detail: `High energy consumption (${whPerMile} Wh/mi), inspect tires, alignment, or HVAC` });
   }
 
+  const speedMph = Number(payload.speed_mph ?? payload.speedMph);
+  if (Number.isFinite(speedMph) && speedMph > 95) {
+    anomalies.push({ code: 'excessive_speed', severity: 'high', detail: `Vehicle speed ${Math.round(speedMph)} mph exceeded 95 mph fleet limit` });
+  }
+  const outsideGeofence = Boolean(payload.outside_geofence ?? payload.outsideGeofence ?? false);
+  if (outsideGeofence) {
+    anomalies.push({ code: 'geofence_exit', severity: 'high', detail: 'Vehicle exited configured airport or metro geofence boundary' });
+  }
+
   const turnoverActions = [];
+  if (anomalies.some((a) => a.code === 'excessive_speed' || a.code === 'geofence_exit' || a.code === 'low_soc_unplugged')) {
+    turnoverActions.push('alert_host_sms_whatsapp');
+  }
   const superchargingUsd = Number(payload.supercharging_cost_usd ?? payload.superchargingCostUsd ?? 0);
   const tollUsd = Number(payload.toll_cost_usd ?? payload.tollCostUsd ?? 0);
   if (eventType === 'turo_trip_end' || eventType === 'guest_checkout') {
@@ -667,6 +679,11 @@ export function evaluateFleetExpansionEconomics(input = {}) {
   );
   const monthlyNetProfitUsd = roundCents(monthlyGrossRevenueUsd - monthlyOperatingCostsUsd);
   const perCarMonthlyNetProfitUsd = roundCents(monthlyNetProfitUsd / vehicles);
+  const fsdExtraPerTripUsd = Math.min(150, 15 * 4);
+  const monthlyFsdExtraUpliftUsd = roundCents(vehicles * Math.min(tripsPerCarPerMonth, 2) * fsdExtraPerTripUsd);
+  const directRepeatShare = 0.25;
+  const avgMarketplaceCommission = 0.15;
+  const monthlyDirectCommissionSavedUsd = roundCents(monthlyGrossRevenueUsd * directRepeatShare * avgMarketplaceCommission);
 
   return {
     ok: true,
@@ -705,6 +722,8 @@ export function evaluateFleetExpansionEconomics(input = {}) {
       monthlyRecoveredLeakageUsd,
       monthlyLaborSavedUsd,
       monthlyPollingWasteAvoidedUsd,
+      monthlyFsdExtraUpliftUsd,
+      monthlyDirectCommissionSavedUsd,
       totalMonthlyValueUsd,
       netMonthlyRoiUsd,
       paybackDays,
@@ -716,6 +735,284 @@ export function evaluateFleetExpansionEconomics(input = {}) {
       perCarMonthlyNetProfitUsd,
     },
   };
+}
+
+export function evaluateGuestConciergeQuestion(input = {}) {
+  const question = String(input.question || '').trim().slice(0, 400);
+  const vehicleName = String(input.vehicleName || 'Tesla Model Y').trim().slice(0, 80);
+  const airport = String(input.airport || 'MIA / FLL').trim().slice(0, 60);
+  const batterySocPct = Math.round(clampNumber(input.batterySocPct, 78, 0, 100));
+  const returnSocPct = Math.round(clampNumber(input.returnSocPct, 80, 20, 95));
+  const milesPerDay = Math.round(clampNumber(input.milesPerDay, 200, 50, 1000));
+  const fsdEnabled = Boolean(input.fsdEnabled);
+  const q = question.toLowerCase();
+
+  let category = 'general_guidance';
+  let escalateToHost = false;
+  let escalationReason = null;
+  let answer = `For your ${vehicleName} (${batterySocPct}% battery, ${airport}), tap the touchscreen Controls menu for mirrors, wipers, and charging, or use the Tesla app to lock and unlock. Reply here if you need live help.`;
+
+  if (/\b(accident|crash|hit|collision|tow|towing|flat|puncture|blowout|airbag|injured|911|police|stranded|dead battery)\b/.test(q) || batterySocPct < 15) {
+    category = 'emergency_or_low_battery';
+    escalateToHost = true;
+    escalationReason = batterySocPct < 15
+      ? `Critical battery (${batterySocPct}% SOC) or roadside incident requires immediate host escalation`
+      : 'Safety, accident, or roadside issue detected';
+    answer = batterySocPct < 15
+      ? `Your ${vehicleName} is at ${batterySocPct}% battery. Navigate immediately to the nearest Supercharger via the lightning icon on screen, or pull over safely. Your host has been flagged for urgent SMS escalation.`
+      : `Pull over to a safe location first and dial 911 for any medical or traffic emergency. Contact Roadside Assistance inside the Turo app and your host is flagged immediately for incident triage.`;
+  } else if (/\b(charge|charger|supercharg|plug|port|kwh|idle|cable|adapter)\b/.test(q)) {
+    category = 'charging_and_supercharging';
+    answer = `Press the Supercharger handle button near the rear-left taillight or tap the lightning icon on screen to open the charge port. At ${batterySocPct}% battery, tap the map lightning icon near ${airport} to precondition and navigate to the nearest Supercharger. Move the car within 5 minutes after charging finishes to avoid Tesla idle fees.`;
+  } else if (/\b(key|unlock|lock|bluetooth|phone|door|card|pin|access)\b/.test(q)) {
+    category = 'virtual_key_and_access';
+    answer = `Keep Bluetooth turned on and the official Tesla app open in the background. If the ${vehicleName} does not unlock on walk-up, toggle Bluetooth off and on or tap Unlock inside the Tesla app. Key access pairs via https://tesla.com/_ak/wristcrew.app and revokes 15 minutes after trip end.`;
+  } else if (/\b(fsd|autopilot|self[- ]driving|navigate on autopilot|supervised)\b/.test(q)) {
+    category = 'fsd_supervised';
+    answer = fsdEnabled
+      ? `Full Self-Driving (Supervised) is enabled on this ${vehicleName}. Keep your hands ready and eyes on the road at all times, enter your destination on the touchscreen, and press the right scroll wheel or stalk once to engage.`
+      : `Standard Autopilot / Traffic-Aware Cruise Control is available on highway stretches. Confirm inside your booking whether the Turo \$15/day Full Self-Driving (Supervised) Extra is active on this vehicle.`;
+  } else if (/\b(return|drop|garage|airport|park|toll|sunpass|mile|mileage|overage|battery)\b/.test(q)) {
+    category = 'return_and_billing';
+    answer = `Return the ${vehicleName} to your assigned ${airport} pickup zone at or above ${returnSocPct}% charge (within 10% of starting battery) to avoid EV recharge fees. Included mileage is ${milesPerDay} mi/day. Supercharging and SunPass tolls post automatically and are itemized within Turo's 72-hour reimbursement window.`;
+  }
+
+  return {
+    ok: true,
+    category,
+    escalateToHost,
+    escalationReason,
+    vehicleContext: { vehicleName, airport, batterySocPct, returnSocPct, milesPerDay, fsdEnabled },
+    answer,
+    respondedAt: new Date().toISOString(),
+  };
+}
+
+export function evaluateUsedTeslaAppraisal(input = {}) {
+  const vin = String(input.vin || '7SAYGDEE4RF412088').trim().toUpperCase().slice(0, 32);
+  const modelYear = Math.round(clampNumber(input.modelYear, 2024, 2016, 2027));
+  const modelTrim = String(input.modelTrim || 'Model Y Long Range AWD').trim().slice(0, 80);
+  const odometerMi = Math.round(clampNumber(input.odometerMi, 28500, 0, 500000));
+  const ratedRangeNewMi = Math.round(clampNumber(input.ratedRangeNewMi, 310, 150, 500));
+  const currentFullRangeMi = Math.round(clampNumber(input.currentFullRangeMi, 288, 80, 500));
+  const fastChargePct = Math.round(clampNumber(input.fastChargePct, 34, 0, 100));
+  const fsdPackage = String(input.fsdPackage || 'subscription_ready').trim().slice(0, 40);
+  const askingPriceUsd = roundCents(clampNumber(input.askingPriceUsd, 34500, 5000, 250000));
+  const tradeInUsd = roundCents(clampNumber(input.tradeInUsd, 16500, 0, 250000));
+  const taxYear = Math.round(clampNumber(input.taxYear, 2027, 2024, 2035));
+
+  const batterySohPct = Math.min(100, Math.round((currentFullRangeMi / ratedRangeNewMi) * 1000) / 10);
+  const degradationPct = Math.round(Math.max(0, 100 - batterySohPct) * 10) / 10;
+  const isLongRangeOrPerf = /long range|performance|plaid|cybertruck|model s|model x/i.test(modelTrim);
+  const warrantyMaxMiles = /model s|model x|cybertruck/i.test(modelTrim) ? 150000 : (isLongRangeOrPerf ? 120000 : 100000);
+  const warrantyEndYear = modelYear + 8;
+  const remainingWarrantyMiles = Math.max(0, warrantyMaxMiles - odometerMi);
+  const remainingWarrantyYears = Math.max(0, warrantyEndYear - 2027);
+  const batteryWarrantyActive = remainingWarrantyMiles > 0 && remainingWarrantyYears > 0;
+  const ai4HardwareLikely = modelYear >= 2024;
+  const turoFsdExtraEligible = ai4HardwareLikely && fsdPackage !== 'none';
+
+  const riskFlags = [];
+  if (batterySohPct < 85) {
+    riskFlags.push({ severity: 'high', code: 'elevated_degradation', detail: `Estimated SoH ${batterySohPct}% (${degradationPct}% degradation vs ${ratedRangeNewMi} mi new)` });
+  }
+  if (fastChargePct > 65) {
+    riskFlags.push({ severity: 'medium', code: 'heavy_supercharging_history', detail: `${fastChargePct}% DC fast-charge ratio increases pack thermal wear` });
+  }
+  if (!batteryWarrantyActive) {
+    riskFlags.push({ severity: 'high', code: 'battery_warranty_expired', detail: `Exceeded 8-year / ${warrantyMaxMiles.toLocaleString('en-US')} mi factory battery warranty` });
+  }
+
+  const grade = batterySohPct >= 92 && riskFlags.length === 0
+    ? 'A (Front-Line Retail Ready)'
+    : (batterySohPct >= 86 && !riskFlags.some((f) => f.severity === 'high') ? 'B (Retail Ready With Disclosure)' : 'C (Wholesale / Recondition Adjust)');
+
+  const taxWithTrade = computeFloridaBrowardTax(askingPriceUsd - tradeInUsd, taxYear);
+  const taxWithoutTrade = computeFloridaBrowardTax(askingPriceUsd, taxYear);
+  const tradeTaxSavingsUsd = roundCents(Math.max(0, taxWithoutTrade.totalTaxUsd - taxWithTrade.totalTaxUsd));
+
+  return {
+    ok: true,
+    vehicle: { vin, modelYear, modelTrim, odometerMi, ai4HardwareLikely, fsdPackage, turoFsdExtraEligible },
+    batteryHealth: {
+      ratedRangeNewMi,
+      currentFullRangeMi,
+      estimatedSohPct: batterySohPct,
+      degradationPct,
+      fastChargePct,
+      grade,
+    },
+    warranty: {
+      active: batteryWarrantyActive,
+      maxMiles: warrantyMaxMiles,
+      remainingMiles: remainingWarrantyMiles,
+      expiresYear: warrantyEndYear,
+      remainingYears: remainingWarrantyYears,
+    },
+    floridaTax: {
+      taxYear,
+      askingPriceUsd,
+      tradeInUsd,
+      taxWithTradeUsd: taxWithTrade.totalTaxUsd,
+      taxWithoutTradeUsd: taxWithoutTrade.totalTaxUsd,
+      tradeTaxSavingsUsd,
+    },
+    riskFlags,
+    oauthReadOnlyNote: 'Connect customer Tesla via read-only OAuth 2.0 (vehicle_device_data + service_history) to pull cached odometer and pack metrics with zero wake fees.',
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+export async function fetchZeroWakeCachedSnapshot({ vin, authorizationHeader, fetchImpl = fetch } = {}) {
+  const cleanVin = String(vin || '').trim().toUpperCase();
+  if (!/^[A-HJ-NPR-Z0-9]{11,17}$/.test(cleanVin)) {
+    return { ok: false, status: 400, error: 'invalid_vin' };
+  }
+  const auth = String(authorizationHeader || '').trim();
+  if (!/^Bearer\s+\S{10,}$/i.test(auth)) {
+    return { ok: false, status: 401, error: 'bearer_token_required', pairingUrl: TESLA_VIRTUAL_KEY_PAIRING_URL };
+  }
+  const url = `${TESLA_FLEET_API_BASE}/api/1/vehicles/${encodeURIComponent(cleanVin)}/vehicle_data_cached?endpoints=charge_state%3Bdrive_state%3Bvehicle_state`;
+  try {
+    const resp = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Authorization: auth, Accept: 'application/json' },
+    });
+    if (!resp.ok) {
+      return { ok: false, status: resp.status, error: 'tesla_cached_snapshot_failed' };
+    }
+    const payload = await resp.json();
+    const data = payload?.response || {};
+    const charge = data.charge_state || {};
+    const vState = data.vehicle_state || {};
+    const drive = data.drive_state || {};
+    return {
+      ok: true,
+      status: 200,
+      wakeRequired: false,
+      vin: cleanVin,
+      odometerMi: vState.odometer ?? null,
+      batterySocPct: charge.battery_level ?? null,
+      chargeEnergyAddedKwh: charge.charge_energy_added ?? null,
+      latitude: drive.latitude ?? null,
+      longitude: drive.longitude ?? null,
+      timestamp: vState.timestamp ?? null,
+      pairingUrl: TESLA_VIRTUAL_KEY_PAIRING_URL,
+    };
+  } catch {
+    return { ok: false, status: 502, error: 'tesla_cached_snapshot_network_error' };
+  }
+}
+
+function parseCsvLine(line) {
+  const cells = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; }
+      else if (ch === '"') { inQuotes = false; }
+      else { cur += ch; }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+export function matchSunPassCsv({ identifier, tripStartIso, tripEndIso, csvText } = {}) {
+  const cleanId = String(identifier || '').trim().toUpperCase();
+  const startMs = Date.parse(String(tripStartIso || ''));
+  const endMs = Date.parse(String(tripEndIso || ''));
+  const raw = String(csvText || '').replace(/^\uFEFF/, '').trim();
+  if (!cleanId || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs || !raw) {
+    return { ok: false, status: 400, error: 'invalid_sunpass_match_input' };
+  }
+  const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) {
+    return { ok: true, status: 200, identifier: cleanId, tollCount: 0, totalReimbursementUsd: 0, lineItems: [] };
+  }
+  const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const tagIdx = headers.findIndex((h) => h.includes('transponder') || h.includes('plate'));
+  const dateIdx = headers.findIndex((h) => h.includes('date') || h.includes('time'));
+  const plazaIdx = headers.findIndex((h) => h.includes('plaza') || h.includes('location') || h.includes('agency'));
+  const amtIdx = headers.findIndex((h) => h.includes('amount') || h.includes('debit') || h.includes('toll'));
+  if (tagIdx < 0 || dateIdx < 0 || amtIdx < 0) {
+    return { ok: false, status: 400, error: 'unrecognized_sunpass_csv_headers' };
+  }
+
+  const lineItems = [];
+  let total = 0;
+  for (let i = 1; i < lines.length && lineItems.length < 500; i += 1) {
+    const cols = parseCsvLine(lines[i]);
+    const tag = String(cols[tagIdx] || '').toUpperCase();
+    if (!tag.includes(cleanId)) continue;
+    const txMs = Date.parse(String(cols[dateIdx] || ''));
+    if (!Number.isFinite(txMs) || txMs < startMs || txMs > endMs) continue;
+    const rawAmt = Number(String(cols[amtIdx] || '0').replace(/[^0-9.-]/g, ''));
+    if (!Number.isFinite(rawAmt) || rawAmt <= 0) continue;
+    const amt = roundCents(rawAmt);
+    total = roundCents(total + amt);
+    lineItems.push({
+      timestampIso: new Date(txMs).toISOString(),
+      plaza: plazaIdx >= 0 && cols[plazaIdx] ? cols[plazaIdx].slice(0, 80) : 'FL SunPass Toll',
+      amountUsd: amt,
+    });
+  }
+  return {
+    ok: true,
+    status: 200,
+    identifier: cleanId,
+    tollCount: lineItems.length,
+    totalReimbursementUsd: total,
+    lineItems,
+  };
+}
+
+export async function manageTeslaGuestKey({ action = 'create', vin, shareUserId, authorizationHeader, fetchImpl = fetch } = {}) {
+  const cleanVin = String(vin || '').trim().toUpperCase();
+  if (!/^[A-HJ-NPR-Z0-9]{11,17}$/.test(cleanVin)) {
+    return { ok: false, status: 400, error: 'invalid_vin' };
+  }
+  const auth = String(authorizationHeader || '').trim();
+  if (!/^Bearer\s+\S{10,}$/i.test(auth)) {
+    return { ok: false, status: 401, error: 'bearer_token_required', pairingUrl: TESLA_VIRTUAL_KEY_PAIRING_URL };
+  }
+  try {
+    if (action === 'revoke') {
+      const uid = String(shareUserId || '').trim();
+      if (!/^\d+$/.test(uid)) return { ok: false, status: 400, error: 'invalid_share_user_id' };
+      const resp = await fetchImpl(`${TESLA_FLEET_API_BASE}/api/1/vehicles/${encodeURIComponent(cleanVin)}/drivers?share_user_id=${encodeURIComponent(uid)}`, {
+        method: 'DELETE',
+        headers: { Authorization: auth, Accept: 'application/json' },
+      });
+      if (!resp.ok) return { ok: false, status: resp.status, error: 'guest_key_revoke_failed' };
+      return { ok: true, status: 200, action: 'revoked', vin: cleanVin, shareUserId: uid };
+    }
+    const resp = await fetchImpl(`${TESLA_FLEET_API_BASE}/api/1/vehicles/${encodeURIComponent(cleanVin)}/invitations`, {
+      method: 'POST',
+      headers: { Authorization: auth, Accept: 'application/json' },
+    });
+    if (!resp.ok) return { ok: false, status: resp.status, error: 'guest_key_create_failed' };
+    const data = await resp.json();
+    return {
+      ok: true,
+      status: 200,
+      action: 'created',
+      vin: cleanVin,
+      invite: data?.response || {},
+      pairingUrl: TESLA_VIRTUAL_KEY_PAIRING_URL,
+    };
+  } catch {
+    return { ok: false, status: 502, error: 'guest_key_network_error' };
+  }
 }
 
 function safeHttpsUrl(raw = '') {
@@ -888,6 +1185,20 @@ export function buildOpenApiSpec() {
           operationId: 'evaluateFleetExpansionEconomics',
           summary: 'Compare zero-wake Fleet Telemetry vs wake polling and compute Florida 2027 Broward surtax trade-in break-even',
           responses: { '200': { description: 'Zero-wake ROI and Florida 2027 fleet expansion tax report' } },
+        },
+      },
+      '/api/tesla/guest/concierge': {
+        post: {
+          operationId: 'evaluateGuestConciergeQuestion',
+          summary: 'Answer guest EV charging, FSD, virtual key, and return questions using live vehicle context with automatic emergency host escalation',
+          responses: { '200': { description: 'Context-aware guest concierge answer and host escalation decision' } },
+        },
+      },
+      '/api/tesla/dealer/appraisal-report': {
+        post: {
+          operationId: 'evaluateUsedTeslaAppraisal',
+          summary: 'Compute used Tesla Battery State of Health (SoH %), factory warranty remaining, AI4/FSD eligibility, and Florida 2027 tax credit for EV dealerships',
+          responses: { '200': { description: 'Dealership battery health and appraisal report' } },
         },
       },
     },

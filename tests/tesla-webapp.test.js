@@ -955,10 +955,15 @@ test('conversion pages, FAQPage JSON-LD, fleet audit form, llms.txt, and deploy 
   assert.equal(serverCfg.fields, undefined);
 
   const vehicleCfg = JSON.parse(fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/vehicle-fields-config.json', import.meta.url), 'utf8'));
-  for (const field of ['Odometer', 'ChargeState', 'Soc', 'TpmsPressureFl', 'TpmsPressureFr', 'TpmsPressureRl', 'TpmsPressureRr', 'Location', 'Locked']) {
+  for (const field of ['Odometer', 'ChargeState', 'EnergyRemaining', 'Soc', 'TpmsPressureFl', 'TpmsPressureFr', 'TpmsPressureRl', 'TpmsPressureRr', 'Location', 'Locked']) {
     assert.ok(vehicleCfg.fields[field], `Expected zero-wake telemetry field ${field}`);
+    assert.equal(vehicleCfg.fields[field].resend_interval_seconds, 86400);
   }
-  assert.equal(Object.keys(vehicleCfg.fields).length, 9);
+  assert.equal(Object.keys(vehicleCfg.fields).length, 10);
+
+  const schemaSql = fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/supabase-schema.sql', import.meta.url), 'utf8');
+  assert.match(schemaSql, /enable row level security/i);
+  assert.match(schemaSql, /reimbursement_packets/);
 
   const composeRaw = fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/docker-compose.yml', import.meta.url), 'utf8');
   assert.match(composeRaw, /tesla\/fleet-telemetry:latest/);
@@ -968,4 +973,127 @@ test('conversion pages, FAQPage JSON-LD, fleet audit form, llms.txt, and deploy 
   assert.match(composeRaw, /TESLA_HTTP_PROXY_TLS_KEY/);
   assert.doesNotMatch(composeRaw, /- "tesla-http-proxy"/);
   assert.doesNotMatch(composeRaw, /BEGIN (EC )?PRIVATE KEY|sk_live_|whsec_/i);
+});
+
+test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts, cached snapshot, and AEO guide work end-to-end', async () => {
+  const forbidden = /39\.99|6\.99|free trial|introductory|wristcrew\.io|ig5973700|—|&mdash;|–|&ndash;/i;
+  const speedAlert = evaluateFleetTelemetryAnomaly({ speed_mph: 102, outside_geofence: true, battery_level: 65 });
+  assert.ok(speedAlert.anomalies.some((a) => a.code === 'excessive_speed'));
+  assert.ok(speedAlert.anomalies.some((a) => a.code === 'geofence_exit'));
+  assert.ok(speedAlert.turnoverActions.includes('alert_host_sms_whatsapp'));
+
+  await withServer({
+    teslaFetch: async (u) => {
+      assert.match(String(u), /\/api\/1\/vehicles\/7SAYGDEE4RF412088\/vehicle_data_cached/);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          response: {
+            charge_state: { battery_level: 79, charge_energy_added: 32.4 },
+            vehicle_state: { odometer: 14880, timestamp: 1798849999000 },
+            drive_state: { latitude: 26.072, longitude: -80.152 },
+          },
+        }),
+      };
+    },
+  }, async (base) => {
+    const chargeQ = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'How do I open the charge port near MIA?', batterySocPct: 62, airport: 'MIA' }),
+    })).json();
+    assert.equal(chargeQ.ok, true);
+    assert.equal(chargeQ.category, 'charging_and_supercharging');
+    assert.equal(chargeQ.escalateToHost, false);
+
+    const emergencyQ = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'I have a flat tire on I-95', batterySocPct: 45 }),
+    })).json();
+    assert.equal(emergencyQ.escalateToHost, true);
+
+    const lowSocQ = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Where do I park?', batterySocPct: 11 }),
+    })).json();
+    assert.equal(lowSocQ.escalateToHost, true);
+
+    const appraisal = await (await fetch(`${base}/api/tesla/dealer/appraisal-report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        vin: '7SAYGDEE4RF412088',
+        modelYear: 2024,
+        modelTrim: 'Model Y Long Range AWD',
+        odometerMi: 28500,
+        ratedRangeNewMi: 310,
+        currentFullRangeMi: 288,
+        fastChargePct: 34,
+        askingPriceUsd: 34500,
+        tradeInUsd: 16500,
+      }),
+    })).json();
+    assert.equal(appraisal.ok, true);
+    assert.equal(appraisal.batteryHealth.estimatedSohPct, 92.9);
+    assert.equal(appraisal.vehicle.turoFsdExtraEligible, true);
+    assert.equal(appraisal.warranty.active, true);
+    assert.equal(appraisal.floridaTax.tradeTaxSavingsUsd, 990);
+
+    const unauthSnap = await fetch(`${base}/api/tesla/fleet/cached-snapshot?vin=7SAYGDEE4RF412088`);
+    assert.equal(unauthSnap.status, 401);
+    const snap = await (await fetch(`${base}/api/tesla/fleet/cached-snapshot?vin=7SAYGDEE4RF412088`, {
+      headers: { Authorization: 'Bearer fake-tesla-token-123456' },
+    })).json();
+    assert.equal(snap.ok, true);
+    assert.equal(snap.wakeRequired, false);
+    assert.equal(snap.batterySocPct, 79);
+    assert.equal(snap.odometerMi, 14880);
+
+    const dealerHtml = await (await fetch(`${base}/dealer`)).text();
+    assert.doesNotMatch(dealerHtml, forbidden);
+    assert.match(dealerHtml, /btn-print-appraisal/);
+    for (const m of dealerHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      assert.doesNotThrow(() => new vm.Script(m[1], { filename: 'public/dealer.html' }));
+    }
+
+    const guideHtml = await (await fetch(`${base}/guide/turo-tesla-supercharger-reimbursement`)).text();
+    assert.doesNotMatch(guideHtml, forbidden);
+    assert.match(guideHtml, /vehicle_data_cached/);
+    assert.match(guideHtml, /150,000 streamed telemetry signals/);
+
+    const openApi = await (await fetch(`${base}/openapi.json`)).json();
+    assert.ok(openApi.paths['/api/tesla/guest/concierge']);
+    assert.ok(openApi.paths['/api/tesla/dealer/appraisal-report']);
+
+    const sunpassCsv = [
+      'Transponder/Plate,Transaction Date/Time,Plaza/Location,Amount',
+      'FL-EV991,2027-01-01T14:20:00Z,FL Turnpike Sawgrass,$3.45',
+      'FL-EV991,2027-01-02T11:05:00Z,MDX SR-836 Airport Expy,$2.75',
+      'FL-EV991,2027-01-05T09:00:00Z,Outside Window Toll,$5.00',
+      'OTHER-1,2027-01-01T15:00:00Z,Other Car Toll,$4.00',
+    ].join('\n');
+    const matchedTolls = await (await fetch(`${base}/api/tesla/fleet/match-sunpass`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: 'FL-EV991',
+        tripStartIso: '2027-01-01T12:00:00Z',
+        tripEndIso: '2027-01-02T18:00:00Z',
+        csvText: sunpassCsv,
+      }),
+    })).json();
+    assert.equal(matchedTolls.ok, true);
+    assert.equal(matchedTolls.tollCount, 2);
+    assert.equal(matchedTolls.totalReimbursementUsd, 6.2);
+
+    const keyUnauth = await fetch(`${base}/api/tesla/fleet/guest-key`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vin: '7SAYGDEE4RF412088' }),
+    });
+    assert.equal(keyUnauth.status, 401);
+  });
 });

@@ -6,37 +6,51 @@
   "fields": {
     "Odometer": {
       "interval_seconds": 300,
+      "resend_interval_seconds": 86400,
       "minimum_delta": 1
     },
     "ChargeState": {
-      "interval_seconds": 60
+      "interval_seconds": 60,
+      "resend_interval_seconds": 86400
+    },
+    "EnergyRemaining": {
+      "interval_seconds": 300,
+      "resend_interval_seconds": 86400,
+      "minimum_delta": 1
     },
     "Soc": {
       "interval_seconds": 300,
+      "resend_interval_seconds": 86400,
       "minimum_delta": 2
     },
     "TpmsPressureFl": {
       "interval_seconds": 600,
+      "resend_interval_seconds": 86400,
       "minimum_delta": 0.1
     },
     "TpmsPressureFr": {
       "interval_seconds": 600,
+      "resend_interval_seconds": 86400,
       "minimum_delta": 0.1
     },
     "TpmsPressureRl": {
       "interval_seconds": 600,
+      "resend_interval_seconds": 86400,
       "minimum_delta": 0.1
     },
     "TpmsPressureRr": {
       "interval_seconds": 600,
+      "resend_interval_seconds": 86400,
       "minimum_delta": 0.1
     },
     "Location": {
-      "interval_seconds": 300,
+      "interval_seconds": 60,
+      "resend_interval_seconds": 86400,
       "minimum_delta": 100
     },
     "Locked": {
-      "interval_seconds": 60
+      "interval_seconds": 60,
+      "resend_interval_seconds": 86400
     }
   }
 }

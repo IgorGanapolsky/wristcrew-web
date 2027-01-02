@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <title>2027 Guide: Turo Tesla Supercharger, SunPass &amp; Zero-Wake Fleet Telemetry | Wristcrew</title>
+  <meta name="description" content="Exact 2027 engineering and operations guide for multi-car Tesla Turo hosts and South Florida rental fleets: 150,000 signals/$1 Fleet Telemetry, Nov 2026 vehicle_data_cached, Turo FSD $15/day Extra, SunPass recovery, and 2027 competitor pricing." />
+  <link rel="canonical" href="https://wristcrew.app/guide/turo-tesla-supercharger-reimbursement" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "2027 Guide to Turo Tesla Supercharger Reimbursements, SunPass Recovery, and Zero-Wake Fleet Telemetry",
+    "author": { "@type": "Person", "name": "Igor Ganapolsky" },
+    "publisher": { "@type": "Organization", "name": "Wristcrew", "url": "https://wristcrew.app" },
+    "datePublished": "2027-01-01",
+    "dateModified": "2027-01-02",
+    "mainEntityOfPage": "https://wristcrew.app/guide/turo-tesla-supercharger-reimbursement"
+  }
+  </script>
+  <style>
+    :root { color-scheme: dark; --bg: #070a0f; --surface: #101620; --surface-2: #161f2d; --text: #f4f7fb; --muted: #9eb0c4; --lime: #bff84f; --lime-ink: #0a1204; --border: rgba(255,255,255,0.12); }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    main { max-width: 820px; margin: 0 auto; padding: 36px 20px 64px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px; margin: 20px 0; }
+    h1 { font-size: clamp(1.9rem, 4.5vw, 2.8rem); line-height: 1.1; letter-spacing: -0.03em; margin: 12px 0; }
+    h2 { font-size: 1.35rem; margin: 28px 0 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin: 14px 0; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+    .cta { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 18px; border-radius: 999px; background: var(--lime); color: var(--lime-ink); font-weight: 700; margin-right: 10px; margin-top: 8px; }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 6px; color: #e2f5b5; font-size: 0.88em; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/tesla">&larr; Back to Wristcrew Tesla Fleet Workbench</a>
+    <h1>2027 Guide to Turo Tesla Supercharger Reimbursements, SunPass Recovery, and Zero-Wake Telemetry</h1>
+    <p style="color:var(--muted);">Updated January 2027 by Igor Ganapolsky. Multi-car Tesla rental operators running 5 to 50 vehicles near MIA, FLL, LAX, and LAS lose $300 to $1,200+ every month to missed 72-hour reimbursement cutoffs, manual SunPass toll matching, and wake-polling API overhead.</p>
+
+    <div class="card">
+      <h2 style="margin-top:0;">1. Exact 2027 Tesla Fleet API Cost Math (94% to 97% Savings)</h2>
+      <p>Tesla bills <strong>150,000 streamed telemetry signals per $1</strong> ($0.0000067/signal), <strong>$0.001 per command</strong>, <strong>$0.002 per active data poll</strong>, and <strong>$0.02 per vehicle wake</strong>, with a <strong>$10/month free credit</strong> per developer account.</p>
+      <p>Combining passive Fleet Telemetry with <code>include_fields</code> (<code>ChargeState</code>, <code>EnergyRemaining</code>, <code>Odometer</code>, <code>Location</code>), <code>minimum_delta</code>, <code>resend_interval_seconds: 86400</code>, and Tesla's November 2026 <code>vehicle_data_cached</code> + <code>service_history</code> endpoints keeps up to <strong>23 Teslas at $0.00/month net API cost</strong>. Naive wake polling on 15 cars burns $74.34/month gross ($64.34/month net).</p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">2. Turo 72-Hour Cutoffs, SunPass Tolls, and the $15/Day FSD Extra</h2>
+      <ul>
+        <li><strong>3-Day / 72-Hour Reimbursement Cutoff:</strong> Turo hosts have 72 hours after trip end (and 3 to 4 days under tiered Max Earn / Balance plans) to submit Supercharging, idle/congestion fees, and EV recharge fees ($10 inconvenience + $20 under 20% SOC) before forfeiting recovery.</li>
+        <li><strong>Florida SunPass vs Toll-by-Plate:</strong> Turnpike and MDX transponder tolls post in 24 to 72 hours, while Toll-by-Plate video charges can take 2 to 5 weeks inside Turo's 90-day toll window.</li>
+        <li><strong>Turo FSD (Supervised) $15/Day Extra (up to $150/trip):</strong> Launched December 14, 2026 for AI4 Teslas connected via Tesla's API. Seven booked FSD trips generate up to $1,050 in extra gross revenue.</li>
+        <li><strong>Miami Q2 2027 Robotaxi Readiness:</strong> Miami is one of Tesla's 8 active Robotaxi geofenced cities (59 sq mi). Multi-car owners preparing Model Y and Cybercab units need automated battery readiness, cleaning dispatch, and service-history tracking.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">3. 2027 Tesla Fleet Automation Competitor Matrix</h2>
+      <table>
+        <thead>
+          <tr><th>Platform</th><th>10-Car / Mo</th><th>50-Car / Mo</th><th>Tesla Virtual Keys</th><th>AI Guest Concierge</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Wristcrew Autopilot</strong></td><td>$290/mo (or $499-$2,500 Sprint)</td><td>Custom / White-Label</td><td>Yes (<code>tesla.com/_ak/</code>)</td><td><strong>Yes (Live Telemetry + SMS Escalation)</strong></td></tr>
+          <tr><td>MyFleetOS</td><td>$79/mo</td><td>$249/mo</td><td>Yes</td><td>No</td></tr>
+          <tr><td>Standard Fleet</td><td>$180-$240/mo</td><td>$900-$1,200/mo</td><td>Yes</td><td>No</td></tr>
+          <tr><td>Fleester</td><td>$99.90/mo</td><td>$499.50/mo</td><td>No</td><td>No</td></tr>
+          <tr><td>1Now</td><td>$150/mo</td><td>Custom</td><td>No</td><td>No</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">Try the Free Tools Right Now (Zero Login)</h2>
+      <a class="cta" href="/tesla">Open Live 72h Turnover PDF Generator</a>
+      <a class="cta secondary" href="/guest">Try Mobile Guest Magic Link</a>
+      <a class="cta secondary" href="/dealer">Used Tesla Battery Appraisal PDF</a>
+      <a class="cta secondary" href="/services">Book 48h Setup Sprint ($499)</a>
+    </div>
+  </main>
+</body>
+</html>

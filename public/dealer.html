@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>Used Tesla Battery Health &amp; Dealership Appraisal PDF | Wristcrew</title>
+  <meta name="description" content="Instant used Tesla battery health (SoH %), remaining factory warranty, AI4/FSD eligibility, and Florida 2027 tax trade-in appraisal PDF generator for independent EV dealerships." />
+  <link rel="canonical" href="https://wristcrew.app/dealer" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0f; --surface: #101620; --surface-2: #161f2d; --surface-3: #0b1018;
+      --text: #f4f7fb; --muted: #9eb0c4; --lime: #bff84f; --lime-ink: #0a1204;
+      --amber: #f5a524; --blue: #6aa8ff; --red: #ff6b6b; --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif; background: radial-gradient(circle at 18% 0%, rgba(191, 248, 79, 0.10), transparent 46%), var(--bg); color: var(--text); line-height: 1.55; }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(18px); background: rgba(7, 10, 15, 0.86); border-bottom: 1px solid var(--border); }
+    .nav { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text); }
+    .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; }
+    .nav-links { display: flex; gap: 16px; align-items: center; font-size: 0.94rem; }
+    .nav-links a:not(.cta) { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
+    .cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 999px; background: var(--lime); color: var(--lime-ink); font-weight: 700; font-size: 0.94rem; border: 0; cursor: pointer; }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .pill { display: inline-flex; padding: 5px 12px; border-radius: 999px; background: rgba(191, 248, 79, 0.12); color: var(--lime); font-weight: 600; font-size: 0.84rem; border: 1px solid rgba(191, 248, 79, 0.28); margin-bottom: 12px; }
+    .hero { padding: 40px 0 24px; }
+    h1 { font-size: clamp(2rem, 4.6vw, 3.2rem); line-height: 1.08; letter-spacing: -0.03em; margin: 0 0 12px; max-width: 820px; }
+    h1 span { color: var(--lime); }
+    .sub { color: var(--muted); max-width: 740px; margin: 0 0 20px; }
+    .panel { background: var(--surface); border: 1px solid rgba(191, 248, 79, 0.30); border-radius: 22px; padding: 24px; margin-bottom: 36px; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: grid; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 0.83rem; color: var(--muted); font-weight: 600; }
+    .field input, .field select { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 0 12px; font: inherit; }
+    .out-box { background: var(--surface-3); border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: grid; gap: 14px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 1.1rem; font-weight: 800; margin-top: 4px; }
+    .kpi-val.lime { color: var(--lime); }
+    .kpi-val.amber { color: var(--amber); }
+    .callout { padding: 12px 14px; border-radius: 12px; background: rgba(106, 168, 255, 0.12); border: 1px solid rgba(106, 168, 255, 0.30); color: #dbe9ff; font-size: 0.9rem; }
+    .flags { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .flag { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.88rem; }
+    .flag.high { border-color: rgba(255, 107, 107, 0.45); color: #ffd0d0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    footer { border-top: 1px solid var(--border); padding: 24px 0 44px; color: var(--muted); font-size: 0.88rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; }
+    @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .nav-links a:not(.cta) { display: none; } .form-grid { grid-template-columns: 1fr; } }
+    @media print {
+      body { background: #ffffff !important; color: #111111 !important; }
+      header, footer, .hero, #dealer-form, .actions { display: none !important; }
+      .panel, .out-box, .kpi, .callout, .flag { background: #ffffff !important; color: #111111 !important; border-color: #cccccc !important; }
+      .kpi-val, .kpi-label { color: #111111 !important; }
+      .grid-2 { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/"><span class="mark">W</span> Wristcrew EV Dealer</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/tesla">Fleet Workbench</a>
+        <a href="/guest">Guest Portal</a>
+        <a href="/services">Services</a>
+        <a class="cta" href="mailto:igor+wristcrew@igorganapolsky.com?subject=999%20Used%20EV%20Dealer%20OAuth%20Appraisal%20Setup">Book $999 Dealer Setup</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="pill">Used EV Dealerships | Read-Only Tesla OAuth + Appraisal PDF</span>
+      <h1>Generate <span>Used Tesla Battery Health</span> and Appraisal PDFs in 30 Seconds.</h1>
+      <p class="sub">Verify State of Health (SoH %), remaining 8-year factory battery warranty, AI4 / Turo FSD Extra eligibility, and Florida 2027 trade-in tax credits before writing a check on a trade-in or auction unit.</p>
+      <div class="actions">
+        <a class="cta" href="/api/tesla/oauth/start">Read-Only Tesla OAuth Check</a>
+        <a class="cta secondary" href="mailto:igor+wristcrew@igorganapolsky.com?subject=999%20Used%20EV%20Dealer%20OAuth%20Appraisal%20Setup">Install White-Label Dealer Tool ($999 Setup)</a>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="appraisal-heading">
+      <span class="pill">Live API | POST /api/tesla/dealer/appraisal-report</span>
+      <h2 id="appraisal-heading" style="margin:0 0 14px;">Interactive Used Tesla Appraisal &amp; Window Sheet Generator</h2>
+      <div class="grid-2">
+        <form id="dealer-form" class="form-grid" novalidate>
+          <div class="field">
+            <label for="d-vin">VIN</label>
+            <input id="d-vin" type="text" value="7SAYGDEE4RF412088" />
+          </div>
+          <div class="field">
+            <label for="d-year">Model Year</label>
+            <input id="d-year" type="number" min="2016" max="2027" value="2024" />
+          </div>
+          <div class="field full">
+            <label for="d-trim">Model &amp; Trim</label>
+            <input id="d-trim" type="text" value="Model Y Long Range AWD" />
+          </div>
+          <div class="field">
+            <label for="d-odo">Odometer (mi)</label>
+            <input id="d-odo" type="number" min="0" value="28500" />
+          </div>
+          <div class="field">
+            <label for="d-fc">DC Fast-Charge Share (%)</label>
+            <input id="d-fc" type="number" min="0" max="100" value="34" />
+          </div>
+          <div class="field">
+            <label for="d-new-range">Factory Rated Range (mi)</label>
+            <input id="d-new-range" type="number" min="150" max="500" value="310" />
+          </div>
+          <div class="field">
+            <label for="d-cur-range">Current 100% Range (mi)</label>
+            <input id="d-cur-range" type="number" min="80" max="500" value="288" />
+          </div>
+          <div class="field">
+            <label for="d-price">Retail / Asking Price (USD)</label>
+            <input id="d-price" type="number" min="5000" step="100" value="34500" />
+          </div>
+          <div class="field">
+            <label for="d-trade">Customer Trade-In (USD)</label>
+            <input id="d-trade" type="number" min="0" step="100" value="16500" />
+          </div>
+          <div class="field full">
+            <label for="d-fsd">FSD Software Status</label>
+            <select id="d-fsd">
+              <option value="subscription_ready" selected>AI4 Subscription Ready ($99/mo + Turo FSD Extra eligible)</option>
+              <option value="purchased">Full Self-Driving Purchased Package</option>
+              <option value="none">Basic Autopilot Only</option>
+            </select>
+          </div>
+          <div class="field full">
+            <button type="submit" class="cta" id="btn-run-appraisal">Update Appraisal PDF</button>
+          </div>
+        </form>
+
+        <div class="out-box" aria-live="polite">
+          <div style="font-weight:800;font-size:1.05rem;" id="out-grade">Grade: Loading...</div>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Battery SoH</div><div class="kpi-val lime" id="out-soh">92.9%</div></div>
+            <div class="kpi"><div class="kpi-label">Degradation</div><div class="kpi-val" id="out-deg">7.1%</div></div>
+            <div class="kpi"><div class="kpi-label">Warranty Left</div><div class="kpi-val" id="out-war">91,500 mi</div></div>
+            <div class="kpi"><div class="kpi-label">FL 2027 Tax Credit</div><div class="kpi-val lime" id="out-tax">$990.00</div></div>
+          </div>
+          <div id="out-meta" class="callout">Loading Tesla hardware &amp; warranty breakdown...</div>
+          <ul id="out-flags" class="flags"></ul>
+          <div class="actions">
+            <button type="button" class="cta" id="btn-print-appraisal">Print / Save Appraisal PDF</button>
+            <a class="cta secondary" href="/tesla">Open Fleet Workbench</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div>&copy; 2027 Wristcrew | Igor Ganapolsky | Not affiliated with Tesla, Inc.</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+      <a href="/tesla">Fleet Workbench</a>
+      <a href="/guest">Guest Portal</a>
+      <a href="/services">Services</a>
+      <a href="/guide/turo-tesla-supercharger-reimbursement">2027 Fleet Guide</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </footer>
+
+  <script>
+    function fmtUsd(n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function runAppraisal() {
+      var payload = {
+        vin: document.getElementById('d-vin').value,
+        modelYear: Number(document.getElementById('d-year').value),
+        modelTrim: document.getElementById('d-trim').value,
+        odometerMi: Number(document.getElementById('d-odo').value),
+        fastChargePct: Number(document.getElementById('d-fc').value),
+        ratedRangeNewMi: Number(document.getElementById('d-new-range').value),
+        currentFullRangeMi: Number(document.getElementById('d-cur-range').value),
+        askingPriceUsd: Number(document.getElementById('d-price').value),
+        tradeInUsd: Number(document.getElementById('d-trade').value),
+        fsdPackage: document.getElementById('d-fsd').value,
+        taxYear: 2027
+      };
+      fetch('/api/tesla/dealer/appraisal-report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok) return;
+        document.getElementById('out-grade').textContent = 'Appraisal Grade: ' + d.batteryHealth.grade;
+        document.getElementById('out-soh').textContent = d.batteryHealth.estimatedSohPct + '%';
+        document.getElementById('out-deg').textContent = d.batteryHealth.degradationPct + '%';
+        document.getElementById('out-war').textContent = d.warranty.active
+          ? d.warranty.remainingMiles.toLocaleString('en-US') + ' mi / ' + d.warranty.remainingYears + ' yr'
+          : 'Expired';
+        document.getElementById('out-tax').textContent = fmtUsd(d.floridaTax.tradeTaxSavingsUsd);
+        document.getElementById('out-meta').textContent =
+          'VIN ' + d.vehicle.vin + ' (' + d.vehicle.modelYear + ' ' + d.vehicle.modelTrim + '). ' +
+          'AI4 / Turo $15/day FSD Extra eligible: ' + (d.vehicle.turoFsdExtraEligible ? 'Yes' : 'No') + '. ' +
+          'FL 2027 tax with trade: ' + fmtUsd(d.floridaTax.taxWithTradeUsd) + ' vs without trade: ' + fmtUsd(d.floridaTax.taxWithoutTradeUsd) + '.';
+        var ul = document.getElementById('out-flags');
+        ul.textContent = '';
+        if (!d.riskFlags.length) {
+          var okLi = document.createElement('li');
+          okLi.className = 'flag';
+          okLi.textContent = 'No battery or warranty risk flags detected.';
+          ul.appendChild(okLi);
+        } else {
+          d.riskFlags.forEach(function (f) {
+            var li = document.createElement('li');
+            li.className = 'flag ' + (f.severity === 'high' ? 'high' : '');
+            li.textContent = '[' + String(f.severity).toUpperCase() + '] ' + f.detail;
+            ul.appendChild(li);
+          });
+        }
+      }).catch(function () {});
+    }
+    document.getElementById('dealer-form').addEventListener('submit', function (e) { e.preventDefault(); runAppraisal(); });
+    document.getElementById('btn-print-appraisal').addEventListener('click', function () { window.print(); });
+    runAppraisal();
+  </script>
+</body>
+</html>
