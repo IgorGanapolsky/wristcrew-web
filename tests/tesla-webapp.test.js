@@ -2,9 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import vm from 'node:vm';
 import { createServer } from '../server.js';
 import {
+  buildStripeClientReferenceId,
+  FunnelAnalyticsStore,
+  sanitizeFunnelEvent,
+} from '../analytics.js';
+import {
+  buildLiveOauthAuditSummary,
   buildRideshareFleetAudit,
   buildTeslaOAuthStart,
   buildTeslaStatus,
@@ -15,7 +23,12 @@ import {
   evaluateFleetTelemetryAnomaly,
   evaluateGuestConciergeQuestion,
   evaluateTeslaCommuteEvent,
+  maskTeslaVin,
   normalizePublicKeyPem,
+  resolveTeslaOAuthReturnTo,
+  signTeslaAuditSession,
+  signTeslaOAuthState,
+  verifyTeslaAuditSession,
   verifyTeslaWebhookSignature,
 } from '../tesla-fleet.js';
 
@@ -619,47 +632,139 @@ test('GET /fleet redirects to /tesla, new fleet API routes validate input, and /
   });
 });
 
-test('GET /api/tesla/oauth/start and /api/tesla/oauth/callback enforce signed state and exchange code without leaking tokens', async () => {
+test('GET /api/tesla/oauth/start, /callback, and /audit-session enforce returnTo allowlist, zero-wake reads, and zero token leaks', async () => {
   const clientId = '363201ae-test-client-id';
   const clientSecret = `sec-${crypto.randomBytes(8).toString('hex')}`;
   const webhookSecret = makeRuntimeHmacKey();
   const fakeAccessToken = `tok-${crypto.randomBytes(8).toString('hex')}`;
+  const fakeRefreshToken = `ref-${crypto.randomBytes(8).toString('hex')}`;
+  const primaryVin = '7SAYGDEE4RF412088';
 
+  assert.deepEqual(resolveTeslaOAuthReturnTo(undefined), { ok: true, returnTo: '/tesla' });
+  assert.deepEqual(resolveTeslaOAuthReturnTo(''), { ok: true, returnTo: '/tesla' });
+  assert.deepEqual(resolveTeslaOAuthReturnTo('/tesla'), { ok: true, returnTo: '/tesla' });
+  assert.deepEqual(resolveTeslaOAuthReturnTo('/dealer'), { ok: true, returnTo: '/dealer' });
+  for (const badReturn of ['https://evil.com', '//evil.com', '//evil.com/tesla', '/admin', '/tesla?next=evil', 'javascript:alert(1)']) {
+    const check = resolveTeslaOAuthReturnTo(badReturn);
+    assert.equal(check.ok, false, `must reject ${badReturn}`);
+    assert.equal(check.error, 'invalid_return_to');
+  }
+  assert.equal(maskTeslaVin(primaryVin), '***412088');
+
+  const unitAudit = buildLiveOauthAuditSummary({
+    vehicleCheckOk: true,
+    vehicles: [{ id_s: '101', vin: primaryVin, display_name: 'Model Y MIA 1', state: 'online' }],
+    cachedVehicleData: {
+      response: {
+        charge_state: { battery_level: 79, battery_range: 227.52 },
+        vehicle_state: { odometer: 14880.4 },
+      },
+    },
+    cachedDataStatus: 'ok',
+    cachedHttpStatus: 200,
+  });
+  assert.equal(unitAudit.vehicleCount, 1);
+  assert.equal(unitAudit.primaryDisplayName, 'Model Y MIA 1');
+  assert.equal(unitAudit.maskedVin, '***412088');
+  assert.equal(unitAudit.batterySocPct, 79);
+  assert.equal(unitAudit.odometerMi, 14880.4);
+  assert.equal(unitAudit.fullRatedRangeMi, 288);
+  assert.equal(unitAudit.ai4Likely, true);
+  assert.match(unitAudit.fsdReadinessHint, /AI4.*\$15\/day/i);
+  assert.equal(unitAudit.virtualKeyPairingUrl, 'https://tesla.com/_ak/wristcrew.app');
+  assert.equal(unitAudit.wakesUsed, 0);
+  assert.equal(unitAudit.wakeCostUsd, 0);
+  assert.ok(!JSON.stringify(unitAudit).includes(primaryVin));
+
+  const vinNameAudit = buildLiveOauthAuditSummary({
+    vehicleCheckOk: true,
+    vehicles: [{ id_s: '102', vin: primaryVin, display_name: primaryVin, state: 'asleep' }],
+  });
+  assert.equal(vinNameAudit.primaryDisplayName, '***412088');
+  assert.ok(!JSON.stringify(vinNameAudit).includes(primaryVin));
+
+  const signedAuditNow = signTeslaAuditSession(unitAudit, webhookSecret, { nowMs: 1_700_000_000_000, ttlSeconds: 900 });
+  assert.equal(verifyTeslaAuditSession(signedAuditNow, webhookSecret, { nowMs: 1_700_000_100_000 }).ok, true);
+  assert.equal(verifyTeslaAuditSession(signedAuditNow, webhookSecret, { nowMs: 1_700_001_000_000 }).ok, false);
+  const stateCookieForCrossTest = signTeslaOAuthState('nonce123', webhookSecret, '/tesla');
+  assert.equal(verifyTeslaAuditSession(stateCookieForCrossTest, webhookSecret).ok, false);
+
+  const fetchedUrls = [];
   await withServer({
     teslaClientId: clientId,
     teslaClientSecret: clientSecret,
     teslaWebhookSecret: webhookSecret,
     teslaFetch: async (url) => {
-      if (String(url).includes('/oauth2/v3/token')) {
+      const target = String(url);
+      fetchedUrls.push(target);
+      if (target.includes('/oauth2/v3/token')) {
         return {
           ok: true,
           status: 200,
-          json: async () => ({ access_token: fakeAccessToken, refresh_token: 'ref-hidden', expires_in: 28800 }),
+          json: async () => ({ access_token: fakeAccessToken, refresh_token: fakeRefreshToken, expires_in: 28800 }),
         };
       }
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          response: [
-            { id_s: '101', display_name: 'Model Y MIA 1', state: 'asleep' },
-            { id_s: '102', display_name: 'Model 3 FLL 2', state: 'online' },
-          ],
-        }),
-      };
+      if (target.endsWith('/api/1/vehicles')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            response: [
+              { id_s: '101', vin: primaryVin, display_name: 'Model Y MIA 1', state: 'asleep' },
+              { id_s: '102', vin: '5YJ3E1EA8PF551234', display_name: 'Model 3 FLL 2', state: 'online' },
+            ],
+          }),
+        };
+      }
+      if (target.includes(`/api/1/vehicles/${primaryVin}/vehicle_data_cached`)) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            response: {
+              charge_state: { battery_level: 79, battery_range: 227.52 },
+              vehicle_state: { odometer: 14880 },
+            },
+          }),
+        };
+      }
+      throw new Error(`Unexpected Tesla URL called: ${target}`);
     },
   }, async (base) => {
     const status = await (await fetch(`${base}/api/tesla/status`)).json();
     assert.equal(status.readiness.oauthCallbackReady, true);
     assert.equal(status.readiness.clientSecretConfigured, true);
 
-    const startRes = await fetch(`${base}/api/tesla/oauth/start`, { redirect: 'manual' });
+    const emptySession = await (await fetch(`${base}/api/tesla/oauth/audit-session`)).json();
+    assert.deepEqual(emptySession, { ok: true, connected: false, audit: null });
+
+    for (const badTarget of ['https://evil.com', '//evil.com']) {
+      const badStart = await fetch(`${base}/api/tesla/oauth/start?returnTo=${encodeURIComponent(badTarget)}`, { redirect: 'manual' });
+      assert.equal(badStart.status, 400);
+      const badBody = await badStart.json();
+      assert.equal(badBody.ok, false);
+      assert.equal(badBody.error, 'invalid_return_to');
+    }
+
+    const startRes = await fetch(`${base}/api/tesla/oauth/start?returnTo=/tesla`, { redirect: 'manual' });
     assert.equal(startRes.status, 302);
     const loc = new URL(startRes.headers.get('location'));
     const state = loc.searchParams.get('state');
     const setCookie = startRes.headers.get('set-cookie') || '';
     assert.match(setCookie, /^wc_tesla_oauth_state=/);
+    assert.match(setCookie, /HttpOnly/i);
+    assert.match(setCookie, /SameSite=Lax/i);
     const cookiePair = setCookie.split(';')[0];
+
+    const httpsStartRes = await fetch(`${base}/api/tesla/oauth/start?returnTo=/dealer`, {
+      redirect: 'manual',
+      headers: { 'X-Forwarded-Proto': 'https' },
+    });
+    assert.equal(httpsStartRes.status, 302);
+    const httpsState = new URL(httpsStartRes.headers.get('location')).searchParams.get('state');
+    const httpsStateCookie = httpsStartRes.headers.get('set-cookie') || '';
+    assert.match(httpsStateCookie, /Secure/i);
+    const httpsCookiePair = httpsStateCookie.split(';')[0];
 
     const badStateRes = await fetch(`${base}/api/tesla/oauth/callback?code=abc&state=tampered`, {
       redirect: 'manual',
@@ -674,10 +779,200 @@ test('GET /api/tesla/oauth/start and /api/tesla/oauth/callback enforce signed st
     });
     assert.equal(okRes.status, 302);
     const okLoc = okRes.headers.get('location') || '';
-    assert.equal(okLoc, '/tesla?tesla_verified=1&vehicles=2');
-    assert.ok(!okLoc.includes(fakeAccessToken));
-    assert.ok(!okLoc.includes(clientSecret));
+    assert.equal(okLoc, '/tesla?connected=1');
+
+    const setCookies = okRes.headers.getSetCookie();
+    const auditSetCookie = setCookies.find((c) => c.startsWith('wc_tesla_audit_session=')) || '';
+    assert.ok(auditSetCookie, 'callback must set wc_tesla_audit_session cookie');
+    assert.match(auditSetCookie, /HttpOnly/i);
+    assert.match(auditSetCookie, /SameSite=Lax/i);
+    assert.match(auditSetCookie, /Max-Age=900/i);
+    assert.doesNotMatch(auditSetCookie, /Secure/i);
+
+    const auditCookiePair = auditSetCookie.split(';')[0];
+    const auditPayloadB64 = auditCookiePair.split('=')[1].split('.')[0];
+    const decodedCookieJson = Buffer.from(auditPayloadB64, 'base64url').toString('utf8');
+
+    for (const secret of [fakeAccessToken, fakeRefreshToken, clientSecret, primaryVin]) {
+      assert.ok(!okLoc.includes(secret), 'redirect must not leak secrets or full VIN');
+      assert.ok(!auditSetCookie.includes(secret), 'cookie must not leak secrets or full VIN');
+      assert.ok(!decodedCookieJson.includes(secret), 'decoded cookie must not leak secrets or full VIN');
+    }
+
+    assert.ok(fetchedUrls.some((u) => u.endsWith('/api/1/vehicles')));
+    assert.ok(fetchedUrls.some((u) => u.includes(`/api/1/vehicles/${primaryVin}/vehicle_data_cached?endpoints=charge_state;vehicle_state`)));
+    assert.ok(fetchedUrls.every((u) => !u.includes('wake_up')), 'must never call Tesla wake_up');
+
+    const sessionRes = await fetch(`${base}/api/tesla/oauth/audit-session`, {
+      headers: { Cookie: auditCookiePair },
+    });
+    assert.equal(sessionRes.status, 200);
+    assert.equal(sessionRes.headers.get('cache-control'), 'no-store');
+    const sessionJson = await sessionRes.json();
+    const sessionRaw = JSON.stringify(sessionJson);
+    for (const secret of [fakeAccessToken, fakeRefreshToken, clientSecret, primaryVin]) {
+      assert.ok(!sessionRaw.includes(secret), 'audit-session JSON must not leak secrets or full VIN');
+    }
+    assert.equal(sessionJson.ok, true);
+    assert.equal(sessionJson.connected, true);
+    assert.equal(sessionJson.audit.vehicleCount, 2);
+    assert.equal(sessionJson.audit.primaryDisplayName, 'Model Y MIA 1');
+    assert.equal(sessionJson.audit.maskedVin, '***412088');
+    assert.equal(sessionJson.audit.batterySocPct, 79);
+    assert.equal(sessionJson.audit.odometerMi, 14880);
+    assert.equal(sessionJson.audit.fullRatedRangeMi, 288);
+    assert.equal(sessionJson.audit.wakesUsed, 0);
+    assert.equal(sessionJson.audit.virtualKeyPairingUrl, 'https://tesla.com/_ak/wristcrew.app');
+
+    const tamperedSession = await (await fetch(`${base}/api/tesla/oauth/audit-session`, {
+      headers: { Cookie: `${auditCookiePair}tampered` },
+    })).json();
+    assert.deepEqual(tamperedSession, { ok: true, connected: false, audit: null });
+
+    const dealerCbRes = await fetch(`${base}/api/tesla/oauth/callback?code=valid-code&state=${encodeURIComponent(httpsState)}`, {
+      redirect: 'manual',
+      headers: { Cookie: httpsCookiePair, 'X-Forwarded-Proto': 'https' },
+    });
+    assert.equal(dealerCbRes.status, 302);
+    assert.equal(dealerCbRes.headers.get('location'), '/dealer?connected=1');
+    const dealerAuditCookie = dealerCbRes.headers.getSetCookie().find((c) => c.startsWith('wc_tesla_audit_session=')) || '';
+    assert.match(dealerAuditCookie, /HttpOnly/i);
+    assert.match(dealerAuditCookie, /Secure/i);
+    assert.match(dealerAuditCookie, /SameSite=Lax/i);
+    assert.match(dealerAuditCookie, /Max-Age=900/i);
+
+    const teslaPageHtml = await (await fetch(`${base}/tesla`)).text();
+    assert.match(teslaPageHtml, /Connect 1 Tesla Free \(Zero-Wake, 60s\)/);
+    assert.match(teslaPageHtml, /href="\/api\/tesla\/oauth\/start\?returnTo=\/tesla"/);
+    assert.match(teslaPageHtml, /Connected Zero-Wake Tesla Audit/);
+    assert.match(teslaPageHtml, /\/api\/tesla\/oauth\/audit-session/);
+    assert.match(teslaPageHtml, /https:\/\/tesla\.com\/_ak\/wristcrew\.app/);
+    for (const m of teslaPageHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      assert.doesNotThrow(() => new vm.Script(m[1], { filename: 'public/tesla.html' }));
+    }
+
+    const dealerPageHtml = await (await fetch(`${base}/dealer`)).text();
+    assert.match(dealerPageHtml, /Connect 1 Tesla Free \(Zero-Wake, 60s\)/);
+    assert.match(dealerPageHtml, /href="\/api\/tesla\/oauth\/start\?returnTo=\/dealer"/);
+    assert.match(dealerPageHtml, /Connected Zero-Wake Tesla Audit/);
+    assert.match(dealerPageHtml, /\/api\/tesla\/oauth\/audit-session/);
+    assert.match(dealerPageHtml, /https:\/\/tesla\.com\/_ak\/wristcrew\.app/);
+    assert.match(dealerPageHtml, /https:\/\/buy\.stripe\.com\/eVq3cvgH26zccSdfSH3sJ17/);
+    assert.match(dealerPageHtml, /https:\/\/buy\.stripe\.com\/bJe7sLeyU7DgaK5eOD3sJ15/);
+
+    const dealerScriptMatch = dealerPageHtml.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(dealerScriptMatch);
+    const dealerEls = new Map();
+    const makeDealerEl = (id, initial = {}) => {
+      const el = {
+        id,
+        value: initial.value ?? '',
+        textContent: '',
+        href: initial.href ?? '',
+        style: { display: initial.display ?? '' },
+        addEventListener() {},
+        appendChild() {},
+      };
+      dealerEls.set(id, el);
+      return el;
+    };
+    for (const [id, val] of [
+      ['d-vin', '7SAYGDEE4RF412088'],
+      ['d-year', '2024'],
+      ['d-trim', 'Model Y Long Range AWD'],
+      ['d-odo', '28500'],
+      ['d-fc', '34'],
+      ['d-new-range', '310'],
+      ['d-cur-range', '288'],
+      ['d-price', '34500'],
+      ['d-trade', '16500'],
+      ['d-fsd', 'subscription_ready'],
+    ]) makeDealerEl(id, { value: val });
+    for (const id of [
+      'dealer-form', 'btn-print-appraisal', 'out-grade', 'out-soh', 'out-deg', 'out-war', 'out-tax',
+      'out-meta', 'out-flags', 'dealer-oauth-banner', 'live-oauth-audit-card',
+      'audit-session-summary', 'audit-kpi-vehicles', 'audit-kpi-vin', 'audit-kpi-battery',
+      'audit-kpi-odometer', 'audit-kpi-range', 'audit-kpi-wakes', 'audit-session-fsd',
+      'audit-virtual-key-cta',
+    ]) makeDealerEl(id, { display: id === 'live-oauth-audit-card' ? 'none' : '' });
+    vm.runInNewContext(dealerScriptMatch[1], {
+      window: { location: { search: '?connected=1' }, print() {} },
+      URLSearchParams,
+      Number,
+      Math,
+      fetch: (u, opts = {}) => fetch(`${base}${u}`, {
+        ...opts,
+        headers: { ...(opts.headers || {}), Cookie: auditCookiePair },
+      }),
+      document: {
+        getElementById: (id) => dealerEls.get(id),
+        createElement: () => ({ className: '', textContent: '' }),
+      },
+    }, { filename: 'dealer-connected-harness.js' });
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(dealerEls.get('live-oauth-audit-card').style.display, 'block');
+    assert.equal(dealerEls.get('audit-kpi-vehicles').textContent, '2');
+    assert.equal(dealerEls.get('audit-kpi-vin').textContent, '***412088');
+    assert.equal(dealerEls.get('audit-kpi-battery').textContent, '79%');
+    assert.equal(dealerEls.get('audit-kpi-odometer').textContent, '14,880 mi');
+    assert.equal(dealerEls.get('audit-kpi-wakes').textContent, '0 wakes ($0.00 wake cost)');
+    assert.equal(dealerEls.get('audit-virtual-key-cta').href, 'https://tesla.com/_ak/wristcrew.app');
+    assert.equal(dealerEls.get('d-odo').value, '14880');
   });
+
+  for (const cacheErrStatus of [408, 404]) {
+    const asleepFetchedUrls = [];
+    await withServer({
+      teslaClientId: clientId,
+      teslaClientSecret: clientSecret,
+      teslaWebhookSecret: webhookSecret,
+      teslaFetch: async (url) => {
+        const target = String(url);
+        asleepFetchedUrls.push(target);
+        if (target.includes('/oauth2/v3/token')) {
+          return { ok: true, status: 200, json: async () => ({ access_token: fakeAccessToken }) };
+        }
+        if (target.endsWith('/api/1/vehicles')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              response: [{ id_s: '101', vin: primaryVin, display_name: 'Sleeping Model Y', state: 'asleep' }],
+            }),
+          };
+        }
+        if (target.includes('/vehicle_data_cached')) {
+          return { ok: false, status: cacheErrStatus, json: async () => ({ error: 'vehicle_cache_unavailable' }) };
+        }
+        throw new Error(`Unexpected Tesla URL called during ${cacheErrStatus} fallback: ${target}`);
+      },
+    }, async (base) => {
+      const startRes = await fetch(`${base}/api/tesla/oauth/start?returnTo=/dealer`, { redirect: 'manual' });
+      const state = new URL(startRes.headers.get('location')).searchParams.get('state');
+      const cookiePair = (startRes.headers.get('set-cookie') || '').split(';')[0];
+      const cbRes = await fetch(`${base}/api/tesla/oauth/callback?code=valid-code&state=${encodeURIComponent(state)}`, {
+        redirect: 'manual',
+        headers: { Cookie: cookiePair },
+      });
+      assert.equal(cbRes.status, 302);
+      assert.equal(cbRes.headers.get('location'), '/dealer?connected=1');
+      assert.ok(asleepFetchedUrls.every((u) => !u.includes('wake_up')));
+
+      const auditCookiePair = (cbRes.headers.getSetCookie().find((c) => c.startsWith('wc_tesla_audit_session=')) || '').split(';')[0];
+      const session = await (await fetch(`${base}/api/tesla/oauth/audit-session`, {
+        headers: { Cookie: auditCookiePair },
+      })).json();
+      assert.equal(session.ok, true);
+      assert.equal(session.connected, true);
+      assert.equal(session.audit.vehicleCount, 1);
+      assert.equal(session.audit.maskedVin, '***412088');
+      assert.equal(session.audit.batterySocPct, null);
+      assert.equal(session.audit.odometerMi, null);
+      assert.equal(session.audit.wakesUsed, 0);
+      assert.equal(session.audit.cachedDataStatus, 'asleep_or_unavailable');
+      assert.equal(session.audit.cachedHttpStatus, cacheErrStatus);
+    });
+  }
 
   await withServer({
     teslaClientId: clientId,
@@ -698,7 +993,14 @@ test('GET /api/tesla/oauth/start and /api/tesla/oauth/callback enforce signed st
       headers: { Cookie: cookiePair },
     });
     assert.equal(degradedRes.status, 302);
-    assert.equal(degradedRes.headers.get('location'), '/tesla?tesla_verified=1&vehicle_check=unavailable');
+    assert.equal(degradedRes.headers.get('location'), '/tesla?connected=1');
+    const auditCookiePair = (degradedRes.headers.getSetCookie().find((c) => c.startsWith('wc_tesla_audit_session=')) || '').split(';')[0];
+    const session = await (await fetch(`${base}/api/tesla/oauth/audit-session`, {
+      headers: { Cookie: auditCookiePair },
+    })).json();
+    assert.equal(session.connected, true);
+    assert.equal(session.audit.vehicleCheckOk, false);
+    assert.equal(session.audit.wakesUsed, 0);
   });
 
   await withServer({
@@ -1438,6 +1740,265 @@ test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts,
       assert.equal(confirmedDom.escEl.textContent, '');
       assert.match(confirmedDom.qaAnswerEl.textContent, /Supercharger/i);
     });
+  });
+});
+
+test('buildStripeClientReferenceId, sanitizeFunnelEvent, and FunnelAnalyticsStore enforce deterministic attribution, PII stripping, and bounded storage', () => {
+  const exact = buildStripeClientReferenceId({
+    utmSource: 'email_pvp',
+    utmCampaign: 'jan2027',
+    company: 'Joulez',
+    page: '/tesla',
+  });
+  assert.equal(exact, 'src_email_pvp__cmp_jan2027__co_joulez__pg_tesla');
+  assert.equal(exact, buildStripeClientReferenceId({
+    utmSource: 'email_pvp',
+    utmCampaign: 'jan2027',
+    company: 'Joulez',
+    page: '/tesla',
+  }));
+
+  const oversized = buildStripeClientReferenceId({
+    utmSource: 'x'.repeat(120),
+    utmCampaign: 'y'.repeat(120),
+    company: 'Acme Fleet alice@example.com (201) 555-0199 ' + 'z'.repeat(120),
+    page: '/guide/turo-tesla-supercharger-reimbursement?email=leak@test.com',
+    visitorId: 'v_' + 'a1b2c3d4'.repeat(10),
+  });
+  assert.ok(oversized.length <= 190, `length was ${oversized.length}`);
+  assert.match(oversized, /^[A-Za-z0-9_-]{1,190}$/);
+  assert.doesNotMatch(oversized, /alice|example|555|leak/i);
+
+  assert.equal(buildStripeClientReferenceId({}), 'src_direct');
+
+  const rejected = sanitizeFunnelEvent({ event: 'unknown_event' });
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.status, 400);
+
+  const syntheticApiKey = ['sk', 'live', 'fixture12345678901234'].join('_');
+  const sanitized = sanitizeFunnelEvent({
+    event: 'checkout_clicked',
+    page: '/tesla?email=secret@fleet.io',
+    utmSource: 'email_pvp',
+    utmCampaign: 'jan2027',
+    company: 'Joulez Rentals owner@joulez.io (305) 555-0144 Bearer tok_abc1234567890123',
+    fleetSize: '16-50+ Teslas',
+    market: 'MIA / FLL',
+    offer: `setup_sprint_499 ${syntheticApiKey}`,
+    visitorId: 'v_1234abcd',
+    referrerHost: 'https://t.co/redirect?token=abc',
+  });
+  assert.equal(sanitized.ok, true);
+  assert.equal(sanitized.event.highIntent, true);
+  assert.equal(sanitized.event.page, '/tesla');
+  assert.equal(sanitized.event.referrerHost, 't.co');
+  assert.equal(sanitized.event.company, 'Joulez Rentals');
+  assert.equal(sanitized.event.offer, 'setup_sprint_499');
+  assert.doesNotMatch(JSON.stringify(sanitized.event), /owner@joulez|secret@fleet|555-0144|fixture123456|tok_abc/i);
+
+  const tmpLog = path.join(os.tmpdir(), `wristcrew-funnel-test-${Date.now()}-${Math.random().toString(36).slice(2)}.jsonl`);
+  try {
+    const store = new FunnelAnalyticsStore({ maxEvents: 3, logPath: tmpLog });
+    for (let i = 0; i < 5; i += 1) {
+      store.record({ event: 'page_view', page: '/tesla', utmSource: 'email_pvp', visitorId: `v_${i}` });
+    }
+    const summary = store.getSummary();
+    assert.equal(summary.totalEvents, 3);
+    assert.equal(summary.uniqueVisitors, 3);
+    const lines = fs.readFileSync(tmpLog, 'utf8').trim().split('\n');
+    assert.equal(lines.length, 5);
+
+    const hydrated = new FunnelAnalyticsStore({ maxEvents: 3, logPath: tmpLog, hydrate: true });
+    assert.equal(hydrated.getSummary().totalEvents, 3);
+  } finally {
+    fs.rmSync(tmpLog, { force: true });
+  }
+
+  const readOnlyStore = new FunnelAnalyticsStore({ logPath: '/dev/null/cannot-create/funnel.jsonl' });
+  const rec = readOnlyStore.record({ event: 'pdf_exported', page: '/tesla', utmSource: 'direct' });
+  assert.equal(rec.ok, true);
+  assert.equal(readOnlyStore.getSummary().totalEvents, 1);
+});
+
+test('POST /api/analytics/event, GET /api/analytics/funnel, GET /attribution.js, and conversion upgrades on /tesla and /services work end-to-end', async () => {
+  await withServer({ analyticsLogPath: '' }, async (base) => {
+    const attrRes = await fetch(`${base}/attribution.js`);
+    assert.equal(attrRes.status, 200);
+    assert.match(attrRes.headers.get('content-type') || '', /application\/javascript/);
+    const attrScript = await attrRes.text();
+    assert.doesNotThrow(() => new vm.Script(attrScript, { filename: 'public/attribution.js' }));
+
+    const badEvent = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'not_allowed', page: '/tesla' }),
+    });
+    assert.equal(badEvent.status, 400);
+
+    const badJson = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid',
+    });
+    assert.equal(badJson.status, 400);
+
+    const tooBig = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'page_view', company: 'a'.repeat(9000) }),
+    });
+    assert.equal(tooBig.status, 413);
+
+    const eventsToPost = [
+      { event: 'page_view', page: '/tesla', utmSource: 'email_pvp', utmCampaign: 'jan2027', company: 'Joulez', market: 'MIA', fleetSize: '16-50+ Teslas', visitorId: 'v_joulez1' },
+      { event: 'calculator_used', page: '/tesla', utmSource: 'email_pvp', utmCampaign: 'jan2027', company: 'Joulez', market: 'MIA', fleetSize: '16-50+ Teslas', visitorId: 'v_joulez1' },
+      { event: 'pdf_exported', page: '/tesla', utmSource: 'email_pvp', utmCampaign: 'jan2027', company: 'Joulez ceo@joulez.io', market: 'MIA', fleetSize: '16-50+ Teslas', offer: 'turo_turnover_pdf', visitorId: 'v_joulez1' },
+      { event: 'checkout_clicked', page: '/tesla', utmSource: 'email_pvp', utmCampaign: 'jan2027', company: 'Joulez', market: 'MIA', fleetSize: '16-50+ Teslas', offer: 'setup_sprint_499', visitorId: 'v_joulez1' },
+      { event: 'page_view', page: '/services', utmSource: 'x_24x7', utmCampaign: 'launch', visitorId: 'v_x2' },
+      { event: 'audit_submitted', page: '/tesla', utmSource: 'x_24x7', utmCampaign: 'launch', market: 'FLL', fleetSize: '6-15 Teslas', offer: 'free_1_car_audit', visitorId: 'v_x2' },
+    ];
+
+    for (const payload of eventsToPost) {
+      const res = await fetch(`${base}/api/analytics/event`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      assert.equal(res.status, 202);
+      const body = await res.json();
+      assert.equal(body.ok, true);
+      assert.equal(typeof body.highIntent, 'boolean');
+      assert.match(body.clientReferenceId, /^[A-Za-z0-9_-]{1,190}$/);
+    }
+
+    const funnelRes = await fetch(`${base}/api/analytics/funnel`);
+    assert.equal(funnelRes.status, 200);
+    assert.equal(funnelRes.headers.get('cache-control'), 'no-store');
+    const summary = await funnelRes.json();
+    assert.equal(summary.ok, true);
+    assert.ok(summary.generatedAt);
+    assert.equal(summary.totalEvents, 6);
+    assert.equal(summary.uniqueVisitors, 2);
+    assert.equal(summary.funnelCounts.page_view, 2);
+    assert.equal(summary.funnelCounts.calculator_used, 1);
+    assert.equal(summary.funnelCounts.pdf_exported, 1);
+    assert.equal(summary.funnelCounts.checkout_clicked, 1);
+    assert.equal(summary.funnelCounts.audit_submitted, 1);
+    assert.equal(summary.conversionRates.highIntentCount, 3);
+    assert.equal(summary.conversionRates.visitToCheckoutPct, 50);
+    assert.equal(summary.bySource.email_pvp.views, 1);
+    assert.equal(summary.bySource.email_pvp.highIntent, 2);
+    assert.equal(summary.bySource.email_pvp.checkoutClicks, 1);
+    assert.equal(summary.bySource.x_24x7.views, 1);
+    assert.equal(summary.bySource.x_24x7.highIntent, 1);
+    assert.equal(summary.byCampaign.jan2027.checkoutClicks, 1);
+    assert.equal(summary.recentHighIntent.length, 3);
+    for (const item of summary.recentHighIntent) {
+      assert.deepEqual(
+        Object.keys(item).sort(),
+        ['clientReferenceId', 'company', 'event', 'fleetSize', 'market', 'offer', 'page', 'ts', 'utmCampaign', 'utmSource'],
+      );
+      assert.equal(item.visitorId, undefined);
+      assert.doesNotMatch(JSON.stringify(item), /ceo@joulez\.io/i);
+    }
+
+    const storageMap = new Map();
+    const beacons = [];
+    let clickHandler = null;
+    const stripeLink = {
+      tagName: 'A',
+      id: 'cta-fleet',
+      textContent: 'Start Fleet Autopilot ($29/car/mo)',
+      attrs: {
+        href: 'https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15?prefilled_promo_code=LAUNCH',
+        'data-offer': 'fleet_autopilot_29',
+      },
+      getAttribute(k) { return this.attrs[k] || null; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      closest(sel) { return sel === 'a[href]' ? this : null; },
+    };
+    const oauthLink = {
+      tagName: 'A',
+      id: 'connect-tesla-cta',
+      textContent: 'Connect Tesla Fleet (OAuth)',
+      attrs: { href: '/api/tesla/oauth/start', 'data-offer': 'tesla_oauth' },
+      getAttribute(k) { return this.attrs[k] || null; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      closest(sel) { return sel === 'a[href]' ? this : null; },
+    };
+    const attrWindow = {
+      location: {
+        origin: 'https://wristcrew.app',
+        hostname: 'wristcrew.app',
+        pathname: '/tesla',
+        search: '?utm_source=email_pvp&utm_medium=email&utm_campaign=jan2027&company=Joulez&fleet=15&market=MIA',
+      },
+      localStorage: {
+        getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+        setItem: (k, v) => storageMap.set(k, String(v)),
+      },
+      crypto: { randomUUID: () => '11112222-3333-4444-5555-666677778888' },
+    };
+    const attrSandbox = {
+      window: attrWindow,
+      URL,
+      URLSearchParams,
+      Date,
+      Math,
+      Blob: class MockBlob { constructor(parts) { this.textVal = parts.join(''); } },
+      navigator: {
+        sendBeacon: (url, blob) => {
+          beacons.push({ url, body: JSON.parse(blob.textVal) });
+          return true;
+        },
+      },
+      document: {
+        readyState: 'complete',
+        referrer: 'https://mail.google.com/mail/u/0/',
+        documentElement: {},
+        querySelectorAll: (sel) => (sel === 'a[href*="buy.stripe.com"]' ? [stripeLink] : []),
+        addEventListener: (ev, fn) => { if (ev === 'click') clickHandler = fn; },
+      },
+    };
+    vm.runInNewContext(attrScript, attrSandbox, { filename: 'public/attribution.js' });
+
+    const taggedUrl = new URL(stripeLink.getAttribute('href'));
+    assert.equal(taggedUrl.origin + taggedUrl.pathname, 'https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15');
+    assert.equal(taggedUrl.searchParams.get('prefilled_promo_code'), 'LAUNCH');
+    assert.equal(
+      taggedUrl.searchParams.get('client_reference_id'),
+      'src_email_pvp__cmp_jan2027__co_joulez__pg_tesla__vid_v_1111222233334444',
+    );
+    assert.equal(beacons.length, 1);
+    assert.equal(beacons[0].url, '/api/analytics/event');
+    assert.equal(beacons[0].body.event, 'page_view');
+    assert.equal(beacons[0].body.utmSource, 'email_pvp');
+    assert.equal(beacons[0].body.company, 'Joulez');
+    assert.ok(storageMap.has('wc_attr_v1'));
+
+    clickHandler({ target: stripeLink });
+    clickHandler({ target: oauthLink });
+    attrWindow.wcTrack('sunpass_matched', { offer: 'sunpass_csv_matcher' });
+    assert.deepEqual(
+      beacons.map((b) => b.body.event),
+      ['page_view', 'checkout_clicked', 'oauth_connect_clicked', 'sunpass_matched'],
+    );
+    assert.equal(beacons[1].body.offer, 'fleet_autopilot_29');
+
+    const roiGuaranteeCopy = 'Wired in 48 hours. Recover $499+ in missed charging, tolls, or software waste in 30 days or 100% refunded.';
+    for (const route of ['/tesla', '/services', '/guest', '/dealer']) {
+      const html = await (await fetch(`${base}${route}`)).text();
+      assert.match(html, /<script src="\/attribution\.js" defer><\/script>/, `${route} must load /attribution.js`);
+    }
+    for (const route of ['/tesla', '/services']) {
+      const html = await (await fetch(`${base}${route}`)).text();
+      assert.ok(html.includes(roiGuaranteeCopy), `${route} missing 48-hour ROI guarantee badge`);
+      assert.match(html, /\$499/);
+      assert.match(html, /\$29/);
+      assert.match(html, /\$1,500/);
+      assert.match(html, /https:\/\/buy\.stripe\.com\/bJe7sLeyU7DgaK5eOD3sJ15/);
+      assert.match(html, /https:\/\/buy\.stripe\.com\/eVq3cvgH26zccSdfSH3sJ17/);
+    }
   });
 });
 

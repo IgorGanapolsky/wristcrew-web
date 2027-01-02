@@ -633,6 +633,8 @@
 
       document.getElementById('rideshare-form').addEventListener('submit', function (e) {
         e.preventDefault();
+        latestAudit = null;
+        if (typeof window.wcTrack === 'function') window.wcTrack('calculator_used', { offer: 'rideshare_audit' });
         runAudit();
       });
 
@@ -640,6 +642,8 @@
         var el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('input', function () {
+          latestAudit = null;
+          document.getElementById('ach-export-status').textContent = 'Updating Friday ACH rows...';
           clearTimeout(debounceTimer);
           debounceTimer = setTimeout(runAudit, 90);
         });
@@ -647,7 +651,11 @@
 
       document.getElementById('btn-export-ach-csv').addEventListener('click', function () {
         var csv = buildCsvText();
-        if (!csv) return;
+        if (!csv) {
+          document.getElementById('ach-export-status').textContent = 'Waiting for updated Friday ACH calculation...';
+          return;
+        }
+        if (typeof window.wcTrack === 'function') window.wcTrack('pdf_exported', { offer: 'rideshare_ach_csv' });
         var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
@@ -662,7 +670,10 @@
 
       document.getElementById('btn-copy-ach-csv').addEventListener('click', function () {
         var csv = buildCsvText();
-        if (!csv) return;
+        if (!csv) {
+          document.getElementById('ach-export-status').textContent = 'Waiting for updated Friday ACH calculation...';
+          return;
+        }
         var status = document.getElementById('ach-export-status');
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(csv).then(function () {

@@ -138,7 +138,75 @@ export function verifyTeslaWebhookSignature({ secret, rawBody, signatureHeader }
   return safeEqualHex(sig, expected);
 }
 
-export function buildTeslaOAuthStart({ clientId, redirectUri = 'https://wristcrew.app/api/tesla/oauth/callback', state }) {
+export const TESLA_OAUTH_RETURN_PATHS = Object.freeze(['/tesla', '/dealer']);
+
+const TESLA_OAUTH_RETURN_PATH_SET = new Set(TESLA_OAUTH_RETURN_PATHS);
+const TESLA_VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{11,17}$/;
+const VIN_MODEL_YEAR_CODES = Object.freeze({
+  G: 2016,
+  H: 2017,
+  J: 2018,
+  K: 2019,
+  L: 2020,
+  M: 2021,
+  N: 2022,
+  P: 2023,
+  R: 2024,
+  S: 2025,
+  T: 2026,
+  V: 2027,
+  W: 2028,
+  X: 2029,
+  Y: 2030,
+});
+
+function isValidTeslaVin(raw) {
+  return TESLA_VIN_PATTERN.test(String(raw || '').trim().toUpperCase());
+}
+
+function decodeVinModelYear(rawVin) {
+  const clean = String(rawVin || '').trim().toUpperCase();
+  if (clean.length !== 17 || !TESLA_VIN_PATTERN.test(clean)) return null;
+  return VIN_MODEL_YEAR_CODES[clean[9]] ?? null;
+}
+
+export function maskTeslaVin(rawVin) {
+  const clean = String(rawVin || '').trim().toUpperCase();
+  if (clean.length < 6) return null;
+  return `***${clean.slice(-6)}`;
+}
+
+export function resolveTeslaOAuthReturnTo(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return { ok: true, returnTo: '/tesla' };
+  }
+  const candidate = String(raw).trim();
+  if (!TESLA_OAUTH_RETURN_PATH_SET.has(candidate)) {
+    return {
+      ok: false,
+      error: 'invalid_return_to',
+      allowed: [...TESLA_OAUTH_RETURN_PATHS],
+    };
+  }
+  return { ok: true, returnTo: candidate };
+}
+
+export function buildTeslaOAuthStart({
+  clientId,
+  redirectUri = 'https://wristcrew.app/api/tesla/oauth/callback',
+  state,
+  returnTo,
+}) {
+  const resolvedReturn = resolveTeslaOAuthReturnTo(returnTo);
+  if (!resolvedReturn.ok) {
+    return {
+      ok: false,
+      status: 400,
+      error: resolvedReturn.error,
+      hint: 'returnTo must be /tesla or /dealer.',
+      allowed: resolvedReturn.allowed,
+    };
+  }
   const id = String(clientId || '').trim();
   if (!id) {
     return {
@@ -161,30 +229,223 @@ export function buildTeslaOAuthStart({ clientId, redirectUri = 'https://wristcre
     ok: true,
     status: 302,
     state: nonce,
+    returnTo: resolvedReturn.returnTo,
     location: `${TESLA_AUTH_URL}?${params.toString()}`,
   };
 }
 
-export function signTeslaOAuthState(nonce, secret) {
+export function signTeslaOAuthState(nonce, secret, returnTo = '/tesla') {
   const cleanNonce = String(nonce || '').trim();
   const cleanSecret = String(secret || '').trim();
-  if (!cleanNonce || !cleanSecret) return '';
-  const mac = crypto.createHmac('sha256', cleanSecret).update(cleanNonce, 'utf8').digest('hex');
-  return `${cleanNonce}.${mac}`;
+  const resolvedReturn = resolveTeslaOAuthReturnTo(returnTo);
+  if (!cleanNonce || !cleanSecret || !resolvedReturn.ok) return '';
+  const payloadB64 = Buffer.from(
+    JSON.stringify({ n: cleanNonce, r: resolvedReturn.returnTo }),
+    'utf8',
+  ).toString('base64url');
+  const mac = crypto.createHmac('sha256', cleanSecret).update(`state:${payloadB64}`, 'utf8').digest('hex');
+  return `${payloadB64}.${mac}`;
+}
+
+export function parseTeslaOAuthStateCookie(cookieValue, secret) {
+  const cleanCookie = String(cookieValue || '').trim();
+  const cleanSecret = String(secret || '').trim();
+  if (!cleanCookie || !cleanSecret) return { ok: false, nonce: '', returnTo: '/tesla' };
+  const dotIdx = cleanCookie.indexOf('.');
+  if (dotIdx <= 0 || cleanCookie.indexOf('.', dotIdx + 1) !== -1) {
+    return { ok: false, nonce: '', returnTo: '/tesla' };
+  }
+  const payloadB64 = cleanCookie.slice(0, dotIdx);
+  const cookieMac = cleanCookie.slice(dotIdx + 1);
+  const expectedMac = crypto.createHmac('sha256', cleanSecret).update(`state:${payloadB64}`, 'utf8').digest('hex');
+  if (!safeEqualHex(cookieMac, expectedMac)) {
+    return { ok: false, nonce: '', returnTo: '/tesla' };
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    const nonce = typeof parsed?.n === 'string' ? parsed.n.trim() : '';
+    const returnTo = typeof parsed?.r === 'string' ? parsed.r.trim() : '';
+    if (!nonce || !TESLA_OAUTH_RETURN_PATH_SET.has(returnTo)) {
+      return { ok: false, nonce: '', returnTo: '/tesla' };
+    }
+    return { ok: true, nonce, returnTo };
+  } catch {
+    return { ok: false, nonce: '', returnTo: '/tesla' };
+  }
 }
 
 export function verifyTeslaOAuthState(cookieValue, queryState, secret) {
-  const cleanCookie = String(cookieValue || '').trim();
   const cleanState = String(queryState || '').trim();
+  if (!cleanState) return false;
+  const parsed = parseTeslaOAuthStateCookie(cookieValue, secret);
+  if (!parsed.ok) return false;
+  return safeEqualHex(parsed.nonce, cleanState);
+}
+
+export function buildLiveOauthAuditSummary({
+  vehicleCheckOk = true,
+  vehicles = [],
+  cachedVehicleData = null,
+  cachedDataStatus = null,
+  cachedHttpStatus = null,
+  nowIso = new Date().toISOString(),
+} = {}) {
+  const rows = Array.isArray(vehicles) ? vehicles : [];
+  const primaryRow = rows.find((v) => isValidTeslaVin(v?.vin)) || rows[0] || null;
+  const rawVin = primaryRow?.vin ? String(primaryRow.vin).trim().toUpperCase() : '';
+  const maskedVin = isValidTeslaVin(rawVin) ? maskTeslaVin(rawVin) : null;
+  const modelYear = decodeVinModelYear(rawVin);
+  const rawDisplayName = primaryRow
+    ? String(primaryRow.display_name || primaryRow.displayName || 'Tesla Vehicle').trim()
+    : null;
+  const primaryDisplayName = rawDisplayName
+    ? rawDisplayName
+      .replace(/\b[A-HJ-NPR-Z0-9]{17}\b/gi, (m) => maskTeslaVin(m) || '***')
+      .slice(0, 64)
+    : null;
+  const primaryVehicleState = primaryRow?.state
+    ? String(primaryRow.state).trim().slice(0, 32)
+    : null;
+
+  const data = cachedVehicleData?.response && typeof cachedVehicleData.response === 'object'
+    ? cachedVehicleData.response
+    : (cachedVehicleData && typeof cachedVehicleData === 'object' ? cachedVehicleData : null);
+  const chargeState = data?.charge_state && typeof data.charge_state === 'object' ? data.charge_state : {};
+  const vehicleState = data?.vehicle_state && typeof data.vehicle_state === 'object' ? data.vehicle_state : {};
+
+  const rawSoc = parseOptionalNumber(chargeState.battery_level, 0, 100);
+  const batterySocPct = rawSoc === null ? null : Math.round(rawSoc);
+  const rawOdo = parseOptionalNumber(vehicleState.odometer, 0, 2000000);
+  const odometerMi = rawOdo === null ? null : Math.round(rawOdo * 10) / 10;
+
+  let fullRatedRangeMi = parseOptionalNumber(
+    chargeState.full_rated_range ?? chargeState.rated_range_mi,
+    50,
+    700,
+  );
+  if (fullRatedRangeMi !== null) {
+    fullRatedRangeMi = Math.round(fullRatedRangeMi * 10) / 10;
+  } else if (batterySocPct !== null && batterySocPct >= 5) {
+    const currentRange = parseOptionalNumber(
+      chargeState.battery_range ?? chargeState.ideal_battery_range,
+      1,
+      700,
+    );
+    if (currentRange !== null) {
+      const extrapolated = Math.round((currentRange / (batterySocPct / 100)) * 10) / 10;
+      if (extrapolated >= 50 && extrapolated <= 700) {
+        fullRatedRangeMi = extrapolated;
+      }
+    }
+  }
+
+  let ai4Likely = null;
+  let fsdReadinessHint = 'Verify AI4 hardware in Controls > Software to unlock Turo $15/day FSD (Supervised) Extra.';
+  if (modelYear !== null && modelYear >= 2024) {
+    ai4Likely = true;
+    fsdReadinessHint = `AI4 hardware likely (${modelYear}) - eligible for Turo $15/day FSD (Supervised) Extra.`;
+  } else if (modelYear === 2023) {
+    ai4Likely = null;
+    fsdReadinessHint = '2023 build - verify AI4 hardware in Controls > Software for Turo $15/day FSD (Supervised) Extra.';
+  } else if (modelYear !== null) {
+    ai4Likely = false;
+    fsdReadinessHint = `${modelYear} build - confirm FSD computer version before listing Turo $15/day FSD Extra.`;
+  }
+
+  const resolvedCachedStatus = cachedDataStatus
+    || (batterySocPct !== null || odometerMi !== null || fullRatedRangeMi !== null
+      ? 'ok'
+      : (rows.length === 0 ? 'no_vehicle' : 'asleep_or_unavailable'));
+
+  return {
+    vehicleCheckOk: Boolean(vehicleCheckOk),
+    vehicleCount: vehicleCheckOk ? rows.length : 0,
+    primaryDisplayName,
+    primaryVehicleState,
+    maskedVin,
+    modelYear,
+    batterySocPct,
+    odometerMi,
+    fullRatedRangeMi,
+    ai4Likely,
+    fsdReadinessHint,
+    virtualKeyPairingUrl: TESLA_VIRTUAL_KEY_PAIRING_URL,
+    wakesUsed: 0,
+    wakeCostUsd: 0,
+    cachedDataStatus: String(resolvedCachedStatus).slice(0, 32),
+    cachedHttpStatus: Number.isInteger(cachedHttpStatus) ? cachedHttpStatus : null,
+    checkedAt: String(nowIso || new Date().toISOString()),
+  };
+}
+
+function pickSafeAuditSummary(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  return {
+    vehicleCheckOk: Boolean(raw.vehicleCheckOk),
+    vehicleCount: Math.max(0, Math.min(500, Math.round(Number(raw.vehicleCount) || 0))),
+    primaryDisplayName: typeof raw.primaryDisplayName === 'string' && raw.primaryDisplayName.trim()
+      ? raw.primaryDisplayName.trim().slice(0, 64)
+      : null,
+    primaryVehicleState: typeof raw.primaryVehicleState === 'string' && raw.primaryVehicleState.trim()
+      ? raw.primaryVehicleState.trim().slice(0, 32)
+      : null,
+    maskedVin: typeof raw.maskedVin === 'string' && /^\*{3}[A-HJ-NPR-Z0-9]{6}$/.test(raw.maskedVin)
+      ? raw.maskedVin
+      : null,
+    modelYear: parseOptionalNumber(raw.modelYear, 2012, 2035),
+    batterySocPct: parseOptionalNumber(raw.batterySocPct, 0, 100),
+    odometerMi: parseOptionalNumber(raw.odometerMi, 0, 2000000),
+    fullRatedRangeMi: parseOptionalNumber(raw.fullRatedRangeMi, 50, 700),
+    ai4Likely: typeof raw.ai4Likely === 'boolean' ? raw.ai4Likely : null,
+    fsdReadinessHint: typeof raw.fsdReadinessHint === 'string'
+      ? raw.fsdReadinessHint.trim().slice(0, 200)
+      : '',
+    virtualKeyPairingUrl: TESLA_VIRTUAL_KEY_PAIRING_URL,
+    wakesUsed: 0,
+    wakeCostUsd: 0,
+    cachedDataStatus: typeof raw.cachedDataStatus === 'string'
+      ? raw.cachedDataStatus.trim().slice(0, 32)
+      : 'asleep_or_unavailable',
+    cachedHttpStatus: Number.isInteger(raw.cachedHttpStatus) ? raw.cachedHttpStatus : null,
+    checkedAt: typeof raw.checkedAt === 'string' ? raw.checkedAt.slice(0, 40) : '',
+  };
+}
+
+export function signTeslaAuditSession(auditSummary, secret, { nowMs = Date.now(), ttlSeconds = 900 } = {}) {
   const cleanSecret = String(secret || '').trim();
-  if (!cleanCookie || !cleanState || !cleanSecret) return false;
+  const safeAudit = pickSafeAuditSummary(auditSummary);
+  if (!cleanSecret || !safeAudit) return '';
+  const exp = Math.floor(nowMs / 1000) + Math.max(60, Math.min(3600, Math.round(Number(ttlSeconds) || 900)));
+  const payloadB64 = Buffer.from(JSON.stringify({ exp, audit: safeAudit }), 'utf8').toString('base64url');
+  const mac = crypto.createHmac('sha256', cleanSecret).update(`audit:${payloadB64}`, 'utf8').digest('hex');
+  return `${payloadB64}.${mac}`;
+}
+
+export function verifyTeslaAuditSession(cookieValue, secret, { nowMs = Date.now() } = {}) {
+  const cleanCookie = String(cookieValue || '').trim();
+  const cleanSecret = String(secret || '').trim();
+  if (!cleanCookie || !cleanSecret) return { ok: false, audit: null };
   const dotIdx = cleanCookie.indexOf('.');
-  if (dotIdx <= 0) return false;
-  const cookieNonce = cleanCookie.slice(0, dotIdx);
+  if (dotIdx <= 0 || cleanCookie.indexOf('.', dotIdx + 1) !== -1) {
+    return { ok: false, audit: null };
+  }
+  const payloadB64 = cleanCookie.slice(0, dotIdx);
   const cookieMac = cleanCookie.slice(dotIdx + 1);
-  if (!safeEqualHex(cookieNonce, cleanState)) return false;
-  const expectedMac = crypto.createHmac('sha256', cleanSecret).update(cookieNonce, 'utf8').digest('hex');
-  return safeEqualHex(cookieMac, expectedMac);
+  const expectedMac = crypto.createHmac('sha256', cleanSecret).update(`audit:${payloadB64}`, 'utf8').digest('hex');
+  if (!safeEqualHex(cookieMac, expectedMac)) {
+    return { ok: false, audit: null };
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (typeof parsed?.exp !== 'number' || parsed.exp < Math.floor(nowMs / 1000)) {
+      return { ok: false, audit: null };
+    }
+    const safeAudit = pickSafeAuditSummary(parsed.audit);
+    if (!safeAudit) return { ok: false, audit: null };
+    return { ok: true, audit: safeAudit };
+  } catch {
+    return { ok: false, audit: null };
+  }
 }
 
 export async function exchangeTeslaOAuthCode({
@@ -239,6 +500,11 @@ export async function exchangeTeslaOAuthCode({
   let vehicleCheckOk = false;
   let vehicleCount = null;
   let vehicles = [];
+  let rawRows = [];
+  let cachedVehicleData = null;
+  let cachedDataStatus = 'asleep_or_unavailable';
+  let cachedHttpStatus = null;
+
   try {
     const vehRes = await fetchImpl(`${TESLA_FLEET_API_BASE}/api/1/vehicles`, {
       method: 'GET',
@@ -246,19 +512,53 @@ export async function exchangeTeslaOAuthCode({
     });
     if (vehRes.ok) {
       const vehJson = await vehRes.json();
-      const rows = Array.isArray(vehJson?.response) ? vehJson.response : [];
+      rawRows = Array.isArray(vehJson?.response) ? vehJson.response : [];
       vehicleCheckOk = true;
-      vehicleCount = rows.length;
-      vehicles = rows.slice(0, 50).map((v) => ({
+      vehicleCount = rawRows.length;
+      vehicles = rawRows.slice(0, 50).map((v) => ({
         id: String(v.id_s || v.id || ''),
         displayName: String(v.display_name || 'Tesla Vehicle').slice(0, 64),
         state: String(v.state || 'unknown').slice(0, 32),
       }));
+
+      const vinRow = rawRows.find((v) => isValidTeslaVin(v?.vin));
+      if (!rawRows.length) {
+        cachedDataStatus = 'no_vehicle';
+      } else if (vinRow) {
+        const primaryVin = String(vinRow.vin).trim().toUpperCase();
+        try {
+          const cachedRes = await fetchImpl(
+            `${TESLA_FLEET_API_BASE}/api/1/vehicles/${encodeURIComponent(primaryVin)}/vehicle_data_cached?endpoints=charge_state;vehicle_state`,
+            {
+              method: 'GET',
+              headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+            },
+          );
+          cachedHttpStatus = cachedRes.status;
+          if (cachedRes.ok) {
+            cachedVehicleData = await cachedRes.json();
+            cachedDataStatus = 'ok';
+          } else {
+            cachedDataStatus = 'asleep_or_unavailable';
+          }
+        } catch {
+          cachedDataStatus = 'asleep_or_unavailable';
+          cachedHttpStatus = null;
+        }
+      }
     }
   } catch {
     vehicleCheckOk = false;
     vehicleCount = null;
   }
+
+  const audit = buildLiveOauthAuditSummary({
+    vehicleCheckOk,
+    vehicles: rawRows,
+    cachedVehicleData,
+    cachedDataStatus,
+    cachedHttpStatus,
+  });
 
   return {
     ok: true,
@@ -268,6 +568,7 @@ export async function exchangeTeslaOAuthCode({
     vehicleCheckOk,
     vehicleCount,
     vehicles,
+    audit,
   };
 }
 

@@ -17,7 +17,12 @@ import {
   startChannelsCronHeartbeat,
   withRequestSpan,
 } from './sentry.js';
-import { buildEvent, optedOut, posthogSender } from './analytics.js';
+import {
+  buildEvent,
+  FunnelAnalyticsStore,
+  optedOut,
+  posthogSender,
+} from './analytics.js';
 import { bucketStore, parseSignup, rateLimiter, removeListed } from './waitlist.js';
 import { estimateMarkdownTokens, handleSiteMcpRequest } from './agent-readiness.js';
 import {
@@ -42,7 +47,10 @@ import {
   manageTeslaGuestKey,
   matchSunPassCsv,
   normalizePublicKeyPem,
+  parseTeslaOAuthStateCookie,
+  signTeslaAuditSession,
   signTeslaOAuthState,
+  verifyTeslaAuditSession,
   verifyTeslaOAuthState,
   verifyTeslaWebhookSignature,
 } from './tesla-fleet.js';
@@ -157,8 +165,23 @@ export function createServer({
   wristcrewProCheckoutUrl = process.env.WRISTCREW_PRO_CHECKOUT_URL || '',
   wristcrewConciergeCheckoutUrl = process.env.WRISTCREW_CONCIERGE_CHECKOUT_URL || '',
   wristcrewGumroadKitUrl = process.env.WRISTCREW_GUMROAD_KIT_URL || '',
+  analyticsLogPath = process.env.ANALYTICS_LOG_PATH || '/tmp/wristcrew-funnel.jsonl',
+  funnelStore = new FunnelAnalyticsStore({ logPath: analyticsLogPath }),
 } = {}) {
   const oauthStateKey = String(teslaWebhookSecret || teslaClientSecret || crypto.randomBytes(32).toString('hex'));
+  const isSecureRequest = (req) => {
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    if (proto === 'https' || Boolean(req.socket?.encrypted)) return true;
+    const rawHost = String(req.headers.host || '').trim().toLowerCase();
+    const host = rawHost.startsWith('[') ? rawHost.slice(0, rawHost.indexOf(']') + 1) : rawHost.split(':')[0];
+    return host !== 'localhost' && host !== '127.0.0.1' && host !== '[::1]';
+  };
+  const formatOAuthCookie = (req, name, value, maxAge) => {
+    const attrs = [`${name}=${value}`, 'HttpOnly'];
+    if (isSecureRequest(req)) attrs.push('Secure');
+    attrs.push('SameSite=Lax', 'Path=/api/tesla/oauth', `Max-Age=${maxAge}`);
+    return attrs.join('; ');
+  };
   const readCookie = (req, name) => {
     const raw = String(req.headers.cookie || '');
     for (const part of raw.split(';')) {
@@ -185,6 +208,7 @@ export function createServer({
   const servicesHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'services.html'), 'utf8');
   const startHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'start.html'), 'utf8');
   const manifestJson = fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8');
+  const attributionJs = fs.readFileSync(path.join(PUBLIC_DIR, 'attribution.js'), 'utf8');
   const teslaEnv = {
     TESLA_FLEET_PUBLIC_KEY_PEM: teslaPublicKeyPem,
     TESLA_CLIENT_ID: teslaClientId,
@@ -445,6 +469,72 @@ export function createServer({
       return;
     }
 
+    if (pathname === '/attribution.js' && ['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+      res.end(req.method === 'HEAD' ? '' : attributionJs);
+      return;
+    }
+
+    if (pathname === '/api/analytics/event' && req.method === 'POST') {
+      if (optedOut(req)) {
+        res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: true, skipped: 'opted_out' }));
+        return;
+      }
+      let body = null;
+      try {
+        const raw = await readBody(req, 8192);
+        body = raw ? JSON.parse(raw) : null;
+      } catch (err) {
+        if (err && err.message === 'payload_too_large') {
+          res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'close' });
+          res.end(JSON.stringify({ ok: false, error: 'payload_too_large' }));
+          return;
+        }
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      let enriched = body;
+      if (body.referrerHost === undefined && body.referrer_host === undefined && req.headers.referer) {
+        try {
+          const refHost = new URL(req.headers.referer).hostname.toLowerCase();
+          const reqHost = String(req.headers.host || '').split(':')[0].toLowerCase();
+          if (refHost && refHost !== 'wristcrew.app' && refHost !== reqHost) {
+            enriched = { ...body, referrerHost: refHost };
+          }
+        } catch {}
+      }
+      const recorded = funnelStore.record(enriched);
+      if (!recorded.ok) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: recorded.error }));
+        return;
+      }
+      res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        highIntent: recorded.event.highIntent,
+        clientReferenceId: recorded.event.clientReferenceId,
+      }));
+      return;
+    }
+
+    if (pathname === '/api/analytics/funnel' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        ...funnelStore.getSummary(),
+      }));
+      return;
+    }
+
     if (pathname === '/.well-known/appspecific/com.tesla.3p.public-key.pem') {
       const pem = normalizePublicKeyPem(teslaPublicKeyPem);
       if (!pem) {
@@ -688,28 +778,46 @@ export function createServer({
     }
 
     if (pathname === '/api/tesla/oauth/start' && req.method === 'GET') {
-      const start = buildTeslaOAuthStart({ clientId: teslaClientId });
+      const start = buildTeslaOAuthStart({
+        clientId: teslaClientId,
+        returnTo: url.searchParams.get('returnTo'),
+      });
       if (!start.ok) {
         res.writeHead(start.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify({ error: start.error, hint: start.hint }));
+        res.end(JSON.stringify({ ok: false, error: start.error, hint: start.hint }));
         return;
       }
-      const signedState = signTeslaOAuthState(start.state, oauthStateKey);
+      const signedState = signTeslaOAuthState(start.state, oauthStateKey, start.returnTo);
       res.writeHead(302, {
         Location: start.location,
         'Cache-Control': 'no-store',
-        'Set-Cookie': `wc_tesla_oauth_state=${signedState}; HttpOnly; Secure; SameSite=Lax; Path=/api/tesla/oauth; Max-Age=600`,
+        'Set-Cookie': formatOAuthCookie(req, 'wc_tesla_oauth_state', signedState, 600),
       });
       res.end();
       return;
     }
 
+    if (pathname === '/api/tesla/oauth/audit-session' && req.method === 'GET') {
+      const auditCookie = readCookie(req, 'wc_tesla_audit_session');
+      const verified = verifyTeslaAuditSession(auditCookie, oauthStateKey);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        connected: verified.ok,
+        audit: verified.ok ? verified.audit : null,
+      }));
+      return;
+    }
+
     if (pathname === '/api/tesla/oauth/callback' && req.method === 'GET') {
-      const clearStateCookie = 'wc_tesla_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/api/tesla/oauth; Max-Age=0';
+      const clearStateCookie = formatOAuthCookie(req, 'wc_tesla_oauth_state', '', 0);
+      const cookieVal = readCookie(req, 'wc_tesla_oauth_state');
+      const parsedState = parseTeslaOAuthStateCookie(cookieVal, oauthStateKey);
+      const returnTo = parsedState.ok ? parsedState.returnTo : '/tesla';
       const oauthErr = url.searchParams.get('error');
       if (oauthErr) {
         res.writeHead(302, {
-          Location: '/tesla?tesla_error=access_denied',
+          Location: `${returnTo}?tesla_error=access_denied`,
           'Cache-Control': 'no-store',
           'Set-Cookie': clearStateCookie,
         });
@@ -718,7 +826,6 @@ export function createServer({
       }
       const code = url.searchParams.get('code') || '';
       const state = url.searchParams.get('state') || '';
-      const cookieVal = readCookie(req, 'wc_tesla_oauth_state');
       if (!code || !verifyTeslaOAuthState(cookieVal, state, oauthStateKey)) {
         res.writeHead(302, {
           Location: '/tesla?tesla_error=invalid_state',
@@ -739,20 +846,21 @@ export function createServer({
           ? 'client_secret_missing'
           : 'token_exchange_failed';
         res.writeHead(302, {
-          Location: `/tesla?tesla_error=${errCode}`,
+          Location: `${returnTo}?tesla_error=${errCode}`,
           'Cache-Control': 'no-store',
           'Set-Cookie': clearStateCookie,
         });
         res.end();
         return;
       }
-      const nextQuery = result.vehicleCheckOk
-        ? `tesla_verified=1&vehicles=${result.vehicleCount}`
-        : 'tesla_verified=1&vehicle_check=unavailable';
+      const signedAudit = signTeslaAuditSession(result.audit, oauthStateKey);
+      const cookies = signedAudit
+        ? [clearStateCookie, formatOAuthCookie(req, 'wc_tesla_audit_session', signedAudit, 900)]
+        : clearStateCookie;
       res.writeHead(302, {
-        Location: `/tesla?${nextQuery}`,
+        Location: `${returnTo}?connected=1`,
         'Cache-Control': 'no-store',
-        'Set-Cookie': clearStateCookie,
+        'Set-Cookie': cookies,
       });
       res.end();
       return;
@@ -1129,7 +1237,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   removeListed(bucketStore(), process.env.WAITLIST_REMOVE)
     .then((n) => { if (n) console.log(`waitlist: removed ${n} listed entries`); })
     .catch((err) => console.error('waitlist removal failed:', err.message));
-  createServer().listen(port, '0.0.0.0', () => {
+  createServer({ funnelStore: new FunnelAnalyticsStore({ hydrate: true }) }).listen(port, '0.0.0.0', () => {
     console.log(`wristcrew-web listening on :${port} (sentry=${sentryState.enabled ? 'on' : 'off'}, release=${sentryState.release})`);
     startChannelsCronHeartbeat({
       checkFn: () => ({ ok: true }),
