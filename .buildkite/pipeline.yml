@@ -1,17 +1,24 @@
-# Buildkite CI/CD pipeline for wristcrew-web (self-hosted OrbStack / Linux / macOS agents).
+# Buildkite CI/CD pipeline for wristcrew-web (self-hosted Apple Silicon Mac agent, $0 spend).
 steps:
   - label: ":nodejs: Node 22 Install & Full Test Suite"
     key: "web-tests"
+    agents:
+      queue: "mac-local"
     command: |
       set -euo pipefail
       npm ci --no-audit --no-fund
       npm test
 
-  - label: ":globe_with_meridians: Verify Live Railway Health (wristcrew.app)"
+  - label: ":globe_with_meridians: Verify Live Railway Health & Tesla OAuth Proof (wristcrew.app)"
     key: "web-health"
     depends_on: "web-tests"
     branches: "antigravity/initial-site"
+    agents:
+      queue: "mac-local"
     command: |
       set -euo pipefail
       curl -fsS https://wristcrew.app/health
+      echo ""
+      curl -fsS https://wristcrew.app/api/tesla/status
+      echo ""
       curl -fsSI https://wristcrew.app/services | head -n 5
