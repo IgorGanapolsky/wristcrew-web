@@ -504,6 +504,7 @@
             <button type="button" class="cta secondary small" id="btn-copy-guest">Copy Guest Message</button>
             <button type="button" class="cta secondary small" id="btn-download-csv">Download CSV</button>
             <button type="button" class="cta secondary small" id="btn-print-pdf">Print / Save Turo PDF</button>
+            <button type="button" class="cta secondary small" id="btn-copy-guest-link">Copy Guest Magic Link</button>
           </div>
           <p id="packet-action-status" role="status" aria-live="polite"></p>
         </div>
@@ -1122,6 +1123,21 @@
     document.getElementById('btn-print-pdf').addEventListener('click', function () {
       window.print();
       document.getElementById('packet-action-status').textContent = 'Print dialog opened. Choose Save as PDF to upload to Turo.';
+    });
+
+    document.getElementById('btn-copy-guest-link').addEventListener('click', function () {
+      var q = new URLSearchParams({
+        vehicle: document.getElementById('tw-vehicle').value || '2025 Model Y Long Range',
+        trip: document.getElementById('tw-trip-id').value || 'TURO-MIA-8492',
+        startSoc: document.getElementById('tw-start-soc').value || '86',
+        startOdo: document.getElementById('tw-start-odo').value || '14200',
+        milesPerDay: document.getElementById('tw-included-mi').value || '200',
+      });
+      var marketVal = (document.getElementById('audit-market').value || '').trim();
+      if (marketVal) q.set('airport', marketVal);
+      var companyVal = (pageParams.get('company') || '').trim();
+      if (companyVal) q.set('company', companyVal);
+      copyText(window.location.origin + '/guest?' + q.toString(), 'Guest Magic Link');
     });
 
     var roiInputs = ['fleet-size', 'roi-trips', 'roi-leakage', 'roi-hours', 'roi-rate', 'fl-price', 'fl-fees', 'fl-trade', 'fl-third-party', 'fl-tax-year'];

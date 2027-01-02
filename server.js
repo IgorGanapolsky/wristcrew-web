@@ -165,10 +165,11 @@ export function createServer({
   const count = (req, url, event) => {
     if (posthogKey && !optedOut(req)) track(buildEvent(req, url, event));
   };
-  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/app', '/services', '/start']);
+  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/guest', '/app', '/services', '/start']);
   const TAPS = { '/e/waitlist': 'waitlist_click', '/e/mac': 'mac_contact_click', '/e/tesla': 'tesla_click', '/e/webapp': 'webapp_click', '/e/services': 'services_click', '/e/start': 'start_quiz_click' };
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const teslaHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'tesla.html'), 'utf8');
+  const guestHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guest.html'), 'utf8');
   const appHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'app.html'), 'utf8');
   const servicesHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'services.html'), 'utf8');
   const startHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'start.html'), 'utf8');
@@ -394,6 +395,12 @@ export function createServer({
     if (pathname === '/tesla' || pathname === '/tesla/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(teslaHtml);
+      return;
+    }
+
+    if (pathname === '/guest' || pathname === '/guest/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(guestHtml);
       return;
     }
 
