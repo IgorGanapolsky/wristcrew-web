@@ -144,6 +144,33 @@
     }
     .proof-item strong { display: block; font-size: 1.15rem; color: var(--text); margin-bottom: 4px; }
     .proof-item span { color: var(--muted); font-size: 0.88rem; }
+    .roi-guarantee-badge {
+      display: inline-flex; align-items: center; gap: 10px; margin: 0 0 20px; padding: 12px 16px;
+      border-radius: 14px; background: rgba(191, 248, 79, 0.12); border: 1px solid rgba(191, 248, 79, 0.42);
+      color: #e9ffbe; font-size: 0.94rem; font-weight: 600; max-width: 820px;
+    }
+    .roi-guarantee-badge strong { color: var(--lime); }
+    .offer-ladder {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;
+      margin: 22px 0 8px;
+    }
+    .ladder-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+    }
+    .ladder-card.featured { border-color: rgba(191, 248, 79, 0.55); box-shadow: 0 12px 34px rgba(191, 248, 79, 0.08); }
+    .ladder-price { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; color: var(--text); margin: 4px 0 6px; }
+    .ladder-price span { font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+    .ladder-card p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+    .sunpass-box {
+      margin-top: 16px; background: var(--surface-3); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 16px;
+    }
+    .sunpass-box summary { cursor: pointer; font-weight: 700; color: var(--lime); font-size: 0.92rem; }
+    .sunpass-box textarea {
+      width: 100%; min-height: 82px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem;
+    }
     .section { margin: 34px 0 46px; }
     .panel {
       background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 26px;
@@ -275,7 +302,7 @@
     }
     @media print {
       body { background: #ffffff !important; color: #111111 !important; }
-      header, footer, .hero, #fleet-ops, #fleet-audit, #fleet-faq, #tesla-access, section:not(#turnover-workbench), #turnover-workbench .grid, #turnover-workbench .preset-bar, #turnover-form, #turnover-workbench .actions, #packet-action-status { display: none !important; }
+      header, footer, .hero, #offer-ladder, .roi-guarantee-badge, .sunpass-box, #fleet-ops, #fleet-audit, #fleet-faq, #tesla-access, section:not(#turnover-workbench), #turnover-workbench .grid, #turnover-workbench .preset-bar, #turnover-form, #turnover-workbench .actions, #packet-action-status { display: none !important; }
       #turnover-workbench { border: 0 !important; background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
       .workbench-grid { display: block !important; }
       .output-box, .kpi, .meta-strip, pre.code-out, .anomaly-item { background: #ffffff !important; color: #111111 !important; border-color: #cccccc !important; }
@@ -283,6 +310,7 @@
       #turnover-workbench::after { content: "Generated via Wristcrew Tesla Fleet Workbench (https://wristcrew.app/tesla) - Verify final Turo reimbursement rates before submitting within 72 hours."; display: block; margin-top: 16px; font-size: 11px; color: #444444; }
     }
   </style>
+  <script src="/attribution.js" defer></script>
 </head>
 <body>
   <header>
@@ -294,24 +322,56 @@
         <a href="/guest">Guest Portal</a>
         <a href="/dealer">EV Dealer</a>
         <a href="/services">Services</a>
-        <a class="cta small" id="nav-pilot-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot</a>
+        <a class="cta small" id="nav-pilot-cta" data-offer="fleet_autopilot_29" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot</a>
       </nav>
     </div>
   </header>
 
   <main class="wrap">
     <section class="hero">
-      <span class="pill">Tesla Fleet &amp; Turo Host SaaS | $29/car/mo | $499 48h Setup Sprint</span>
-      <h1>Automate <span>Tesla fleet turnovers</span>, guest keys, and Turo claims.</h1>
-      <p class="sub">Wristcrew connects to the official Tesla Fleet API to schedule guest virtual key revocation, itemize Supercharging, toll, and low-battery reimbursements, and monitor tire and battery health without waking sleeping cars.</p>
+      <span class="pill">Tesla Fleet &amp; Turo Host SaaS | $499 Setup Sprint | $29/car/mo | $1,500 White-Label</span>
+      <h1>Recover <span>$1,260+/mo</span> in Tesla Turo claims and wake fees.</h1>
+      <p class="sub">Wristcrew connects to the official Tesla Fleet API to revoke guest virtual keys on time, generate 72-hour Supercharging, SunPass toll, idle fee, and EV recharge PDF packets, and stream tire and battery telemetry without waking sleeping cars.</p>
+      <div class="roi-guarantee-badge" role="note">
+        <span><strong>48-Hour ROI Guarantee:</strong> Wired in 48 hours. Recover $499+ in missed charging, tolls, or software waste in 30 days or 100% refunded.</span>
+      </div>
       <div class="actions">
-        <a class="cta" id="checkout-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo)</a>
-        <a class="cta secondary" id="setup-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
-        <a class="cta secondary" id="connect-tesla-cta" href="/api/tesla/oauth/start">Connect Tesla Fleet (OAuth)</a>
+        <a class="cta" id="checkout-cta" data-offer="fleet_autopilot_29" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Autopilot ($29/car/mo)</a>
+        <a class="cta secondary" id="setup-sprint-cta" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        <a class="cta secondary" id="connect-tesla-cta" data-offer="tesla_oauth" href="/api/tesla/oauth/start">Connect Tesla Fleet (OAuth)</a>
         <a class="cta secondary" href="#turnover-workbench">Try Live Turnover Generator</a>
       </div>
       <div id="pvp-fleet-banner" class="tax-callout" style="display:none;margin-top:16px;" role="status" aria-live="polite"></div>
       <div id="tesla-oauth-banner" class="tax-callout" style="display:none;margin-top:16px;" role="status" aria-live="polite"></div>
+      <div id="offer-ladder" class="offer-ladder" aria-label="3-path fleet offer ladder">
+        <article class="ladder-card">
+          <div>
+            <span class="tag amber">Path 1 | Turnkey Setup</span>
+            <h3>48h Setup Sprint</h3>
+            <div class="ladder-price">$499 <span>one-time</span></div>
+            <p>EC P-256 domain key, OAuth 2.0, HMAC webhooks, co-host read-only bridge, and Turo templates wired in 48 hours or 100% refunded.</p>
+          </div>
+          <a class="cta secondary small" id="ladder-sprint-cta" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        </article>
+        <article class="ladder-card featured">
+          <div>
+            <span class="tag live">Path 2 | Ongoing Automation</span>
+            <h3>Fleet Autopilot</h3>
+            <div class="ladder-price">$29 <span>/ car / mo</span></div>
+            <p>Automated guest virtual keys, 72-hour reimbursement PDFs, and zero-wake telemetry for 3 to 50+ Teslas. Zero long-term contracts.</p>
+          </div>
+          <a class="cta small" id="ladder-fleet-cta" data-offer="fleet_autopilot_29" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Autopilot ($29/car/mo)</a>
+        </article>
+        <article class="ladder-card">
+          <div>
+            <span class="tag blue">Path 3 | Direct Revenue Engine</span>
+            <h3>White-Label Direct Booking + SunPass</h3>
+            <div class="ladder-price">$1,500 <span>one-time</span></div>
+            <p>Branded direct booking site, automated SunPass CSV toll matching, and 24/7 AI guest concierge for 10 to 50+ car operators.</p>
+          </div>
+          <a class="cta secondary small" id="ladder-whitelabel-cta" data-offer="white_label_1500" href="mailto:igor+wristcrew@igorganapolsky.com?subject=1500%20White-Label%20Direct%20Booking%20%2B%20SunPass%20Deployment">Book White-Label Engine ($1,500)</a>
+        </article>
+      </div>
       <div class="proof-strip" aria-label="Fleet operating metrics">
         <div class="proof-item">
           <strong>150k signals/$1 vs $0.02/wake</strong>
@@ -438,6 +498,31 @@
           </div>
           <div class="field full">
             <button type="submit" class="cta" id="btn-generate-packet">Generate Turnover Packet</button>
+          </div>
+          <div class="field full">
+            <details class="sunpass-box" id="sunpass-matcher">
+              <summary>Auto-Match Florida SunPass / MDX CSV Tolls (POST /api/tesla/fleet/match-sunpass)</summary>
+              <div class="form-grid" style="margin-top:12px;">
+                <div class="field">
+                  <label for="sp-identifier">Plate or Transponder ID</label>
+                  <input id="sp-identifier" type="text" value="FL-EV991" />
+                </div>
+                <div class="field">
+                  <label for="sp-start">Trip start (UTC ISO)</label>
+                  <input id="sp-start" type="text" value="2027-01-01T12:00:00Z" />
+                </div>
+                <div class="field full">
+                  <label for="sp-csv">SunPass CSV rows</label>
+                  <textarea id="sp-csv">Transponder/Plate,Transaction Date/Time,Plaza/Location,Amount
+FL-EV991,2027-01-01T14:20:00Z,FL Turnpike Sawgrass,$3.45
+FL-EV991,2027-01-02T11:05:00Z,MDX SR-836 Airport Expy,$2.75</textarea>
+                </div>
+                <div class="field full">
+                  <button type="button" class="cta secondary small" id="btn-match-sunpass">Match SunPass Tolls Into Claim</button>
+                  <span id="sp-status" style="margin-left:10px;font-size:0.84rem;color:var(--lime);" role="status" aria-live="polite"></span>
+                </div>
+              </div>
+            </details>
           </div>
         </form>
 
@@ -637,8 +722,8 @@
           </div>
 
           <div class="actions">
-            <a class="cta" id="dynamic-pilot-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start 10-Car Pilot ($290/mo)</a>
-            <a class="cta secondary" id="roi-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+            <a class="cta" id="dynamic-pilot-cta" data-offer="fleet_autopilot_29" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start 10-Car Pilot ($290/mo)</a>
+            <a class="cta secondary" id="roi-sprint-cta" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
           </div>
         </div>
       </div>
@@ -939,17 +1024,18 @@
 
     function applyCheckoutUrls(fleetUrl, sprintUrl) {
       if (fleetUrl) {
-        ['checkout-cta', 'dynamic-pilot-cta', 'nav-pilot-cta'].forEach(function (id) {
+        ['checkout-cta', 'dynamic-pilot-cta', 'nav-pilot-cta', 'ladder-fleet-cta'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el) el.href = fleetUrl;
         });
       }
       if (sprintUrl) {
-        ['setup-sprint-cta', 'roi-sprint-cta'].forEach(function (id) {
+        ['setup-sprint-cta', 'roi-sprint-cta', 'ladder-sprint-cta'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el) el.href = sprintUrl;
         });
       }
+      if (typeof window.wcTagStripeLinks === 'function') window.wcTagStripeLinks();
     }
 
     fetch('/api/offers').then(function (r) { return r.json(); }).then(function (data) {
@@ -1112,14 +1198,49 @@
         document.querySelectorAll('.preset-btn').forEach(function (b) { b.classList.remove('active'); });
         btn.classList.add('active');
         fillTurnoverForm(PRESETS[key]);
+        if (typeof window.wcTrack === 'function') window.wcTrack('calculator_used', { offer: 'turnover_preset_' + key });
         runTurnoverPacket();
       });
     });
 
     document.getElementById('turnover-form').addEventListener('submit', function (e) {
       e.preventDefault();
+      if (typeof window.wcTrack === 'function') window.wcTrack('calculator_used', { offer: 'turnover_workbench' });
       runTurnoverPacket();
     });
+
+    var sunpassBtn = document.getElementById('btn-match-sunpass');
+    if (sunpassBtn) {
+      sunpassBtn.addEventListener('click', function () {
+        var spStatus = document.getElementById('sp-status');
+        var tripEndIso = readReturnIso() || '2027-01-02T18:00:00.000Z';
+        spStatus.textContent = 'Matching SunPass rows...';
+        fetch('/api/tesla/fleet/match-sunpass', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            identifier: (document.getElementById('sp-identifier').value || '').trim(),
+            tripStartIso: (document.getElementById('sp-start').value || '').trim(),
+            tripEndIso: tripEndIso,
+            csvText: document.getElementById('sp-csv').value || ''
+          })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data || !data.ok) {
+              spStatus.textContent = 'Could not match CSV rows. Check header format and trip window.';
+              return;
+            }
+            document.getElementById('tw-tolls').value = Number(data.totalReimbursementUsd || 0).toFixed(2);
+            spStatus.textContent = 'Matched ' + data.tollCount + ' tolls (' + fmtUsd(data.totalReimbursementUsd) + ').';
+            if (typeof window.wcTrack === 'function') window.wcTrack('sunpass_matched', { offer: 'sunpass_csv_matcher' });
+            runTurnoverPacket();
+          })
+          .catch(function () {
+            spStatus.textContent = 'SunPass matcher unavailable right now.';
+          });
+      });
+    }
 
     function copyText(text, label) {
       var status = document.getElementById('packet-action-status');
@@ -1158,6 +1279,7 @@
     });
 
     document.getElementById('btn-print-pdf').addEventListener('click', function () {
+      if (typeof window.wcTrack === 'function') window.wcTrack('pdf_exported', { offer: 'turo_turnover_pdf' });
       window.print();
       document.getElementById('packet-action-status').textContent = 'Print dialog opened. Choose Save as PDF to upload to Turo.';
     });
@@ -1247,12 +1369,18 @@
         });
     }
 
+    var roiTracked = false;
     roiInputs.forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
       var evt = el.tagName === 'SELECT' ? 'change' : 'input';
       el.addEventListener(evt, function () {
-        if (id === 'fleet-size') updateDynamicPilotLabel(Number(el.value || 10));
+        var fleetCount = Number(document.getElementById('fleet-size').value || 10);
+        if (id === 'fleet-size') updateDynamicPilotLabel(fleetCount);
+        if (!roiTracked && typeof window.wcTrack === 'function') {
+          roiTracked = true;
+          window.wcTrack('calculator_used', { offer: 'expansion_roi', fleetSize: String(fleetCount) });
+        }
         clearTimeout(roiTimer);
         roiTimer = setTimeout(runExpansionRoi, 90);
       });
@@ -1386,6 +1514,13 @@
           })
           .then(function (result) {
             if (result.ok && result.body && result.body.ok) {
+              if (typeof window.wcTrack === 'function') {
+                window.wcTrack('audit_submitted', {
+                  fleetSize: fleetSize,
+                  market: market,
+                  offer: 'free_1_car_audit'
+                });
+              }
               auditStatus.textContent = 'Audit request received for ' + email + ' (' + fleetSize + ', ' + market + ', focus: ' + bottleneck + '). Expect your 1-car breakdown within 24 hours, or click Send Audit Details by Email to attach a sample VIN now.';
             } else {
               auditStatus.textContent = (result.body && result.body.message) || 'Could not save right now. Use Send Audit Details by Email to send your fleet info directly.';

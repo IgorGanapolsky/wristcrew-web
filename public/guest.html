@@ -96,6 +96,7 @@
     footer { margin-top: 24px; color: var(--muted); font-size: 0.84rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
     @media (max-width: 540px) { .fields { grid-template-columns: 1fr; } }
   </style>
+  <script src="/attribution.js" defer></script>
 </head>
 <body>
   <main class="wrap">
@@ -347,6 +348,13 @@
       document.querySelectorAll('.qa-btn').forEach(function (b) {
         b.classList.remove('active');
       });
+      if (typeof window.wcTrack === 'function') {
+        window.wcTrack('concierge_asked', {
+          market: airportZone,
+          company: fleetCompany,
+          offer: 'guest_concierge'
+        });
+      }
       fetch('/api/tesla/guest/concierge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
