@@ -57,7 +57,7 @@
     @media (max-width: 600px) { .nav-links a:not(.cta) { display: none; } .form-grid { grid-template-columns: 1fr; } }
     @media print {
       body { background: #ffffff !important; color: #111111 !important; }
-      header, footer, .hero, #dealer-form, .actions { display: none !important; }
+      header, footer, .hero, #dealer-form, #dealer-oauth-banner, .actions { display: none !important; }
       .panel, .out-box, .kpi, .callout, .flag { background: #ffffff !important; color: #111111 !important; border-color: #cccccc !important; }
       .kpi-val, .kpi-label { color: #111111 !important; }
       .grid-2 { display: block !important; }
@@ -83,8 +83,29 @@
       <h1>Generate <span>Used Tesla Battery Health</span> and Appraisal PDFs in 30 Seconds.</h1>
       <p class="sub">Verify State of Health (SoH %), remaining 8-year factory battery warranty, AI4 / Turo FSD Extra eligibility, and Florida 2027 trade-in tax credits before writing a check on a trade-in or auction unit.</p>
       <div class="actions">
-        <a class="cta" href="/api/tesla/oauth/start">Read-Only Tesla OAuth Check</a>
+        <a class="cta" id="connect-tesla-cta" href="/api/tesla/oauth/start?returnTo=/dealer">Connect 1 Tesla Free (Zero-Wake, 60s)</a>
         <a class="cta secondary" href="mailto:igor+wristcrew@igorganapolsky.com?subject=999%20Used%20EV%20Dealer%20OAuth%20Appraisal%20Setup">Install White-Label Dealer Tool ($999 Setup)</a>
+      </div>
+      <div id="dealer-oauth-banner" class="callout" style="display:none;margin-top:16px;" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="live-oauth-audit-card" class="panel" style="display:none;" aria-live="polite">
+      <span class="pill">Live OAuth Audit | 0 Wakes ($0.00 Wake Cost)</span>
+      <h2 style="margin:0 0 8px;">Connected Zero-Wake Tesla Audit</h2>
+      <p id="audit-session-summary" style="margin:0 0 14px;color:var(--muted);"></p>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">Vehicles</div><div class="kpi-val lime" id="audit-kpi-vehicles">-</div></div>
+        <div class="kpi"><div class="kpi-label">Masked VIN</div><div class="kpi-val" id="audit-kpi-vin">-</div></div>
+        <div class="kpi"><div class="kpi-label">Battery %</div><div class="kpi-val lime" id="audit-kpi-battery">-</div></div>
+        <div class="kpi"><div class="kpi-label">Odometer</div><div class="kpi-val" id="audit-kpi-odometer">-</div></div>
+        <div class="kpi"><div class="kpi-label">Full Rated Range</div><div class="kpi-val" id="audit-kpi-range">-</div></div>
+        <div class="kpi"><div class="kpi-label">Wake Cost</div><div class="kpi-val lime" id="audit-kpi-wakes">0 wakes ($0.00 wake cost)</div></div>
+      </div>
+      <div id="audit-session-fsd" class="callout" style="margin-top:14px;"></div>
+      <div class="actions" style="margin-top:16px;">
+        <a class="cta" id="audit-virtual-key-cta" href="https://tesla.com/_ak/wristcrew.app" target="_blank" rel="noopener">Pair Virtual Key (1-Click)</a>
+        <a class="cta secondary" id="audit-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        <a class="cta secondary" id="audit-pilot-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo)</a>
       </div>
     </section>
 
@@ -222,6 +243,72 @@
         }
       }).catch(function () {});
     }
+    function renderDealerOauthAudit(audit) {
+      var card = document.getElementById('live-oauth-audit-card');
+      if (!card || !audit) return;
+      var vehLabel = audit.primaryDisplayName || 'Connected Tesla Fleet';
+      var cachedNote = audit.cachedDataStatus === 'ok'
+        ? 'Pulled from Tesla cached telemetry with zero vehicle wakes.'
+        : (audit.cachedDataStatus === 'no_vehicle'
+          ? 'OAuth scopes verified. No vehicles found on this Tesla account yet.'
+          : (audit.vehicleCheckOk
+            ? 'Vehicle is asleep or cached snapshot unavailable (' + (audit.cachedHttpStatus || 'no cache') + '). Wristcrew did not wake your car.'
+            : 'OAuth scopes verified. Vehicle list unavailable right now.'));
+      var emptyMetric = audit.cachedDataStatus === 'no_vehicle' ? 'No vehicle' : 'Asleep (0 wakes)';
+      document.getElementById('audit-session-summary').textContent = vehLabel + (audit.primaryVehicleState ? ' (' + audit.primaryVehicleState + ')' : '') + '. ' + cachedNote;
+      document.getElementById('audit-kpi-vehicles').textContent = String(audit.vehicleCount || 0);
+      document.getElementById('audit-kpi-vin').textContent = audit.maskedVin || 'Not returned';
+      document.getElementById('audit-kpi-battery').textContent = audit.batterySocPct !== null && audit.batterySocPct !== undefined ? audit.batterySocPct + '%' : emptyMetric;
+      document.getElementById('audit-kpi-odometer').textContent = audit.odometerMi !== null && audit.odometerMi !== undefined ? Number(audit.odometerMi).toLocaleString('en-US') + ' mi' : emptyMetric;
+      document.getElementById('audit-kpi-range').textContent = audit.fullRatedRangeMi !== null && audit.fullRatedRangeMi !== undefined ? audit.fullRatedRangeMi + ' mi' : emptyMetric;
+      document.getElementById('audit-kpi-wakes').textContent = (audit.wakesUsed || 0) + ' wakes ($0.00 wake cost)';
+      document.getElementById('audit-session-fsd').textContent = (audit.fsdReadinessHint || '') + ' Zero OAuth tokens stored.';
+      var keyLink = document.getElementById('audit-virtual-key-cta');
+      if (keyLink && typeof audit.virtualKeyPairingUrl === 'string' && audit.virtualKeyPairingUrl.indexOf('https://tesla.com/') === 0) {
+        keyLink.href = audit.virtualKeyPairingUrl;
+      }
+      card.style.display = 'block';
+      var updated = false;
+      if (audit.modelYear >= 2016 && audit.modelYear <= 2027) {
+        document.getElementById('d-year').value = String(audit.modelYear);
+        updated = true;
+      }
+      if (audit.odometerMi !== null && audit.odometerMi !== undefined && audit.odometerMi >= 0) {
+        document.getElementById('d-odo').value = String(Math.round(audit.odometerMi));
+        updated = true;
+      }
+      if (audit.fullRatedRangeMi !== null && audit.fullRatedRangeMi !== undefined && audit.fullRatedRangeMi >= 80 && audit.fullRatedRangeMi <= 500) {
+        document.getElementById('d-cur-range').value = String(Math.round(audit.fullRatedRangeMi));
+        updated = true;
+      }
+      if (updated) runAppraisal();
+    }
+
+    var dealerParams = new URLSearchParams(window.location.search);
+    var dealerBanner = document.getElementById('dealer-oauth-banner');
+    if (dealerParams.get('connected') === '1') {
+      fetch('/api/tesla/oauth/audit-session', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data && data.ok && data.connected && data.audit) {
+            renderDealerOauthAudit(data.audit);
+          } else if (dealerBanner) {
+            dealerBanner.textContent = 'Your 15-minute Tesla zero-wake audit session expired. Click Connect 1 Tesla Free (Zero-Wake, 60s) to run a fresh check.';
+            dealerBanner.style.display = 'block';
+          }
+        })
+        .catch(function () {});
+    } else if (dealerBanner && dealerParams.get('tesla_error')) {
+      var dealerErrMap = {
+        access_denied: 'Tesla authorization was cancelled before granting Fleet API scopes.',
+        invalid_state: 'Tesla OAuth verification expired. Click Connect 1 Tesla Free (Zero-Wake, 60s) to try again.',
+        client_secret_missing: 'Tesla Fleet OAuth callback is live. Finish pairing by setting TESLA_CLIENT_SECRET in Railway variables.',
+        token_exchange_failed: 'Tesla token exchange did not complete. Verify redirect URI and try again.'
+      };
+      dealerBanner.textContent = dealerErrMap[dealerParams.get('tesla_error')] || 'Tesla Fleet OAuth did not complete. Try connecting again.';
+      dealerBanner.style.display = 'block';
+    }
+
     document.getElementById('dealer-form').addEventListener('submit', function (e) { e.preventDefault(); runAppraisal(); });
     document.getElementById('btn-print-appraisal').addEventListener('click', function () { window.print(); });
     runAppraisal();
