@@ -20,6 +20,7 @@ import {
 import {
   buildEvent,
   FunnelAnalyticsStore,
+  isBotUserAgent,
   optedOut,
   posthogSender,
 } from './analytics.js';
@@ -196,7 +197,7 @@ export function createServer({
   const count = (req, url, event) => {
     if (posthogKey && !optedOut(req)) track(buildEvent(req, url, event));
   };
-  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/guest', '/dealer', '/rideshare', '/guide/turo-tesla-supercharger-reimbursement', '/app', '/services', '/start']);
+  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/guest', '/dealer', '/rideshare', '/guide/turo-tesla-supercharger-reimbursement', '/guide/turo-fsd-supervised-extra-setup', '/app', '/services', '/start']);
   const TAPS = { '/e/waitlist': 'waitlist_click', '/e/mac': 'mac_contact_click', '/e/tesla': 'tesla_click', '/e/webapp': 'webapp_click', '/e/services': 'services_click', '/e/start': 'start_quiz_click' };
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const teslaHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'tesla.html'), 'utf8');
@@ -204,6 +205,7 @@ export function createServer({
   const dealerHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'dealer.html'), 'utf8');
   const rideshareHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'rideshare.html'), 'utf8');
   const guideTuroHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guide-turo-supercharger.html'), 'utf8');
+  const guideFsdHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guide-turo-fsd-extra.html'), 'utf8');
   const appHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'app.html'), 'utf8');
   const servicesHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'services.html'), 'utf8');
   const startHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'start.html'), 'utf8');
@@ -457,6 +459,12 @@ export function createServer({
       return;
     }
 
+    if (pathname === '/guide/turo-fsd-supervised-extra-setup' || pathname === '/guide/turo-fsd-supervised-extra-setup/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(guideFsdHtml);
+      return;
+    }
+
     if (pathname === '/fleet' || pathname === '/fleet/') {
       res.writeHead(302, { Location: '/tesla' });
       res.end();
@@ -479,6 +487,11 @@ export function createServer({
       if (optedOut(req)) {
         res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify({ ok: true, skipped: 'opted_out' }));
+        return;
+      }
+      if (isBotUserAgent(req)) {
+        res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: true, skipped: 'automated' }));
         return;
       }
       let body = null;

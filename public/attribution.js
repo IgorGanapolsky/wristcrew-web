@@ -2,11 +2,24 @@
   var STORAGE_KEY = 'wc_attr_v1';
   var ENDPOINT = '/api/analytics/event';
 
+  var BOT_UA_RE = /bot|crawl|spider|epochal|slurp|yandex|duckduck|bytespider|ahrefs|semrush|mj12|petalbot|headless|phantom|playwright|puppeteer|curl|wget|python|preview|facebookexternalhit|slackbot|discordbot|linkedinbot|telegrambot|whatsapp/i;
+
   function isOptedOut() {
     try {
       var nav = typeof navigator !== 'undefined' ? navigator : null;
       if (nav && (nav.doNotTrack === '1' || nav.globalPrivacyControl === true)) return true;
       if (typeof window !== 'undefined' && window.doNotTrack === '1') return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function isAutomatedClient() {
+    try {
+      var nav = typeof navigator !== 'undefined' ? navigator : null;
+      if (!nav) return false;
+      if (nav.webdriver === true) return true;
+      var ua = String(nav.userAgent || '');
+      if (ua && BOT_UA_RE.test(ua)) return true;
     } catch (e) {}
     return false;
   }
@@ -128,10 +141,12 @@
     return state;
   }
 
-  var optedOut = isOptedOut();
+  var optedOut = isOptedOut() || isAutomatedClient();
   if (optedOut) {
     window.wcTrack = function () {};
-    window.wcAttribution = function () { return { utmSource: 'direct', page: currentPagePath() }; };
+    window.wcTagStripeLinks = function () {};
+    window.wcGetAttribution = function () { return { utmSource: 'direct', page: currentPagePath() }; };
+    window.wcBuildClientReferenceId = buildClientReferenceId;
     return;
   }
 

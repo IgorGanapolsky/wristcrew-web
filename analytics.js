@@ -1,8 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
-const BOT = /bot|crawl|spider|preview|curl|wget|python|headless|monitor|uptime|fetch|http-client|claude|chatgpt|perplexity/i;
+const BOT = /bot|crawl|spider|epochal|slurp|yandex|duckduck|bytespider|ahrefs|semrush|mj12|petalbot|preview|curl|wget|python|headless|phantom|playwright|puppeteer|monitor|uptime|fetch|http-client|claude|chatgpt|perplexity|facebookexternalhit|slackbot|discordbot|linkedinbot|telegrambot|whatsapp/i;
 const UTM = ['utm_source', 'utm_medium', 'utm_campaign'];
+
+export function isBotUserAgent(req) {
+  const ua = String((req && req.headers && req.headers['user-agent']) || '');
+  return Boolean(ua && BOT.test(ua));
+}
 
 export const FUNNEL_EVENT_TYPES = Object.freeze([
   'page_view',
