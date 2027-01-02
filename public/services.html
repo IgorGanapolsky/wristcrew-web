@@ -87,6 +87,18 @@
     }
     .proof-box h3 { margin: 0 0 6px; font-size: 1.05rem; }
     .proof-box p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .guarantee-box {
+      background: var(--surface); border: 1px solid rgba(191, 248, 79, 0.36); border-radius: 22px; padding: 26px; margin: 0 0 42px;
+    }
+    .guarantee-box h2 { margin: 0 0 16px; font-size: 1.35rem; letter-spacing: -0.02em; }
+    .guarantee-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px;
+    }
+    .guarantee-item {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+    }
+    .guarantee-item h3 { margin: 0 0 6px; font-size: 1rem; color: var(--text); }
+    .guarantee-item p { margin: 0; color: var(--muted); font-size: 0.91rem; }
     .visuals { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin: 22px 0 36px; }
     .visual-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; }
     .visual-card img { width: 100%; height: auto; display: block; }
@@ -136,13 +148,13 @@
     <section id="plans" class="offers" aria-label="Wristcrew service plans">
       <article class="offer featured">
         <div>
-          <span class="tag live">Best For 3–50+ Car Hosts · B2B SaaS</span>
+          <span class="tag live">Best For 3 to 50+ Car Hosts · B2B SaaS</span>
           <h2>Tesla Fleet &amp; Turo Autopilot</h2>
           <div class="price-row">
             <span class="price">$29</span>
             <span class="cadence">/ vehicle / month</span>
           </div>
-          <p class="desc">Software-only Tesla Fleet API automation for Turo Power Hosts and commercial EV fleets. Adjustable 1&ndash;50 vehicles at checkout.</p>
+          <p class="desc">Software-only Tesla Fleet API automation for Turo Power Hosts and commercial EV fleets. Adjustable 1 to 50 vehicles at checkout.</p>
           <ul>
             <li>Automated time-bound guest virtual key handoffs &amp; revocation</li>
             <li>Post-trip Supercharging &amp; toll invoice reconciliation briefs</li>
@@ -201,6 +213,25 @@
       </article>
     </section>
 
+    <section id="guarantee" class="guarantee-box" aria-labelledby="guarantee-heading">
+      <span class="pill">Risk-Reversal Guarantee &amp; Multi-Car Math</span>
+      <h2 id="guarantee-heading">Concrete guarantees backed by Stripe billing and real fleet math</h2>
+      <div class="guarantee-grid">
+        <div class="guarantee-item">
+          <h3>48-Hour Setup Sprint ($499)</h3>
+          <p>Wired end to end in 48 hours or 100% refunded. Includes a Stripe PDF invoice for business write-off.</p>
+        </div>
+        <div class="guarantee-item">
+          <h3>Tesla Fleet &amp; Turo Autopilot ($29/vehicle/mo)</h3>
+          <p>Zero long-term contracts. Add, remove, or cancel any vehicle directly from your Stripe receipts.</p>
+        </div>
+        <div class="guarantee-item">
+          <h3>Multi-car anchor (15 cars = $435/mo)</h3>
+          <p>15 cars = $435/mo in Wristcrew fees against $71.90/mo in avoided wake-polling API spend ($0.00/mo net Tesla API after the $10/mo credit) and $1,260/mo in recovered Supercharging, toll, and recharge claims at 6 trips per car. <a href="/tesla#fleet-audit">Request a Free 1-Car Fleet Audit</a>.</p>
+        </div>
+      </div>
+    </section>
+
     <section class="agent-strip" aria-label="Agent-buyable HTTP 402 endpoints">
       <div>
         <strong>Buying from Claude Code, Codex, Kiro, or Antigravity?</strong>
@@ -216,7 +247,7 @@
     <section class="proof-box" aria-label="Commercial assurances">
       <div>
         <h3>Lease-Compliant Software Only</h3>
-        <p>Wristcrew Fleet Autopilot is pure software via the official Tesla Fleet API&mdash;zero hardware tampering and zero conflict with vehicle lease rules.</p>
+        <p>Wristcrew Fleet Autopilot is pure software via the official Tesla Fleet API. Zero hardware tampering and zero conflict with vehicle lease rules.</p>
       </div>
       <div>
         <h3>Zero-Wake Margin Protection</h3>
@@ -234,7 +265,7 @@
     <div style="display:flex;gap:18px;flex-wrap:wrap;">
       <a href="/tesla">Tesla Fleet</a>
       <a href="/app">Web App</a>
-      <a href="/whats-new">What&rsquo;s new</a>
+      <a href="/whats-new">What's new</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms</a>
     </div>

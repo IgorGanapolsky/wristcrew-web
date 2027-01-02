@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import vm from 'node:vm';
 import { createServer } from '../server.js';
 import {
   buildTeslaOAuthStart,
@@ -389,15 +391,23 @@ test('buildTuroTurnoverPacket enforces Turo recharge tiers, 3-state readiness, v
   assert.equal(blocked.readinessState, 'blocked_safety_alert');
   assert.deepEqual(blocked.reimbursement, {
     superchargingUsd: 18.45,
+    idleFeeUsd: 0,
     tollUsd: 6.2,
     lowReturnBatteryFeeUsd: 50,
+    mileageOverageUsd: 0,
     totalClaimUsd: 74.65,
+  });
+  assert.equal(blocked.mileage, null);
+  assert.deepEqual(blocked.turoDeadline, {
+    windowHours: 72,
+    deadlineIso: '2027-01-05T17:15:00.000Z',
   });
   assert.deepEqual(blocked.virtualKey, {
     action: 'revoke_guest_virtual_key',
     scheduleWindow: 'Revoke at trip end + 15 min grace',
     wakeRequired: false,
     estimatedApiCostUsd: 0.001,
+    pairingUrl: 'https://tesla.com/_ak/wristcrew.app',
   });
   assert.ok(blocked.anomalies.some((a) => a.code === 'low_tire_pressure'));
   assert.ok(blocked.anomalies.some((a) => a.code === 'tire_pressure_imbalance'));
@@ -702,4 +712,189 @@ test('GET /api/tesla/oauth/start and /api/tesla/oauth/callback enforce signed st
     assert.equal(missingSecretRes.status, 302);
     assert.equal(missingSecretRes.headers.get('location'), '/tesla?tesla_error=client_secret_missing');
   });
+});
+
+test('buildTuroTurnoverPacket computes idle fees, mileage overage, 72h Turo deadline, and virtual key pairing URL', async () => {
+  const overagePacket = buildTuroTurnoverPacket({
+    vehicleName: '2025 Model Y Long Range',
+    vin: '7SAYGDEE4SF412088',
+    guestName: 'Jordan Cole',
+    tripId: 'TURO-MIA-9001',
+    tripDays: 4,
+    startSocPct: 86,
+    endSocPct: 18,
+    superchargingUsd: 18.45,
+    idleFeeUsd: 8.5,
+    tollUsd: 6.2,
+    startOdometerMi: 14200,
+    endOdometerMi: 15120,
+    returnAtIso: '2027-01-02T17:15:00.000Z',
+    tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 },
+  });
+
+  assert.deepEqual(overagePacket.mileage, {
+    startOdometerMi: 14200,
+    endOdometerMi: 15120,
+    milesDriven: 920,
+    includedMiles: 800,
+    overageMiles: 120,
+    overageRatePerMileUsd: 0.35,
+    mileageOverageUsd: 42,
+  });
+  assert.deepEqual(overagePacket.reimbursement, {
+    superchargingUsd: 18.45,
+    idleFeeUsd: 8.5,
+    tollUsd: 6.2,
+    lowReturnBatteryFeeUsd: 50,
+    mileageOverageUsd: 42,
+    totalClaimUsd: 125.15,
+  });
+  assert.deepEqual(overagePacket.turoDeadline, {
+    windowHours: 72,
+    deadlineIso: '2027-01-05T17:15:00.000Z',
+  });
+  assert.equal(overagePacket.virtualKey.pairingUrl, 'https://tesla.com/_ak/wristcrew.app');
+  assert.match(overagePacket.turoClaimSummary, /idle\/congestion fee \$8\.50/);
+  assert.match(overagePacket.turoClaimSummary, /mileage overage \$42\.00/);
+  assert.match(overagePacket.turoClaimSummary, /2027-01-05T17:15:00\.000Z/);
+  assert.match(overagePacket.guestMessage, /Supercharger idle fee \(\$8\.50\)/);
+  assert.match(overagePacket.guestMessage, /mileage overage \(\$42\.00\)/);
+  assert.equal(overagePacket.csvRow.split(',').length, overagePacket.csvHeader.split(',').length);
+
+  const withinLimit = buildTuroTurnoverPacket({
+    tripDays: 3,
+    startSocPct: 84,
+    endSocPct: 81,
+    startOdometerMi: 21400,
+    endOdometerMi: 21840,
+    includedMilesPerDay: 200,
+    overageRatePerMileUsd: 0.45,
+    tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 },
+  });
+  assert.equal(withinLimit.mileage.milesDriven, 440);
+  assert.equal(withinLimit.mileage.includedMiles, 600);
+  assert.equal(withinLimit.mileage.overageMiles, 0);
+  assert.equal(withinLimit.mileage.mileageOverageUsd, 0);
+  assert.equal(withinLimit.turoDeadline.windowHours, 72);
+  assert.equal(withinLimit.turoDeadline.deadlineIso, null);
+
+  const reversedOdo = buildTuroTurnoverPacket({
+    startOdometerMi: 15000,
+    endOdometerMi: 14000,
+  });
+  assert.equal(reversedOdo.mileage, null);
+  assert.equal(reversedOdo.reimbursement.mileageOverageUsd, 0);
+
+  await withServer({}, async (base) => {
+    const res = await fetch(`${base}/api/tesla/fleet/turnover-packet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tripDays: 2,
+        startSocPct: 85,
+        endSocPct: 82,
+        superchargingUsd: 10,
+        idleFeeUsd: 6,
+        tollUsd: 4,
+        startOdometerMi: 10000,
+        endOdometerMi: 10500,
+        includedMilesPerDay: 200,
+        overageRatePerMileUsd: 0.5,
+        returnAtIso: '2027-02-01T12:00:00.000Z',
+        tirePressurePsi: { fl: 42, fr: 42, rl: 42, rr: 42 },
+      }),
+    });
+    assert.equal(res.status, 200);
+    const packet = await res.json();
+    assert.equal(packet.mileage.overageMiles, 100);
+    assert.equal(packet.reimbursement.mileageOverageUsd, 50);
+    assert.equal(packet.reimbursement.idleFeeUsd, 6);
+    assert.equal(packet.reimbursement.totalClaimUsd, 70);
+    assert.equal(packet.turoDeadline.deadlineIso, '2027-02-04T12:00:00.000Z');
+    assert.equal(packet.virtualKey.pairingUrl, 'https://tesla.com/_ak/wristcrew.app');
+  });
+});
+
+test('conversion pages, FAQPage JSON-LD, fleet audit form, llms.txt, and deploy starter stack meet quality gates', async () => {
+  const forbidden = /39\.99|6\.99|free trial|introductory|wristcrew\.io|ig5973700|—|&mdash;|–|&ndash;/i;
+
+  await withServer({}, async (base) => {
+    const teslaHtml = await (await fetch(`${base}/tesla`)).text();
+    const servicesHtml = await (await fetch(`${base}/services`)).text();
+    const llmsTxt = await (await fetch(`${base}/llms.txt`)).text();
+
+    for (const [label, body] of [['/tesla', teslaHtml], ['/services', servicesHtml], ['/llms.txt', llmsTxt]]) {
+      assert.doesNotMatch(body, forbidden, `${label} must not contain forbidden phrases or em/en dashes`);
+    }
+
+    const ldMatches = [...teslaHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+    assert.ok(ldMatches.length >= 2, 'Expected SoftwareApplication and FAQPage JSON-LD scripts');
+    const parsedLd = ldMatches.map((m) => JSON.parse(m[1]));
+    const faqLd = parsedLd.find((node) => node['@type'] === 'FAQPage');
+    assert.ok(faqLd, 'Expected FAQPage JSON-LD block on /tesla');
+    assert.ok(Array.isArray(faqLd.mainEntity) && faqLd.mainEntity.length >= 4);
+    const faqText = JSON.stringify(faqLd.mainEntity);
+    assert.match(faqText, /\$0\.0001/);
+    assert.match(faqText, /\$0\.02/);
+    assert.match(faqText, /\$10\/month/);
+    assert.match(faqText, /\$50/);
+    assert.match(faqText, /72-hour/);
+    assert.match(faqText, /Lease Trust/);
+    assert.match(faqText, /\$62\.50/);
+    assert.match(faqText, /https:\/\/tesla\.com\/_ak\/wristcrew\.app/);
+
+    assert.match(teslaHtml, /id="fleet-faq"/);
+    assert.match(teslaHtml, /Co-Host Permission Bridge/);
+    assert.match(teslaHtml, /id="tw-idle-usd"/);
+    assert.match(teslaHtml, /id="tw-start-odo"/);
+    assert.match(teslaHtml, /id="tw-end-odo"/);
+    assert.match(teslaHtml, /id="out-turo-deadline"/);
+    assert.match(teslaHtml, /https:\/\/tesla\.com\/_ak\/wristcrew\.app/);
+
+    for (const [label, html] of [['/tesla', teslaHtml], ['/services', servicesHtml]]) {
+      assert.match(html, /48 hours or 100% refunded/i, `${label} missing 48h refund guarantee`);
+      assert.match(html, /Stripe PDF invoice/i, `${label} missing Stripe PDF invoice copy`);
+      assert.match(html, /Zero long-term contracts/i, `${label} missing zero long-term contracts copy`);
+      assert.match(html, /15 cars = \$435\/mo/, `${label} missing 15-car multi-car anchor`);
+    }
+
+    assert.match(teslaHtml, /id="fleet-audit-form"/);
+    assert.match(teslaHtml, /action="\/waitlist"/);
+    assert.match(teslaHtml, /name="app" value="fleet"/);
+    assert.match(teslaHtml, /name="adult" value="yes"/);
+    assert.match(teslaHtml, /3-5 Teslas/);
+    assert.match(teslaHtml, /6-15 Teslas/);
+    assert.match(teslaHtml, /16-50\+ Teslas/);
+    assert.match(teslaHtml, /Supercharging &amp; toll claims/);
+    assert.match(teslaHtml, /Guest virtual keys/);
+    assert.match(teslaHtml, /Tesla Fleet API wake fees/);
+    assert.match(teslaHtml, /Tire &amp; low-SOC alerts/);
+    assert.match(teslaHtml, /mailto:igor\+wristcrew@igorganapolsky\.com\?subject=Free%20Tesla%20Fleet%20Audit/);
+
+    assert.match(llmsTxt, /https:\/\/wristcrew\.app\/tesla/);
+    assert.match(llmsTxt, /\/api\/tesla\/fleet\/turnover-packet/);
+    assert.match(llmsTxt, /\/api\/tesla\/fleet\/expansion-roi/);
+    assert.match(llmsTxt, /Zero-Wake/i);
+    assert.match(llmsTxt, /Florida 2027/);
+
+    const inlineScripts = [...teslaHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.ok(inlineScripts.length >= 1, 'Expected inline script block in public/tesla.html');
+    for (const match of inlineScripts) {
+      assert.doesNotThrow(() => new vm.Script(match[1], { filename: 'public/tesla.html' }));
+    }
+  });
+
+  const telemetryCfgRaw = fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/config.json', import.meta.url), 'utf8');
+  const telemetryCfg = JSON.parse(telemetryCfgRaw);
+  assert.equal(telemetryCfg.webhooks[0].url, 'https://wristcrew.app/api/tesla/fleet/telemetry');
+  for (const field of ['Odometer', 'ChargeState', 'Soc', 'TpmsPressureFl', 'TpmsPressureFr', 'TpmsPressureRl', 'TpmsPressureRr', 'Location', 'Locked']) {
+    assert.ok(telemetryCfg.fields[field], `Expected zero-wake telemetry field ${field}`);
+  }
+  assert.equal(Object.keys(telemetryCfg.fields).length, 9);
+
+  const composeRaw = fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/docker-compose.yml', import.meta.url), 'utf8');
+  assert.match(composeRaw, /tesla\/fleet-telemetry:latest/);
+  assert.match(composeRaw, /tesla\/vehicle-command:latest/);
+  assert.match(composeRaw, /\/etc\/tesla\/fleet-telemetry\.json/);
+  assert.doesNotMatch(composeRaw, /BEGIN (EC )?PRIVATE KEY|sk_live_|whsec_/i);
 });

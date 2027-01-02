@@ -1,19 +1,29 @@
 # Wristcrew Beta
-> An app in development for iPhone and Mac for asking about your own projects, by voice or by typing.
+> Tesla Fleet and Turo Host Autopilot workbench, zero-wake Fleet Telemetry calculator, Florida 2027 fleet tax calculator, and an app in development for iPhone and Mac.
 
 ## Key Pages
 - [Home](https://wristcrew.app/)
-- [Services & Founding Plans](https://wristcrew.app/services)
+- [Tesla Fleet & Turo Host Workbench](https://wristcrew.app/tesla) (also reachable via `/fleet`): interactive Turo Tesla Turnover Reimbursement Generator, Zero-Wake Tesla Fleet Telemetry Calculator, Florida 2027 Fleet Expansion Tax Calculator, Co-Host Permission Bridge, and Free 1-Car Fleet Audit request.
+- [Services & Founding Plans](https://wristcrew.app/services) (also `/pricing`): Tesla Fleet & Turo Autopilot ($29/vehicle/mo, zero long-term contracts), 48-Hour Done-For-You Setup Sprint ($499, wired in 48 hours or 100% refunded with Stripe PDF invoice), and Wristcrew Pro Founding Pass ($19/mo).
 - [Web App & Tesla 15.4" Supercharger Cockpit](https://wristcrew.app/app)
-- [Wristcrew for Tesla Drivers](https://wristcrew.app/tesla)
+- [60-Second Automation Plan Quiz](https://wristcrew.app/start)
 - [Privacy Policy](https://wristcrew.app/privacy)
 - [Terms of Use](https://wristcrew.app/terms)
 - [Live Health](https://wristcrew.app/health)
 - [What's new](https://wristcrew.app/whats-new)
 - [Demo code](https://github.com/IgorGanapolsky/wristcrew)
 
+## Interactive Fleet Tools & API Endpoints
+- `POST https://wristcrew.app/api/tesla/fleet/turnover-packet`: generates itemized Turo Tesla turnover reimbursement packets covering Supercharging, idle and congestion fees, tolls, Turo EV recharge tiers ($50 under 20%, $20 under 50%, $10 under 80%), odometer mileage overage, 72-hour Turo reimbursement deadline, guest virtual key pairing (`https://tesla.com/_ak/wristcrew.app`), copyable claim text, guest message, and RFC-4180 CSV row.
+- `GET https://wristcrew.app/api/tesla/fleet/expansion-roi`: compares zero-wake Fleet Telemetry ($0.0001/signal, $0.001/command, $0.02/wake, $10/mo Tesla free credit keeping 15 Teslas at $0.00/mo net) against naive wake polling, plus Florida 2027 Broward County sales tax (6% state + 1.25% surtax capped at $5,000 = $62.50 max) and trade-in tax credit break-even math.
+- `GET https://wristcrew.app/api/tesla/fleet/economics`: estimates monthly Tesla Fleet API unit costs and fleet margins by vehicle count.
+- `POST https://wristcrew.app/api/tesla/fleet/telemetry`: HMAC-signed zero-wake Fleet Telemetry webhook detecting low tire PSI, wheel pressure imbalance, efficiency drops, and low unplugged SOC.
+- `GET https://wristcrew.app/api/tesla/oauth/start` and `GET https://wristcrew.app/api/tesla/oauth/callback`: official Tesla Fleet API OAuth 2.0 onboarding with signed CSRF state.
+- Agent discovery: `/openapi.json`, `/skill.md`, `/.well-known/402.json`, and `/mcp`.
+
 ## Status
-- Live Stripe-backed Wristcrew Services available at https://wristcrew.app/services (Tesla Fleet & Turo Autopilot, 48h Done-For-You Setup Sprint, Wristcrew Pro Founding Pass).
+- Live Stripe-backed Wristcrew Services available at https://wristcrew.app/services (15 cars = $435/mo for Tesla Fleet & Turo Autopilot; 48h Setup Sprint $499 wired end to end in 48 hours or 100% refunded).
+- Free 1-Car Fleet Audit (24h turnaround) available at https://wristcrew.app/tesla#fleet-audit.
 - Web App preview live at https://wristcrew.app/app (desktop, mobile, and Tesla parked Chromium browser).
 - iPhone and Mac native apps in development (not on the App Store yet).
 - Adults 18+ can [join the waitlist](https://wristcrew.app/#waitlist) for iPhone, Mac, Web App, Tesla, or Fleet pilot access. TestFlight invitations are planned.
