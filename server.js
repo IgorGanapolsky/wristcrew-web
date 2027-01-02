@@ -149,6 +149,35 @@ function renderLegalPage({ path: pagePath, title, heading, updated, bodyHtml }) 
 </html>`;
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+export function resolveTeslaRedirectUri(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return { ok: true, redirectUri: '' };
+  try {
+    const parsed = new URL(raw);
+    const secure = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && LOCAL_HOSTS.has(parsed.hostname));
+    if (!secure || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/api/tesla/oauth/callback') {
+      return { ok: false, redirectUri: '' };
+    }
+    return { ok: true, redirectUri: parsed.toString() };
+  } catch {
+    return { ok: false, redirectUri: '' };
+  }
+}
+
+export function resolveFrameAncestors(value) {
+  return String(value || '').split(/[\s,]+/).filter(Boolean).flatMap((item) => {
+    try {
+      const parsed = new URL(item);
+      if (parsed.protocol !== 'https:' || parsed.origin !== item.replace(/\/$/, '')) return [];
+      return [parsed.origin];
+    } catch {
+      return [];
+    }
+  });
+}
+
 export function createServer({
   adminToken = process.env.WRISTCREW_ADMIN_TOKEN || '',
   clarityId = process.env.CLARITY_PROJECT_ID || '',
@@ -166,6 +195,8 @@ export function createServer({
   teslaClientSecret = process.env.TESLA_CLIENT_SECRET || '',
   teslaWebhookSecret = process.env.TESLA_WEBHOOK_SECRET || '',
   teslaCheckoutUrl = process.env.TESLA_CHECKOUT_URL || '',
+  teslaRedirectUri = process.env.TESLA_REDIRECT_URI || '',
+  frameAncestors = process.env.WRISTCREW_FRAME_ANCESTORS || '',
   teslaFetch = fetch,
   guestEscalationNotifier = null,
   wristcrewFleetCheckoutUrl = process.env.WRISTCREW_FLEET_CHECKOUT_URL || '',
@@ -177,6 +208,8 @@ export function createServer({
   funnelStore = new FunnelAnalyticsStore({ logPath: analyticsLogPath }),
 } = {}) {
   const oauthStateKey = String(teslaWebhookSecret || teslaClientSecret || crypto.randomBytes(32).toString('hex'));
+  const teslaRedirect = resolveTeslaRedirectUri(teslaRedirectUri);
+  const frameAncestorOrigins = resolveFrameAncestors(frameAncestors);
   const isSecureRequest = (req) => {
     const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
     if (proto === 'https' || Boolean(req.socket?.encrypted)) return true;
@@ -248,7 +281,11 @@ export function createServer({
     const pathname = url.pathname;
 
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
+    if (frameAncestorOrigins.length) {
+      res.setHeader('Content-Security-Policy', `frame-ancestors 'self' ${frameAncestorOrigins.join(' ')}`);
+    } else {
+      res.setHeader('X-Frame-Options', 'DENY');
+    }
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
     try {
@@ -971,8 +1008,14 @@ export function createServer({
     }
 
     if (pathname === '/api/tesla/oauth/start' && req.method === 'GET') {
+      if (!teslaRedirect.ok) {
+        res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'tesla_redirect_uri_invalid', hint: 'TESLA_REDIRECT_URI must be an https URL, or http on localhost, ending in /api/tesla/oauth/callback.' }));
+        return;
+      }
       const start = buildTeslaOAuthStart({
         clientId: teslaClientId,
+        ...(teslaRedirect.redirectUri ? { redirectUri: teslaRedirect.redirectUri } : {}),
         returnTo: url.searchParams.get('returnTo'),
       });
       if (!start.ok) {
@@ -1032,6 +1075,7 @@ export function createServer({
         code,
         clientId: teslaClientId,
         clientSecret: teslaClientSecret,
+        ...(teslaRedirect.redirectUri ? { redirectUri: teslaRedirect.redirectUri } : {}),
         fetchImpl: teslaFetch,
       });
       if (!result.ok) {
