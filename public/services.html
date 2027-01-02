@@ -142,6 +142,27 @@
     .cmp-table thead th { color: var(--muted); font-weight: 700; border-bottom: 2px solid var(--border); }
     .cmp-table thead th.wc-col { color: var(--lime); }
     .cmp-table tbody td.wc-col { color: #e9ffbe; font-weight: 600; }
+    .t3-hero-grid { display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 28px; align-items: center; }
+    .t3-platform-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .t3-plat-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: 0.86rem; font-weight: 600;
+    }
+    .t3-plat-btn:hover { border-color: rgba(191, 248, 79, 0.5); text-decoration: none; }
+    .t3-preview-card {
+      background: linear-gradient(180deg, #111824, #0a0f17); border: 1px solid var(--border); border-radius: 22px;
+      padding: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .t3-preview-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--muted); padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+    .t3-task-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); margin-bottom: 8px; }
+    .t3-task-title { font-size: 0.86rem; font-weight: 600; color: var(--text); }
+    .t3-task-host { font-size: 0.75rem; color: var(--muted); }
+    .t3-status { font-size: 0.73rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+    .t3-status.done { background: rgba(191, 248, 79, 0.16); color: var(--lime); }
+    .t3-status.approval { background: rgba(245, 165, 36, 0.2); color: var(--amber); }
+    .t3-status.working { background: rgba(106, 168, 255, 0.18); color: var(--blue); }
+    .t3-preview-foot { font-size: 0.74rem; color: var(--muted); margin-top: 8px; display: flex; justify-content: space-between; }
+    @media (max-width: 860px) { .t3-hero-grid { grid-template-columns: 1fr; } }
     footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--muted); font-size: 0.92rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
     @media (max-width: 640px) { .nav-links a:not(.cta) { display: none; } }
   </style>
@@ -163,15 +184,63 @@
 
   <main class="wrap">
     <section class="hero">
-      <span class="pill">Live Today in Browser · Tesla OAuth Active · Direct Stripe Checkout</span>
-      <h1>Recover <span>$1,260+/mo</span> per 15-car Tesla fleet without waking sleeping cars.</h1>
-      <p class="sub"><strong>Live today:</strong> Zero-wake Tesla Fleet Telemetry (<a href="/tesla">/tesla</a>), automated guest virtual keys, 72-hour Turo claim &amp; SunPass reconciliation, and the 15.4&Prime; Supercharger Web App (<a href="/app">/app</a>). Native iPhone, Apple Watch &amp; Mac apps are in priority TestFlight beta for Founding Pass &amp; Fleet members.</p>
-      <div class="roi-guarantee-badge" role="note">
-        <span><strong>48-Hour ROI Guarantee:</strong> Wired in 48 hours. Recover $499+ in missed charging, tolls, or software waste in 30 days or 100% refunded.</span>
-      </div>
-      <div style="margin-top:20px;display:flex;flex-wrap:wrap;gap:12px;">
-        <a class="cta" href="#plans">Choose Your 3-Path Fleet Plan &rarr;</a>
-        <a class="cta secondary" href="/start">Take the 60-Second ROI &amp; Plan Quiz</a>
+      <div class="t3-hero-grid">
+        <div>
+          <span class="pill">Live Today in Browser · Tesla OAuth Active · Direct Stripe Checkout</span>
+          <h1>The best way to manage your <span>agents &amp; Tesla fleet</span>.</h1>
+          <p class="sub"><strong>Built for your computers, your agents, and your subscriptions.</strong> Wristcrew works with Claude, Codex, Grok, Gemini, and Amazon Ergo-1.0 across your Mac, Linux workers, 15.4&Prime; parked Tesla browser (<a href="/app">/app</a>), and zero-wake Tesla Fleet Telemetry (<a href="/tesla">/tesla</a>) recovering $1,260+/mo per 15-car fleet.</p>
+          <div class="roi-guarantee-badge" role="note">
+            <span><strong>48-Hour ROI Guarantee:</strong> Wired in 48 hours. Recover $499+ in missed charging, tolls, or software waste in 30 days or 100% refunded.</span>
+          </div>
+          <div style="margin-top:20px;display:flex;flex-wrap:wrap;gap:12px;">
+            <a class="cta" href="#plans">Choose Your 3-Path Fleet Plan &rarr;</a>
+            <a class="cta secondary" href="/start">Take the 60-Second ROI &amp; Plan Quiz</a>
+          </div>
+          <div class="t3-platform-row" aria-label="Platforms and source">
+            <a class="t3-plat-btn" href="/app">Web App (Live)</a>
+            <a class="t3-plat-btn" href="/#waitlist">iPhone &amp; Watch Beta</a>
+            <a class="t3-plat-btn" href="#capabilities">Mac &amp; Linux T3OS</a>
+            <a class="t3-plat-btn" href="https://github.com/IgorGanapolsky/wristcrew" rel="noopener">Steal our code</a>
+          </div>
+        </div>
+        <aside class="t3-preview-card" aria-label="Illustrative multi-machine agent queue">
+          <div class="t3-preview-head">
+            <strong style="color:var(--text);">Wristcrew Control Plane</strong>
+            <span>All machines · All projects</span>
+          </div>
+          <div class="t3-task-row">
+            <div>
+              <div class="t3-task-title">Reconcile 15-car Supercharger &amp; SunPass claims</div>
+              <div class="t3-task-host">Cloud Run · Zero-Wake Telemetry</div>
+            </div>
+            <span class="t3-status done">Done</span>
+          </div>
+          <div class="t3-task-row">
+            <div>
+              <div class="t3-task-title">Approve 2-tone nudge for stalled fleet invoice</div>
+              <div class="t3-task-host">15.4&Prime; Tesla / Apple Watch · 1-Tap Gate</div>
+            </div>
+            <span class="t3-status approval">Approval</span>
+          </div>
+          <div class="t3-task-row">
+            <div>
+              <div class="t3-task-title">Run 3-shard test suite on PR via Ergo-1.0</div>
+              <div class="t3-task-host">Linux T3OS / OrbStack Box</div>
+            </div>
+            <span class="t3-status done">Done</span>
+          </div>
+          <div class="t3-task-row" style="margin-bottom:0;">
+            <div>
+              <div class="t3-task-title">Draft 1-page pre-meeting brief from inbox + notes</div>
+              <div class="t3-task-host">MacBook Pro · Honcho Peer Memory</div>
+            </div>
+            <span class="t3-status working">Working</span>
+          </div>
+          <div class="t3-preview-foot">
+            <span>Illustrative workflow preview</span>
+            <span>Works with your own subscriptions</span>
+          </div>
+        </aside>
       </div>
     </section>
 
