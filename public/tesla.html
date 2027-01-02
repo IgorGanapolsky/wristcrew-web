@@ -1169,10 +1169,10 @@
       var q = new URLSearchParams({
         vehicle: document.getElementById('tw-vehicle').value || '2025 Model Y Long Range',
         trip: document.getElementById('tw-trip-id').value || 'TURO-MIA-8492',
-        startSoc: rawStartSoc !== '' ? rawStartSoc : '86',
-        startOdo: rawStartOdo !== '' ? rawStartOdo : '14200',
         milesPerDay: rawIncludedMi !== '' ? rawIncludedMi : '200',
       });
+      if (rawStartSoc !== '') q.set('startSoc', rawStartSoc);
+      if (rawStartOdo !== '') q.set('startOdo', rawStartOdo);
       var marketVal = (document.getElementById('audit-market').value || '').trim();
       if (marketVal) q.set('airport', marketVal);
       var companyVal = (pageParams.get('company') || '').trim();

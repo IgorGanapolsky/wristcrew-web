@@ -139,11 +139,11 @@
       <div class="fields">
         <div class="field">
           <label for="g-start-soc">Starting battery (%)</label>
-          <input id="g-start-soc" type="number" min="0" max="100" value="86" />
+          <input id="g-start-soc" type="number" min="0" max="100" placeholder="e.g. 86" />
         </div>
         <div class="field">
           <label for="g-start-odo">Starting odometer (mi)</label>
-          <input id="g-start-odo" type="number" min="0" step="1" value="14200" />
+          <input id="g-start-odo" type="number" min="0" step="1" placeholder="e.g. 14200" />
         </div>
       </div>
       <div class="checks">
@@ -228,9 +228,10 @@
         var clampedStart = Math.max(0, Math.min(100, Math.round(Number(rawSoc))));
         return Math.max(0, clampedStart - 10);
       }
-      return 76;
+      return null;
     }
 
+    var qaAnswerSource = 'faq';
     var QA = {
       charge_port: 'Press the button on the Supercharger handle near the rear-left taillight, press the physical charge port door, or tap the lightning icon on the center touchscreen. Plug in firmly until the T logo pulses green.',
       supercharging_bill: 'Tesla bills Supercharging automatically to the host account. After trip end, exact Supercharging receipts plus any idle or congestion fees (if left plugged in after charging finishes) are itemized in Turo within 72 hours. Move the car within 5 minutes of reaching target charge to avoid idle fees.',
@@ -242,9 +243,11 @@
 
     function refreshReturnQaText() {
       var threshold = computeReturnThreshold();
-      QA.return_soc = 'Please return the Tesla within 10% of your starting charge (at least ' + threshold + '% based on your current starting battery, unless prepaid EV recharge was added) to avoid low-battery recharge fees. Trip mileage allowance is ' + milesPerDay + ' mi/day unless noted otherwise in your booking.';
+      QA.return_soc = threshold === null
+        ? 'Enter your starting battery (%) above first; return within 10% of that starting charge (unless prepaid EV recharge was added) to avoid low-battery recharge fees. Trip mileage allowance is ' + milesPerDay + ' mi/day unless noted otherwise in your booking.'
+        : 'Please return the Tesla within 10% of your starting charge (at least ' + threshold + '% based on your current starting battery, unless prepaid EV recharge was added) to avoid low-battery recharge fees. Trip mileage allowance is ' + milesPerDay + ' mi/day unless noted otherwise in your booking.';
       var activeBtn = document.querySelector('.qa-btn.active');
-      if (activeBtn && activeBtn.getAttribute('data-qa') === 'return_soc') {
+      if (qaAnswerSource === 'faq' && activeBtn && activeBtn.getAttribute('data-qa') === 'return_soc') {
         document.getElementById('qa-answer').textContent = QA.return_soc;
       }
     }
@@ -282,6 +285,7 @@
     }
 
     function selectQa(key) {
+      qaAnswerSource = 'faq';
       refreshReturnQaText();
       document.querySelectorAll('.qa-btn').forEach(function (b) {
         b.classList.toggle('active', b.getAttribute('data-qa') === key);
@@ -325,22 +329,30 @@
       escBox.style.display = 'none';
       escBox.textContent = '';
       var rawSocVal = (document.getElementById('g-start-soc').value || '').trim();
+      var returnThreshold = computeReturnThreshold();
       var payload = {
         question: qText,
         vehicleName: vehicleName,
         airport: airportZone,
-        returnSocPct: computeReturnThreshold(),
         milesPerDay: milesPerDay,
         fsdEnabled: params.get('fsd') === '1'
       };
+      if (returnThreshold !== null) {
+        payload.returnSocPct = returnThreshold;
+      }
       if (rawSocVal !== '' && Number.isFinite(Number(rawSocVal))) {
         payload.batterySocPct = Number(rawSocVal);
       }
+      qaAnswerSource = 'concierge';
+      document.querySelectorAll('.qa-btn').forEach(function (b) {
+        b.classList.remove('active');
+      });
       fetch('/api/tesla/guest/concierge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       }).then(function (r) { return r.json(); }).then(function (d) {
+        qaAnswerSource = 'concierge';
         if (!d || !d.ok) {
           document.getElementById('qa-answer').textContent = 'Concierge request failed. Message your host directly in the Turo app if you need help.';
           return;

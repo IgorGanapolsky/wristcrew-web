@@ -8,9 +8,11 @@ import {
   buildTeslaOAuthStart,
   buildTeslaStatus,
   buildTuroTurnoverPacket,
+  dispatchGuestConciergeEscalation,
   estimateFleetApiMonthlyCost,
   evaluateFleetExpansionEconomics,
   evaluateFleetTelemetryAnomaly,
+  evaluateGuestConciergeQuestion,
   evaluateTeslaCommuteEvent,
   normalizePublicKeyPem,
   verifyTeslaWebhookSignature,
@@ -1112,6 +1114,15 @@ test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts,
     assert.equal(startChargingQ.category, 'charging_and_supercharging');
     assert.equal(startChargingQ.escalateToHost, false);
 
+    const returnChargingQ = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'How much charging is required before return?', batterySocPct: 95, returnSocPct: 85 }),
+    })).json();
+    assert.equal(returnChargingQ.category, 'return_and_billing');
+    assert.match(returnChargingQ.answer, /85%/);
+    assert.equal(returnChargingQ.escalateToHost, false);
+
     assert.equal(emergencyQ.hostNotified, false);
     assert.equal(emergencyQ.escalationStatus, 'unconfirmed');
     assert.equal(emergencyQ.escalationReceipt, null);
@@ -1235,6 +1246,7 @@ test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts,
           classList: {
             set: new Set(init.classes || []),
             toggle(c, force) { if (force) this.set.add(c); else this.set.delete(c); },
+            remove(c) { this.set.delete(c); },
           },
           getAttribute(k) { return this.attributes[k] || null; },
           addEventListener(ev, fn) { (listeners[ev] ||= []).push(fn); },
@@ -1252,8 +1264,8 @@ test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts,
       makeEl('g-trip');
       makeEl('g-airport');
       makeEl('guest-key-link', { href: 'https://www.tesla.com/support/how-add-or-remove-drivers-tesla-app' });
-      const socEl = makeEl('g-start-soc', { value: '86' });
-      const odoEl = makeEl('g-start-odo', { value: '14200' });
+      const socEl = makeEl('g-start-soc', { value: '' });
+      const odoEl = makeEl('g-start-odo', { value: '' });
       const statusEl = makeEl('guest-status');
       const receiptEl = makeEl('checkin-receipt');
       const qaAnswerEl = makeEl('qa-answer');
@@ -1363,6 +1375,34 @@ test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts,
     });
 
     await withServer({
+      guestEscalationNotifier: async () => ({
+        ok: true,
+        receiptId: 'rcpt-missing-escalation-id',
+        channel: 'webhook',
+      }),
+    }, async (missingIdBase) => {
+      const missingIdRes = await (await fetch(`${missingIdBase}/api/tesla/guest/concierge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'Flat tire', batterySocPct: 45 }),
+      })).json();
+      assert.equal(missingIdRes.hostNotified, false);
+      assert.equal(missingIdRes.escalationStatus, 'rejected');
+      assert.equal(missingIdRes.escalationReceipt?.receiptId, null);
+      assert.match(missingIdRes.answer, /UNCONFIRMED/);
+    });
+
+    const timeoutRes = await dispatchGuestConciergeEscalation(
+      evaluateGuestConciergeQuestion({ question: 'Flat tire', batterySocPct: 45 }),
+      { question: 'Flat tire' },
+      { notifier: () => new Promise(() => {}), timeoutMs: 25 },
+    );
+    assert.equal(timeoutRes.hostNotified, false);
+    assert.equal(timeoutRes.escalationStatus, 'unconfirmed');
+    assert.equal(timeoutRes.escalationReceipt, null);
+    assert.match(timeoutRes.answer, /UNCONFIRMED/);
+
+    await withServer({
       guestEscalationNotifier: async ({ escalationId }) => ({
         ok: true,
         escalationId,
@@ -1371,6 +1411,12 @@ test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts,
       }),
     }, async (confirmedBase) => {
       const confirmedDom = await runGuestHarness({ search: '', serverBase: confirmedBase });
+      assert.match(confirmedDom.receiptEl.textContent, /Pending \(enter starting battery\)/);
+      assert.doesNotMatch(confirmedDom.receiptEl.textContent, /86%/);
+      confirmedDom.qaBtns.find((b) => b.getAttribute('data-qa') === 'return_soc').dispatch('click');
+      assert.match(confirmedDom.qaAnswerEl.textContent, /Enter your starting battery/);
+      assert.doesNotMatch(confirmedDom.qaAnswerEl.textContent, /76%/);
+
       confirmedDom.socEl.value = '11';
       confirmedDom.conciergeInputEl.value = 'Where do I park?';
       confirmedDom.formEl.dispatch('submit');
@@ -1378,6 +1424,10 @@ test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts,
       assert.match(confirmedDom.qaAnswerEl.textContent, /CONFIRMED.*rcpt-dom-777/);
       assert.match(confirmedDom.escEl.textContent, /HOST ALERT CONFIRMED \(Receipt rcpt-dom-777\)/);
       assert.equal(confirmedDom.escEl.style.display, 'block');
+
+      confirmedDom.odoEl.value = '15000';
+      confirmedDom.odoEl.dispatch('input');
+      assert.match(confirmedDom.qaAnswerEl.textContent, /CONFIRMED.*rcpt-dom-777/);
 
       confirmedDom.socEl.value = '15';
       confirmedDom.conciergeInputEl.value = 'Where is the nearest Supercharger?';

@@ -784,6 +784,9 @@ export function evaluateGuestConciergeQuestion(input = {}) {
       : 'Safety, accident, or roadside issue detected';
     escalationStatus = 'unconfirmed';
     answer = buildGuestEscalationAnswer({ isLowBattery, batterySocPct, vehicleName, status: 'unconfirmed', receipt: null });
+  } else if (/\b(return(?:ing)?|drop|toll|sunpass|mile|mileage|overage|recharge fee)\b/.test(q)) {
+    category = 'return_and_billing';
+    answer = `Return the ${vehicleName} to your assigned ${airport} pickup zone at or above ${returnSocPct}% charge (within 10% of your starting charge) to avoid EV recharge fees. Included mileage is ${milesPerDay} mi/day. Supercharging and SunPass tolls post automatically and are itemized within Turo's 72-hour reimbursement window.`;
   } else if (/\b(charg(?:e|ed|es|ing)|charger|chargers|supercharg(?:e|ed|er|ers|ing)|plug(?:ged|ging|s)?|port|kwh|idle|cable|adapter)\b/.test(q)) {
     category = 'charging_and_supercharging';
     answer = `Press the Supercharger handle button near the rear-left taillight or tap the lightning icon on screen to open the charge port. At ${batterySocPct}% battery, tap the map lightning icon near ${airport} to precondition and navigate to the nearest Supercharger. Move the car within 5 minutes after charging finishes to avoid Tesla idle fees.`;
@@ -795,7 +798,7 @@ export function evaluateGuestConciergeQuestion(input = {}) {
     answer = fsdEnabled
       ? `Full Self-Driving (Supervised) is enabled on this ${vehicleName}. Keep your hands ready and eyes on the road at all times, enter your destination on the touchscreen, and press the right scroll wheel or stalk once to engage.`
       : `Standard Autopilot / Traffic-Aware Cruise Control is available on highway stretches. Confirm inside your booking whether the Turo \$15/day Full Self-Driving (Supervised) Extra is active on this vehicle.`;
-  } else if (/\b(return|drop|garage|airport|park|toll|sunpass|mile|mileage|overage|battery)\b/.test(q)) {
+  } else if (/\b(garage|airport|park|battery)\b/.test(q)) {
     category = 'return_and_billing';
     answer = `Return the ${vehicleName} to your assigned ${airport} pickup zone at or above ${returnSocPct}% charge (within 10% of your starting charge) to avoid EV recharge fees. Included mileage is ${milesPerDay} mi/day. Supercharging and SunPass tolls post automatically and are itemized within Turo's 72-hour reimbursement window.`;
   }
@@ -814,7 +817,7 @@ export function evaluateGuestConciergeQuestion(input = {}) {
   };
 }
 
-export async function dispatchGuestConciergeEscalation(reply, input = {}, { notifier = null } = {}) {
+export async function dispatchGuestConciergeEscalation(reply, input = {}, { notifier = null, timeoutMs = 4000 } = {}) {
   if (!reply || !reply.escalateToHost) return reply;
   const escalationId = crypto.randomUUID();
   const ctx = reply.vehicleContext || {};
@@ -834,17 +837,28 @@ export async function dispatchGuestConciergeEscalation(reply, input = {}, { noti
       }),
     };
   }
+  const deadlineMs = Math.max(10, Math.min(30000, Number(timeoutMs) || 4000));
+  let timerId = null;
+  let timedOut = false;
   try {
-    const res = await notifier({
+    const notifierPromise = Promise.resolve().then(() => notifier({
       escalationId,
       question: String(input.question || '').trim().slice(0, 400),
       reason: reply.escalationReason,
       vehicleName: ctx.vehicleName,
       airport: ctx.airport,
       batterySocPct: ctx.batterySocPct,
+    }));
+    notifierPromise.catch(() => {});
+    const timeoutPromise = new Promise((_, reject) => {
+      timerId = setTimeout(() => {
+        timedOut = true;
+        reject(new Error('escalation_notifier_timeout'));
+      }, deadlineMs);
     });
+    const res = await Promise.race([notifierPromise, timeoutPromise]);
     const receiptId = res && typeof res.receiptId === 'string' ? res.receiptId.trim() : '';
-    const idMatches = !res || res.escalationId === undefined || res.escalationId === escalationId;
+    const idMatches = Boolean(res && typeof res.escalationId === 'string' && res.escalationId === escalationId);
     if (res && res.ok === true && receiptId && idMatches) {
       const confirmedReceipt = {
         status: 'confirmed',
@@ -888,6 +902,21 @@ export async function dispatchGuestConciergeEscalation(reply, input = {}, { noti
       }),
     };
   } catch (err) {
+    if (timedOut) {
+      return {
+        ...reply,
+        hostNotified: false,
+        escalationStatus: 'unconfirmed',
+        escalationReceipt: null,
+        answer: buildGuestEscalationAnswer({
+          isLowBattery,
+          batterySocPct: ctx.batterySocPct,
+          vehicleName: ctx.vehicleName || 'Tesla Model Y',
+          status: 'unconfirmed',
+          receipt: null,
+        }),
+      };
+    }
     const rejectedReceipt = {
       status: 'rejected',
       escalationId,
@@ -908,6 +937,8 @@ export async function dispatchGuestConciergeEscalation(reply, input = {}, { noti
         receipt: rejectedReceipt,
       }),
     };
+  } finally {
+    if (timerId !== null) clearTimeout(timerId);
   }
 }
 

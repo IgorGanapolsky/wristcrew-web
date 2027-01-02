@@ -1,5 +1,6 @@
 -- Multi-tenant Supabase Postgres schema with Row-Level Security (RLS)
 -- for Wristcrew Tesla Fleet, Turo Reimbursement, and Q2 2027 Robotaxi Readiness Ops.
+-- Target: fresh Supabase Postgres installations (starter schema; not an in-place migration).
 
 create table if not exists public.fleets (
   id uuid primary key default gen_random_uuid(),
