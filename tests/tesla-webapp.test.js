@@ -13,6 +13,7 @@ import {
 } from '../analytics.js';
 import {
   buildLiveOauthAuditSummary,
+  buildRideshareFleetAudit,
   buildTeslaOAuthStart,
   buildTeslaStatus,
   buildTuroTurnoverPacket,
@@ -1998,5 +1999,304 @@ test('POST /api/analytics/event, GET /api/analytics/funnel, GET /attribution.js,
       assert.match(html, /https:\/\/buy\.stripe\.com\/bJe7sLeyU7DgaK5eOD3sJ15/);
       assert.match(html, /https:\/\/buy\.stripe\.com\/eVq3cvgH26zccSdfSH3sJ17/);
     }
+  });
+});
+
+function parseRfc4180Row(line) {
+  const cells = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        current += ch;
+      }
+    } else if (ch === ',') {
+      cells.push(current);
+      current = '';
+    } else if (ch === '"' && current === '') {
+      inQuotes = true;
+    } else {
+      current += ch;
+    }
+  }
+  assert.equal(inQuotes, false, `Unterminated quote in CSV row: ${line}`);
+  cells.push(current);
+  return cells;
+}
+
+test('buildRideshareFleetAudit reconciles weekly leakage, zero-wake API costs, offer tiers, and RFC-4180 Friday ACH CSV', () => {
+  const defaults = buildRideshareFleetAudit();
+  assert.equal(defaults.ok, true);
+  assert.deepEqual(defaults.inputs, {
+    fleetSize: 30,
+    weeklyRentUsd: 450,
+    avgWeeklySuperchargingUsd: 145,
+    avgWeeklyTollsUsd: 45,
+    latePaymentPct: 8,
+    companyName: 'Your Rideshare Fleet',
+    market: 'LAS / CHI / ATL / MIA',
+  });
+  assert.equal(defaults.weeklySuperchargingVolumeUsd, 4350);
+  assert.equal(defaults.monthlySuperchargingVolumeUsd, 18835.5);
+  assert.equal(defaults.monthlyTollsVolumeUsd, 5845.5);
+  assert.equal(defaults.leakageBreakdown.uncollectedPassThroughMonthlyUsd, 1974.48);
+  assert.equal(defaults.leakageBreakdown.adminSavingsMonthlyUsd, 1575);
+  assert.equal(defaults.estimatedMonthlyLeakagePreventedUsd, 3549.48);
+  assert.equal(defaults.teslaApiZeroWakeNetMonthlyUsd, 2.96);
+  assert.equal(defaults.teslaApiNaivePollingNetMonthlyUsd, 138.68);
+  assert.equal(defaults.teslaApiMonthlySavingsUsd, 135.72);
+  assert.equal(defaults.recommendedOffer.setupUsd, 1500);
+  assert.equal(defaults.recommendedOffer.retainerMonthlyUsd, 499);
+  assert.equal(defaults.recommendedOffer.billingModel, 'flat_retainer');
+
+  const headers = parseRfc4180Row(defaults.fridayAchCsvHeader);
+  assert.equal(defaults.fridayAchCsvRows.length, 5);
+  const rentIdx = headers.indexOf('weekly_rent_usd');
+  const scIdx = headers.indexOf('supercharging_usd');
+  const tollsIdx = headers.indexOf('tolls_usd');
+  const totalIdx = headers.indexOf('total_ach_debit_usd');
+  for (const row of defaults.fridayAchCsvRows) {
+    const cells = parseRfc4180Row(row);
+    assert.equal(cells.length, headers.length);
+    const reconciled = Math.round((Number(cells[rentIdx]) + Number(cells[scIdx]) + Number(cells[tollsIdx])) * 100) / 100;
+    assert.equal(Number(cells[totalIdx]), reconciled);
+  }
+
+  const smallFleet = buildRideshareFleetAudit({ fleetSize: 10 });
+  assert.equal(smallFleet.recommendedOffer.setupUsd, 1500);
+  assert.equal(smallFleet.recommendedOffer.retainerMonthlyUsd, 290);
+  assert.equal(smallFleet.recommendedOffer.billingModel, 'per_car');
+  assert.equal(smallFleet.teslaApiZeroWakeNetMonthlyUsd, 0);
+
+  const clampedMax = buildRideshareFleetAudit({
+    fleetSize: 5000,
+    latePaymentPct: 90,
+    companyName: 'DrivrSelect, "West" LLC\nBranch',
+    market: 'LAS, CHI',
+  });
+  assert.equal(clampedMax.inputs.fleetSize, 1000);
+  assert.equal(clampedMax.inputs.latePaymentPct, 50);
+  assert.equal(clampedMax.teslaApiZeroWakeNetMonthlyUsd, 422);
+  assert.equal(clampedMax.teslaApiNaivePollingNetMonthlyUsd, 4946);
+  const quotedCells = parseRfc4180Row(clampedMax.fridayAchCsvRows[0]);
+  assert.equal(quotedCells[headers.indexOf('company')], 'DrivrSelect, "West" LLC Branch');
+  assert.equal(quotedCells[headers.indexOf('market')], 'LAS, CHI');
+  assert.doesNotMatch(clampedMax.fridayAchCsvRows[0], /[\r\n]/);
+
+  const clampedMin = buildRideshareFleetAudit({ fleetSize: -5, latePaymentPct: -10 });
+  assert.equal(clampedMin.inputs.fleetSize, 1);
+  assert.equal(clampedMin.inputs.latePaymentPct, 0);
+  assert.equal(clampedMin.fridayAchCsvRows.length, 1);
+  assert.match(clampedMin.fridayAchCsvRows[0], /,scheduled_friday_ach,none$/);
+});
+
+test('GET /rideshare, POST /api/tesla/fleet/rideshare-audit, PVP prefill, and discovery files work end-to-end', async () => {
+  const forbidden = /39\.99|6\.99|free trial|introductory|wristcrew\.io|ig5973700|—|&mdash;|–|&ndash;/i;
+
+  await withServer({}, async (base) => {
+    const pageRes = await fetch(`${base}/rideshare`);
+    assert.equal(pageRes.status, 200);
+    assert.match(pageRes.headers.get('content-type') || '', /text\/html; charset=utf-8/i);
+    const html = await pageRes.text();
+    assert.doesNotMatch(html, forbidden);
+    assert.match(html, /<link rel="canonical" href="https:\/\/wristcrew\.app\/rideshare"/);
+    assert.match(html, /<script src="\/attribution\.js" defer><\/script>/);
+    assert.match(html, /Stop Eating.*\$4,350\+.*Unpaid Uber &amp; Lyft Driver Supercharging/);
+    assert.match(html, /48-Hour 100% ROI Guarantee/);
+    assert.match(html, /href="\/api\/tesla\/oauth\/start\?returnTo=\/tesla"/);
+    assert.match(html, /href="https:\/\/buy\.stripe\.com\/eVq3cvgH26zccSdfSH3sJ17"/);
+    assert.match(html, /href="https:\/\/buy\.stripe\.com\/bJe7sLeyU7DgaK5eOD3sJ15"/);
+    assert.match(html, /\$1,500 White-Label Commercial Deployment/);
+    assert.match(html, /id="btn-export-ach-csv"/);
+
+    const ldMatches = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+    assert.ok(ldMatches.length >= 1);
+    const softwareLd = ldMatches.map((m) => JSON.parse(m[1])).find((n) => n['@type'] === 'SoftwareApplication');
+    assert.ok(softwareLd);
+    assert.equal(softwareLd.url, 'https://wristcrew.app/rideshare');
+
+    const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.equal(inlineScripts.length, 1);
+    assert.doesNotThrow(() => new vm.Script(inlineScripts[0][1], { filename: 'public/rideshare.html' }));
+
+    const slashRes = await fetch(`${base}/rideshare/`);
+    assert.equal(slashRes.status, 200);
+
+    const auditRes = await fetch(`${base}/api/tesla/fleet/rideshare-audit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fleetSize: 30,
+        companyName: 'DrivrSelect',
+        market: 'LAS/CHI/ATL',
+      }),
+    });
+    assert.equal(auditRes.status, 200);
+    const audit = await auditRes.json();
+    assert.equal(audit.ok, true);
+    assert.equal(audit.monthlySuperchargingVolumeUsd, 18835.5);
+    assert.equal(audit.monthlyTollsVolumeUsd, 5845.5);
+    assert.equal(audit.estimatedMonthlyLeakagePreventedUsd, 3549.48);
+    assert.equal(audit.teslaApiZeroWakeNetMonthlyUsd, 2.96);
+    assert.equal(audit.teslaApiNaivePollingNetMonthlyUsd, 138.68);
+    assert.equal(audit.recommendedOffer.setupUsd, 1500);
+    assert.equal(audit.recommendedOffer.retainerMonthlyUsd, 499);
+    assert.equal(audit.fridayAchCsvRows.length, 5);
+    assert.match(audit.fridayAchCsvRows[0], /DrivrSelect,LAS\/CHI\/ATL/);
+
+    const badJsonRes = await fetch(`${base}/api/tesla/fleet/rideshare-audit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid',
+    });
+    assert.equal(badJsonRes.status, 400);
+
+    const arrayJsonRes = await fetch(`${base}/api/tesla/fleet/rideshare-audit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '[]',
+    });
+    assert.equal(arrayJsonRes.status, 400);
+
+    const tooLargeRes = await fetch(`${base}/api/tesla/fleet/rideshare-audit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ companyName: 'x'.repeat(17000) }),
+    });
+    assert.equal(tooLargeRes.status, 413);
+
+    const sitemapXml = await (await fetch(`${base}/sitemap.xml`)).text();
+    assert.match(sitemapXml, /<loc>https:\/\/wristcrew\.app\/rideshare<\/loc>/);
+
+    const llmsTxt = await (await fetch(`${base}/llms.txt`)).text();
+    assert.doesNotMatch(llmsTxt, forbidden);
+    assert.match(llmsTxt, /https:\/\/wristcrew\.app\/rideshare/);
+    assert.match(llmsTxt, /\/api\/tesla\/fleet\/rideshare-audit/);
+
+    const openApi = await (await fetch(`${base}/openapi.json`)).json();
+    assert.ok(openApi.paths['/api/tesla/fleet/rideshare-audit']);
+
+    const elements = new Map();
+    const makeEl = (id, init = {}) => {
+      const listeners = new Map();
+      const children = [];
+      const el = {
+        id,
+        value: '',
+        textContent: '',
+        className: '',
+        style: {},
+        children,
+        appendChild(child) { children.push(child); return child; },
+        remove() {},
+        click() { el.clicked = true; },
+        addEventListener(type, fn) {
+          if (!listeners.has(type)) listeners.set(type, []);
+          listeners.get(type).push(fn);
+        },
+        dispatch(type, event = { preventDefault() {} }) {
+          for (const fn of listeners.get(type) || []) fn(event);
+        },
+        ...init,
+      };
+      elements.set(id, el);
+      return el;
+    };
+
+    makeEl('rs-fleet', { value: '30' });
+    makeEl('rs-rent', { value: '450' });
+    makeEl('rs-sc', { value: '145' });
+    makeEl('rs-tolls', { value: '45' });
+    makeEl('rs-late', { value: '8' });
+    makeEl('rs-company', { value: 'Your Rideshare Fleet' });
+    makeEl('rs-market', { value: 'LAS / CHI / ATL / MIA' });
+    makeEl('rideshare-form');
+    makeEl('hero-weekly-sc');
+    makeEl('pvp-fleet-banner');
+    makeEl('out-monthly-sc');
+    makeEl('out-monthly-tolls');
+    makeEl('out-leakage');
+    makeEl('out-api-compare');
+    makeEl('out-offer-summary');
+    makeEl('out-leakage-breakdown');
+    makeEl('ach-table-body');
+    makeEl('ach-csv-preview');
+    const exportBtn = makeEl('btn-export-ach-csv');
+    makeEl('btn-copy-ach-csv');
+    const exportStatus = makeEl('ach-export-status');
+
+    let exportedBlobText = '';
+    let exportedDownloadName = '';
+    const sandbox = {
+      window: { location: { search: '?fleet=30&company=DrivrSelect&market=LAS%2FCHI%2FATL' } },
+      URLSearchParams,
+      Number,
+      Math,
+      setTimeout,
+      clearTimeout,
+      Blob: class MockBlob {
+        constructor(parts) { this.text = parts.join(''); }
+      },
+      URL: {
+        createObjectURL(blob) {
+          exportedBlobText = blob.text;
+          return 'blob:mock-ach';
+        },
+        revokeObjectURL() {},
+      },
+      navigator: { clipboard: { writeText: async () => {} } },
+      fetch: (u, opts) => fetch(`${base}${u}`, opts),
+      document: {
+        body: {
+          appendChild(node) {
+            if (node.download) exportedDownloadName = node.download;
+            return node;
+          },
+        },
+        getElementById: (id) => elements.get(id),
+        createElement(tag) {
+          const children = [];
+          return {
+            tag,
+            className: '',
+            textContent: '',
+            href: '',
+            download: '',
+            children,
+            appendChild(c) { children.push(c); return c; },
+            click() {},
+            remove() {},
+          };
+        },
+      },
+    };
+
+    vm.runInNewContext(inlineScripts[0][1], sandbox, { filename: 'rideshare-inline-harness.js' });
+    await new Promise((r) => setTimeout(r, 80));
+
+    assert.equal(elements.get('rs-rent').value, '450');
+    assert.equal(elements.get('rs-sc').value, '145');
+    assert.equal(elements.get('rs-tolls').value, '45');
+    assert.equal(elements.get('rs-late').value, '8');
+    assert.equal(elements.get('pvp-fleet-banner').style.display, 'block');
+    assert.match(elements.get('pvp-fleet-banner').textContent, /Pre-loaded for DrivrSelect \(30 Teslas \| LAS\/CHI\/ATL\)/);
+    assert.equal(elements.get('out-monthly-sc').textContent, '$18,835.50');
+    assert.equal(elements.get('out-leakage').textContent, '$3,549.48');
+    assert.equal(elements.get('ach-table-body').children.length, 5);
+
+    exportBtn.dispatch('click');
+    assert.equal(exportedDownloadName, 'friday-ach-settlement-drivrselect.csv');
+    assert.match(exportedBlobText, /^settlement_date,company,market,/);
+    assert.match(exportedBlobText, /DrivrSelect,LAS\/CHI\/ATL/);
+    assert.match(exportStatus.textContent, /Exported Friday ACH CSV \(5 reconciled driver rows\)/);
   });
 });

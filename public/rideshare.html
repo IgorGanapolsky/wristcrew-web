@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>Commercial Uber &amp; Lyft Tesla Fleet Supercharging, Lockout &amp; Friday ACH Automation | Wristcrew</title>
+  <meta name="description" content="Stop eating $4,350+/week in unpaid Uber and Lyft driver Supercharging. Zero-wake Tesla Fleet Telemetry, automated Friday ACH driver settlement CSVs, and parked non-payment lockouts backed by our 48-Hour 100% ROI Guarantee." />
+  <link rel="canonical" href="https://wristcrew.app/rideshare" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Stop Eating $4,350+/Week in Unpaid Uber &amp; Lyft Driver Supercharging | Wristcrew" />
+  <meta property="og:description" content="Interactive Weekly Rideshare Supercharging and Non-Payment Lockout Calculator, 1-click Friday ACH Settlement CSV export, and zero-wake Tesla Fleet API automation." />
+  <meta property="og:url" content="https://wristcrew.app/rideshare" />
+  <meta property="og:image" content="https://wristcrew.app/app-home.webp" />
+  <script src="/attribution.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Wristcrew Commercial Rideshare Tesla Fleet Autopilot",
+    "operatingSystem": ["Web", "Tesla Chromium Browser", "iOS", "macOS"],
+    "applicationCategory": "BusinessApplication",
+    "url": "https://wristcrew.app/rideshare",
+    "description": "Zero-wake Tesla Fleet API automation for commercial Uber and Lyft weekly rental operators: reconciles driver Supercharging and tolls into Friday ACH settlement CSVs, automates parked non-payment lockouts, and eliminates $0.02/wake polling waste.",
+    "offers": [
+      {
+        "@type": "Offer",
+        "name": "48-Hour Done-For-You Setup Sprint",
+        "price": "499",
+        "priceCurrency": "USD",
+        "url": "https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17"
+      },
+      {
+        "@type": "Offer",
+        "name": "Founding Fleet Pilot (Under 18 Cars)",
+        "price": "29",
+        "priceCurrency": "USD",
+        "url": "https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15"
+      },
+      {
+        "@type": "Offer",
+        "name": "White-Label Commercial Deployment",
+        "price": "1500",
+        "priceCurrency": "USD",
+        "url": "https://wristcrew.app/rideshare#white-label"
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0f;
+      --surface: #101620;
+      --surface-2: #161f2d;
+      --surface-3: #0b1018;
+      --text: #f4f7fb;
+      --muted: #9eb0c4;
+      --lime: #bff84f;
+      --lime-ink: #0a1204;
+      --amber: #f5a524;
+      --blue: #6aa8ff;
+      --red: #ff6b6b;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; overflow-x: hidden; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 18% 0%, rgba(191, 248, 79, 0.12), transparent 46%),
+                  radial-gradient(circle at 86% 14%, rgba(106, 168, 255, 0.08), transparent 42%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; width: 100%; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(7, 10, 15, 0.88);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.04rem; color: var(--text); letter-spacing: -0.02em; white-space: nowrap; }
+    .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; flex: none; }
+    .nav-links { display: flex; gap: 16px; align-items: center; font-size: 0.94rem; }
+    .nav-links a { white-space: nowrap; }
+    .nav-links a:not(.cta) { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
+    .cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: 999px;
+      background: var(--lime);
+      color: var(--lime-ink);
+      font-weight: 800;
+      font-size: 0.94rem;
+      border: 0;
+      cursor: pointer;
+      text-align: center;
+      max-width: 100%;
+    }
+    .cta:hover { text-decoration: none; filter: brightness(1.04); }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 700; }
+    .cta.small { min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 0.88rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(191, 248, 79, 0.12);
+      color: var(--lime);
+      font-weight: 700;
+      font-size: 0.82rem;
+      border: 1px solid rgba(191, 248, 79, 0.30);
+    }
+    .pill.guarantee {
+      background: rgba(245, 165, 36, 0.14);
+      color: #ffd382;
+      border-color: rgba(245, 165, 36, 0.42);
+    }
+    .hero { padding: 40px 0 28px; }
+    h1 {
+      font-size: clamp(2rem, 4.8vw, 3.35rem);
+      line-height: 1.07;
+      letter-spacing: -0.03em;
+      margin: 0 0 14px;
+      max-width: 900px;
+    }
+    h1 span { color: var(--lime); }
+    .sub { color: var(--muted); max-width: 780px; margin: 0 0 22px; font-size: 1.05rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .pvp-banner {
+      display: none;
+      margin: 18px 0 0;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(191, 248, 79, 0.10);
+      border: 1px solid rgba(191, 248, 79, 0.35);
+      color: #e6ffb3;
+      font-size: 0.93rem;
+      font-weight: 600;
+    }
+    .proof-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 26px 0 28px;
+    }
+    .proof-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .proof-card strong { display: block; font-size: 0.98rem; margin-bottom: 4px; color: var(--text); }
+    .proof-card p { margin: 0; font-size: 0.87rem; color: var(--muted); }
+    .panel {
+      background: var(--surface);
+      border: 1px solid rgba(191, 248, 79, 0.30);
+      border-radius: 22px;
+      padding: 24px;
+      margin-bottom: 30px;
+    }
+    .panel h2 { margin: 0 0 8px; font-size: clamp(1.35rem, 2.8vw, 1.8rem); letter-spacing: -0.02em; }
+    .panel-lead { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr); gap: 22px; align-items: start; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: grid; gap: 5px; min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+    .field input {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 0 12px;
+      font: inherit;
+    }
+    .out-box {
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+      min-width: 0;
+    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-width: 0; }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 1.15rem; font-weight: 800; margin-top: 4px; word-break: break-word; }
+    .kpi-val.lime { color: var(--lime); }
+    .kpi-val.amber { color: var(--amber); }
+    .kpi-val.red { color: var(--red); }
+    .callout {
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: rgba(106, 168, 255, 0.12);
+      border: 1px solid rgba(106, 168, 255, 0.30);
+      color: #dbe9ff;
+      font-size: 0.9rem;
+    }
+    .callout.lime {
+      background: rgba(191, 248, 79, 0.10);
+      border-color: rgba(191, 248, 79, 0.32);
+      color: #e8ffbc;
+    }
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; min-width: 540px; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 700; font-size: 0.76rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+    .status-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+    .status-ok { background: rgba(191, 248, 79, 0.14); color: var(--lime); }
+    .status-late { background: rgba(255, 107, 107, 0.16); color: #ffc2c2; }
+    .csv-pre {
+      margin: 0;
+      padding: 12px;
+      border-radius: 10px;
+      background: #06090e;
+      border: 1px solid var(--border);
+      color: #cfe0f5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .status-line { margin: 0; font-size: 0.86rem; color: var(--lime); min-height: 1.2em; }
+    .offers-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 34px; }
+    .offer-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .offer-card.featured { border-color: rgba(191, 248, 79, 0.45); background: linear-gradient(180deg, rgba(191, 248, 79, 0.06), var(--surface) 45%); }
+    .offer-price { font-size: 1.9rem; font-weight: 900; letter-spacing: -0.03em; margin: 6px 0; }
+    .offer-price span { font-size: 0.92rem; font-weight: 600; color: var(--muted); }
+    .offer-list { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; display: grid; gap: 6px; }
+    .offer-card .cta { width: 100%; }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 0 44px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    @media (max-width: 900px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .proof-strip, .offers-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .wrap { padding: 0 14px; }
+      .brand { font-size: 0.94rem; gap: 8px; }
+      .nav-links a:not(.cta) { display: none; }
+      .nav-links .cta.small { padding: 0 12px; font-size: 0.82rem; }
+      .form-grid { grid-template-columns: 1fr; }
+      .panel { padding: 18px; }
+      .out-box { padding: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/"><span class="mark">W</span> Wristcrew Rideshare</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/tesla">Fleet Workbench</a>
+        <a href="/dealer">EV Dealers</a>
+        <a href="/services">Services</a>
+        <a class="cta small" href="/api/tesla/oauth/start?returnTo=/tesla">Connect 1 Tesla Free</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="badge-row">
+        <span class="pill">Commercial Uber &amp; Lyft Weekly Tesla Fleets</span>
+        <span class="pill guarantee" id="roi-guarantee-badge">48-Hour 100% ROI Guarantee</span>
+      </div>
+      <h1>Stop Eating <span id="hero-weekly-sc">$4,350+</span>/Week in Unpaid Uber &amp; Lyft Driver Supercharging</h1>
+      <p class="sub">Automatically reconcile every driver's weekly rent, Tesla Supercharging sessions, and tolls into one Friday ACH settlement CSV. Arm parked Speed-Limit and PIN-to-Drive lockouts on delinquent accounts with zero wake polling waste (150,000 signals/$1, $0.02/wake avoided, $10/mo Tesla credit included).</p>
+      <div class="actions">
+        <a class="cta" id="hero-oauth-cta" href="/api/tesla/oauth/start?returnTo=/tesla">Connect 1 Tesla Free (Zero-Wake, 60s)</a>
+        <a class="cta secondary" id="hero-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        <a class="cta secondary" id="hero-pilot-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo)</a>
+      </div>
+      <div id="pvp-fleet-banner" class="pvp-banner" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="proof-strip" aria-label="Commercial fleet operational safeguards">
+      <div class="proof-card">
+        <strong>1. Zero-Wake Telemetry (150k Signals/$1)</strong>
+        <p>Official Tesla Fleet API OAuth 2.0 + Fleet Telemetry proxy. Stop paying $0.02/wake polling fees and keep 15 cars at $0.00/mo net inside Tesla's $10/mo credit.</p>
+      </div>
+      <div class="proof-card">
+        <strong>2. 1-Click Friday ACH Settlement CSV</strong>
+        <p>Exact RFC-4180 reconciliation of weekly rent + Supercharging + tolls = total debit per driver before Friday ACH batching closes.</p>
+      </div>
+      <div class="proof-card">
+        <strong>3. Automated Non-Payment Lockout</strong>
+        <p>Past-due drivers trigger parked Speed-Limit 55 + PIN-to-Drive enforcement without sending a runner or interrupting an active trip.</p>
+      </div>
+    </section>
+
+    <section class="panel" id="calculator" aria-labelledby="calc-heading">
+      <span class="pill">Live API | POST /api/tesla/fleet/rideshare-audit</span>
+      <h2 id="calc-heading">Weekly Rideshare Supercharging &amp; Non-Payment Lockout Calculator</h2>
+      <p class="panel-lead">Model your exact weekly Supercharging pass-through exposure, uncollected late-driver leakage, runner/lockout admin savings, and Friday ACH settlement batch.</p>
+      <div class="grid-2">
+        <form id="rideshare-form" class="form-grid" novalidate>
+          <div class="field">
+            <label for="rs-fleet">Fleet Size (1-1000 Teslas)</label>
+            <input id="rs-fleet" name="fleetSize" type="number" min="1" max="1000" value="30" />
+          </div>
+          <div class="field">
+            <label for="rs-late">Late / Non-Payment Rate (%)</label>
+            <input id="rs-late" name="latePaymentPct" type="number" min="0" max="50" step="0.5" value="8" />
+          </div>
+          <div class="field">
+            <label for="rs-rent">Weekly Rent / Driver (USD)</label>
+            <input id="rs-rent" name="weeklyRentUsd" type="number" min="0" max="5000" step="5" value="450" />
+          </div>
+          <div class="field">
+            <label for="rs-sc">Avg Weekly Supercharging / Car (USD)</label>
+            <input id="rs-sc" name="avgWeeklySuperchargingUsd" type="number" min="0" max="1000" step="5" value="145" />
+          </div>
+          <div class="field">
+            <label for="rs-tolls">Avg Weekly Tolls / Car (USD)</label>
+            <input id="rs-tolls" name="avgWeeklyTollsUsd" type="number" min="0" max="500" step="5" value="45" />
+          </div>
+          <div class="field">
+            <label for="rs-market">Operating Markets</label>
+            <input id="rs-market" name="market" type="text" maxlength="80" value="LAS / CHI / ATL / MIA" />
+          </div>
+          <div class="field full">
+            <label for="rs-company">Fleet Company Name</label>
+            <input id="rs-company" name="companyName" type="text" maxlength="80" value="Your Rideshare Fleet" />
+          </div>
+          <div class="field full">
+            <button type="submit" class="cta" id="btn-run-audit">Recalculate Fleet Leakage &amp; ACH CSV</button>
+          </div>
+        </form>
+
+        <div class="out-box" aria-live="polite">
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">Monthly Supercharging</div>
+              <div class="kpi-val amber" id="out-monthly-sc">$18,835.50</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Monthly Tolls</div>
+              <div class="kpi-val" id="out-monthly-tolls">$5,845.50</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Monthly Leakage Prevented</div>
+              <div class="kpi-val lime" id="out-leakage">$3,549.48</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Zero-Wake vs Naive API</div>
+              <div class="kpi-val lime" id="out-api-compare">$2.96 vs $138.68/mo</div>
+            </div>
+          </div>
+
+          <div class="callout lime" id="out-offer-summary">Recommended: $1,500 White-Label Commercial Deployment + $499/mo flat fleet retainer for 30 cars.</div>
+          <div class="callout" id="out-leakage-breakdown">Includes $1,974.48/mo uncollected Supercharging &amp; tolls + $1,575.00/mo saved in runner &amp; lockout admin hours (45 hrs/mo @ $35/hr).</div>
+
+          <div class="table-wrap">
+            <table aria-label="Sample Friday ACH Driver Settlement Batch">
+              <thead>
+                <tr>
+                  <th>Driver</th>
+                  <th>Rent</th>
+                  <th>Supercharging</th>
+                  <th>Tolls</th>
+                  <th>Total ACH Debit</th>
+                  <th>Status / Lockout</th>
+                </tr>
+              </thead>
+              <tbody id="ach-table-body"></tbody>
+            </table>
+          </div>
+
+          <pre class="csv-pre" id="ach-csv-preview"></pre>
+
+          <div class="actions">
+            <button type="button" class="cta small" id="btn-export-ach-csv">1-Click Export Friday ACH CSV</button>
+            <button type="button" class="cta secondary small" id="btn-copy-ach-csv">Copy CSV</button>
+            <a class="cta secondary small" href="/api/tesla/oauth/start?returnTo=/tesla">Connect 1 Tesla Free (Zero-Wake, 60s)</a>
+          </div>
+          <p class="status-line" id="ach-export-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="white-label" aria-labelledby="offers-heading">
+      <h2 id="offers-heading" style="margin:0 0 14px;font-size:clamp(1.4rem,3vw,2rem);letter-spacing:-0.02em;">Deploy Live in 48 Hours With Our 48-Hour 100% ROI Guarantee</h2>
+      <div class="offers-grid">
+        <article class="offer-card">
+          <div>
+            <span class="pill">Under 18 Cars | Self-Serve Stripe</span>
+            <h3 style="margin:10px 0 4px;">Founding Fleet Pilot</h3>
+            <div class="offer-price">$29<span>/car/mo</span></div>
+            <ul class="offer-list">
+              <li>Zero-wake Tesla Fleet Telemetry &amp; cached snapshots</li>
+              <li>Automated Supercharging &amp; toll Friday ACH CSV export</li>
+              <li>Parked non-payment Speed-Limit + PIN-to-Drive alerts</li>
+              <li>Zero long-term contracts; cancel anytime from Stripe</li>
+            </ul>
+          </div>
+          <a class="cta secondary" id="offer-pilot-cta" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo)</a>
+        </article>
+
+        <article class="offer-card">
+          <div>
+            <span class="pill guarantee">Fastest Start | 48h Refund Guarantee</span>
+            <h3 style="margin:10px 0 4px;">48-Hour Done-For-You Setup Sprint</h3>
+            <div class="offer-price">$499<span> one-time</span></div>
+            <ul class="offer-list">
+              <li>Official Tesla EC P-256 domain key &amp; OAuth 2.0 wiring</li>
+              <li>Zero-wake Fleet Telemetry routing &amp; webhook verification</li>
+              <li>Friday ACH CSV &amp; toll reconciliation configured on your fleet</li>
+              <li>Wired live in 48 hours or 100% refunded (Stripe PDF invoice)</li>
+            </ul>
+          </div>
+          <a class="cta" id="offer-sprint-cta" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        </article>
+
+        <article class="offer-card featured">
+          <div>
+            <span class="pill">18+ Cars | Commercial Rideshare</span>
+            <h3 style="margin:10px 0 4px;">$1,500 White-Label Commercial Deployment</h3>
+            <div class="offer-price">$1,500<span> setup + $499/mo flat</span></div>
+            <ul class="offer-list">
+              <li>Your custom domain &amp; branded operator console for 18-1,000 cars</li>
+              <li>Direct Friday ACH Supercharging &amp; toll reconciliation feed</li>
+              <li>Automated delinquent-driver lockout hooks (parked-only safety)</li>
+              <li>48-Hour 100% ROI Guarantee: pays for itself in week 1 leakage</li>
+            </ul>
+          </div>
+          <div style="display:grid;gap:8px;">
+            <a class="cta" id="offer-whitelabel-cta" href="mailto:igor+wristcrew@igorganapolsky.com?subject=1500%20White-Label%20Commercial%20Rideshare%20Tesla%20Deployment">Deploy $1,500 White-Label Fleet</a>
+            <a class="cta secondary small" href="/api/tesla/oauth/start?returnTo=/tesla">Test 1 Tesla Free First (60s)</a>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div>&copy; 2027 Wristcrew | Igor Ganapolsky | Not affiliated with Tesla, Inc., Uber, or Lyft.</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+      <a href="/tesla">Fleet Workbench</a>
+      <a href="/dealer">EV Dealers</a>
+      <a href="/guest">Guest Portal</a>
+      <a href="/services">Services</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var latestAudit = null;
+      var requestSeq = 0;
+      var debounceTimer = null;
+
+      function fmtUsd(n) {
+        return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function fmtWholeUsd(n) {
+        return '$' + Math.round(Number(n || 0)).toLocaleString('en-US');
+      }
+
+      function safeSlug(text) {
+        return String(text || 'fleet').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'fleet';
+      }
+
+      function readPayload() {
+        return {
+          fleetSize: Number(document.getElementById('rs-fleet').value),
+          weeklyRentUsd: Number(document.getElementById('rs-rent').value),
+          avgWeeklySuperchargingUsd: Number(document.getElementById('rs-sc').value),
+          avgWeeklyTollsUsd: Number(document.getElementById('rs-tolls').value),
+          latePaymentPct: Number(document.getElementById('rs-late').value),
+          companyName: document.getElementById('rs-company').value,
+          market: document.getElementById('rs-market').value
+        };
+      }
+
+      function renderAudit(d) {
+        latestAudit = d;
+        document.getElementById('hero-weekly-sc').textContent = fmtWholeUsd(d.weeklySuperchargingVolumeUsd) + '+';
+        document.getElementById('out-monthly-sc').textContent = fmtUsd(d.monthlySuperchargingVolumeUsd);
+        document.getElementById('out-monthly-tolls').textContent = fmtUsd(d.monthlyTollsVolumeUsd);
+        document.getElementById('out-leakage').textContent = fmtUsd(d.estimatedMonthlyLeakagePreventedUsd);
+        document.getElementById('out-api-compare').textContent =
+          fmtUsd(d.teslaApiZeroWakeNetMonthlyUsd) + ' vs ' + fmtUsd(d.teslaApiNaivePollingNetMonthlyUsd) + '/mo';
+        document.getElementById('out-offer-summary').textContent =
+          'Recommended: ' + d.recommendedOffer.summary + ' (' + d.recommendedOffer.guarantee + ').';
+        document.getElementById('out-leakage-breakdown').textContent =
+          'Includes ' + fmtUsd(d.leakageBreakdown.uncollectedPassThroughMonthlyUsd) +
+          '/mo uncollected Supercharging & tolls + ' + fmtUsd(d.leakageBreakdown.adminSavingsMonthlyUsd) +
+          '/mo saved in runner & lockout admin hours (' + d.leakageBreakdown.adminHoursSavedMonthly +
+          ' hrs/mo @ $' + d.leakageBreakdown.operatorHourlyRateUsd + '/hr). Zero-wake saves ' +
+          fmtUsd(d.teslaApiMonthlySavingsUsd) + '/mo on Tesla API fees.';
+
+        var tbody = document.getElementById('ach-table-body');
+        tbody.textContent = '';
+        (d.sampleDrivers || []).forEach(function (row) {
+          var tr = document.createElement('tr');
+          var cells = [
+            row.driverName + ' (' + row.driverId + ')',
+            fmtUsd(row.weeklyRentUsd),
+            fmtUsd(row.superchargingUsd),
+            fmtUsd(row.tollsUsd),
+            fmtUsd(row.totalAchDebitUsd)
+          ];
+          cells.forEach(function (val) {
+            var td = document.createElement('td');
+            td.textContent = val;
+            tr.appendChild(td);
+          });
+          var statusTd = document.createElement('td');
+          var badge = document.createElement('span');
+          var isLate = row.paymentStatus !== 'scheduled_friday_ach';
+          badge.className = 'status-badge ' + (isLate ? 'status-late' : 'status-ok');
+          badge.textContent = isLate ? 'Past Due | Lockout Armed' : 'Scheduled Friday ACH';
+          statusTd.appendChild(badge);
+          tr.appendChild(statusTd);
+          tbody.appendChild(tr);
+        });
+
+        var csvText = [d.fridayAchCsvHeader].concat(d.fridayAchCsvRows || []).join('\n');
+        document.getElementById('ach-csv-preview').textContent = csvText;
+      }
+
+      function runAudit() {
+        var seq = ++requestSeq;
+        fetch('/api/tesla/fleet/rideshare-audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(readPayload())
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (seq !== requestSeq || !d || !d.ok) return;
+          renderAudit(d);
+        }).catch(function () {
+          var status = document.getElementById('ach-export-status');
+          if (status) status.textContent = 'Could not refresh fleet calculation. Adjust inputs to retry.';
+        });
+      }
+
+      function parseParamNumber(params, key) {
+        var raw = params.get(key);
+        if (raw === null || raw.trim() === '') return null;
+        var n = Number(raw);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function applyPvpPrefill() {
+        var params = new URLSearchParams(window.location.search);
+        var qFleet = parseParamNumber(params, 'fleet');
+        var qCompany = (params.get('company') || '').trim().slice(0, 80);
+        var qMarket = (params.get('market') || '').trim().slice(0, 80);
+        var qRent = parseParamNumber(params, 'rent');
+        var qSc = parseParamNumber(params, 'supercharging');
+        var qTolls = parseParamNumber(params, 'tolls');
+        var qLate = parseParamNumber(params, 'latePct');
+        var notes = [];
+
+        if (qFleet !== null && qFleet >= 1 && qFleet <= 1000) {
+          document.getElementById('rs-fleet').value = String(Math.round(qFleet));
+          notes.push(Math.round(qFleet) + ' Teslas');
+        }
+        if (qCompany) {
+          document.getElementById('rs-company').value = qCompany;
+        }
+        if (qMarket) {
+          document.getElementById('rs-market').value = qMarket;
+          notes.push(qMarket);
+        }
+        if (qRent !== null && qRent >= 0 && qRent <= 5000) {
+          document.getElementById('rs-rent').value = String(qRent);
+        }
+        if (qSc !== null && qSc >= 0 && qSc <= 1000) {
+          document.getElementById('rs-sc').value = String(qSc);
+        }
+        if (qTolls !== null && qTolls >= 0 && qTolls <= 500) {
+          document.getElementById('rs-tolls').value = String(qTolls);
+        }
+        if (qLate !== null && qLate >= 0 && qLate <= 50) {
+          document.getElementById('rs-late').value = String(qLate);
+        }
+
+        if (qCompany || notes.length) {
+          var banner = document.getElementById('pvp-fleet-banner');
+          var label = qCompany ? 'Pre-loaded for ' + qCompany : 'Pre-loaded commercial rideshare audit';
+          banner.textContent = label + (notes.length ? ' (' + notes.join(' | ') + ')' : '') + '. Edit any input below and export your Friday ACH settlement CSV with zero login.';
+          banner.style.display = 'block';
+        }
+      }
+
+      function buildCsvText() {
+        if (!latestAudit) return '';
+        return [latestAudit.fridayAchCsvHeader].concat(latestAudit.fridayAchCsvRows || []).join('\n') + '\n';
+      }
+
+      document.getElementById('rideshare-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        latestAudit = null;
+        if (typeof window.wcTrack === 'function') window.wcTrack('calculator_used', { offer: 'rideshare_audit' });
+        runAudit();
+      });
+
+      ['rs-fleet', 'rs-rent', 'rs-sc', 'rs-tolls', 'rs-late', 'rs-company', 'rs-market'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', function () {
+          latestAudit = null;
+          document.getElementById('ach-export-status').textContent = 'Updating Friday ACH rows...';
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(runAudit, 90);
+        });
+      });
+
+      document.getElementById('btn-export-ach-csv').addEventListener('click', function () {
+        var csv = buildCsvText();
+        if (!csv) {
+          document.getElementById('ach-export-status').textContent = 'Waiting for updated Friday ACH calculation...';
+          return;
+        }
+        if (typeof window.wcTrack === 'function') window.wcTrack('pdf_exported', { offer: 'rideshare_ach_csv' });
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'friday-ach-settlement-' + safeSlug(latestAudit.inputs && latestAudit.inputs.companyName) + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        document.getElementById('ach-export-status').textContent = 'Exported Friday ACH CSV (' + (latestAudit.fridayAchCsvRows || []).length + ' reconciled driver rows).';
+      });
+
+      document.getElementById('btn-copy-ach-csv').addEventListener('click', function () {
+        var csv = buildCsvText();
+        if (!csv) {
+          document.getElementById('ach-export-status').textContent = 'Waiting for updated Friday ACH calculation...';
+          return;
+        }
+        var status = document.getElementById('ach-export-status');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(csv).then(function () {
+            status.textContent = 'Copied Friday ACH CSV to clipboard.';
+          }).catch(function () {
+            status.textContent = 'Copy blocked by browser; use 1-Click Export Friday ACH CSV.';
+          });
+        } else {
+          status.textContent = 'Clipboard unavailable; use 1-Click Export Friday ACH CSV.';
+        }
+      });
+
+      applyPvpPrefill();
+      runAudit();
+    })();
+  </script>
+</body>
+</html>
