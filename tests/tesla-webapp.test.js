@@ -933,6 +933,20 @@ test('conversion pages, FAQPage JSON-LD, fleet audit form, llms.txt, and deploy 
     for (const match of inlineScripts) {
       assert.doesNotThrow(() => new vm.Script(match[1], { filename: 'public/tesla.html' }));
     }
+
+    assert.match(teslaHtml, /id="btn-copy-guest-link"/);
+    const guestRes = await fetch(`${base}/guest`);
+    assert.equal(guestRes.status, 200);
+    const guestHtml = await guestRes.text();
+    assert.doesNotMatch(guestHtml, forbidden, '/guest must not contain forbidden phrases or em/en dashes');
+    assert.match(guestHtml, /https:\/\/tesla\.com\/_ak\/wristcrew\.app/);
+    assert.match(guestHtml, /id="btn-copy-checkin"/);
+    assert.match(guestHtml, /id="qa-answer"/);
+    const guestScripts = [...guestHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.ok(guestScripts.length >= 1, 'Expected inline script block in public/guest.html');
+    for (const match of guestScripts) {
+      assert.doesNotThrow(() => new vm.Script(match[1], { filename: 'public/guest.html' }));
+    }
   });
 
   const serverCfg = JSON.parse(fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/config.json', import.meta.url), 'utf8'));

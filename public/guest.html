@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>Tesla Guest Pickup Portal | Contactless Key &amp; Check-In | Wristcrew</title>
+  <meta name="description" content="Zero-download mobile Tesla guest handoff portal: install your time-bound Tesla virtual key, log starting battery and odometer, and get instant EV charging answers." />
+  <link rel="canonical" href="https://wristcrew.app/guest" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0f;
+      --surface: #101620;
+      --surface-2: #161f2d;
+      --text: #f4f7fb;
+      --muted: #9eb0c4;
+      --lime: #bff84f;
+      --lime-ink: #0a1204;
+      --blue: #6aa8ff;
+      --amber: #f5a524;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 20% 0%, rgba(191, 248, 79, 0.10), transparent 44%), var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 20px 18px 56px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; color: var(--text); }
+    .mark { width: 26px; height: 26px; border-radius: 8px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+      background: rgba(191, 248, 79, 0.12); color: var(--lime); font-weight: 600; font-size: 0.82rem;
+      border: 1px solid rgba(191, 248, 79, 0.28);
+    }
+    h1 { font-size: clamp(1.7rem, 5vw, 2.35rem); line-height: 1.1; letter-spacing: -0.03em; margin: 10px 0 8px; }
+    h2 { font-size: 1.18rem; margin: 0 0 10px; }
+    .sub { color: var(--muted); margin: 0 0 18px; font-size: 0.96rem; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 20px; margin-bottom: 16px;
+    }
+    .card.accent { border-color: rgba(191, 248, 79, 0.36); }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+    .meta-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .meta-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .meta-val { font-weight: 800; font-size: 0.98rem; margin-top: 3px; word-break: break-word; }
+    .cta {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 48px; padding: 0 18px; border-radius: 999px;
+      background: var(--lime); color: var(--lime-ink); font-weight: 700; font-size: 0.95rem;
+      border: 0; cursor: pointer; text-align: center;
+    }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .cta.full { width: 100%; }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+    .field { display: grid; gap: 5px; }
+    .field label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+    .field input {
+      width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); padding: 0 12px; font: inherit;
+    }
+    .checks { display: grid; gap: 8px; margin: 12px 0 16px; }
+    .checks label {
+      display: flex; align-items: center; gap: 10px; min-height: 44px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px;
+      font-size: 0.92rem;
+    }
+    input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--lime); flex: none; }
+    pre.receipt {
+      margin: 12px 0 0; padding: 12px; border-radius: 12px; background: var(--surface-2);
+      border: 1px solid var(--border); color: #dce7f5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem; white-space: pre-wrap; word-break: break-word;
+    }
+    .qa-list { display: grid; gap: 8px; }
+    .qa-btn {
+      width: 100%; text-align: left; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font: inherit;
+      font-weight: 600; font-size: 0.92rem; cursor: pointer;
+    }
+    .qa-btn:hover, .qa-btn.active { border-color: var(--lime); color: var(--lime); }
+    .qa-answer {
+      margin-top: 12px; padding: 14px; border-radius: 12px;
+      background: rgba(106, 168, 255, 0.12); border: 1px solid rgba(106, 168, 255, 0.32);
+      color: #dbe9ff; font-size: 0.92rem;
+    }
+    #guest-status { margin: 8px 0 0; min-height: 1.3em; font-weight: 600; font-size: 0.88rem; color: var(--lime); }
+    footer { margin-top: 24px; color: var(--muted); font-size: 0.84rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+    @media (max-width: 540px) { .fields { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top">
+      <a class="brand" href="/tesla"><span class="mark">W</span> Wristcrew Fleet</a>
+      <span class="pill">Zero App Download | Guest Pickup</span>
+    </div>
+
+    <section class="card accent">
+      <h1 id="guest-heading">Contactless Tesla Pickup</h1>
+      <p class="sub" id="guest-sub">Complete these 3 steps to activate your time-bound Tesla Phone Key and lock in your starting battery and odometer record.</p>
+      <div class="meta-grid">
+        <div class="meta-box">
+          <div class="meta-label">Host / Fleet</div>
+          <div class="meta-val" id="g-company">Wristcrew Demo Fleet</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-label">Vehicle</div>
+          <div class="meta-val" id="g-vehicle">2025 Model Y Long Range</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-label">Trip ID</div>
+          <div class="meta-val" id="g-trip">TURO-MIA-8492</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-label">Pickup Zone</div>
+          <div class="meta-val" id="g-airport">MIA / FLL Airport</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="step1-heading">
+      <h2 id="step1-heading">Step 1. Activate Your Tesla Phone Key</h2>
+      <p class="sub" style="margin-bottom:14px;">Make sure you are signed into the free official Tesla app on your phone, then tap below to pair your time-bound guest key. Access expires automatically 15 minutes after trip end.</p>
+      <a id="guest-key-link" class="cta full" href="https://tesla.com/_ak/wristcrew.app" target="_blank" rel="noopener">Install Tesla Virtual Key (Official Tesla App)</a>
+    </section>
+
+    <section class="card" aria-labelledby="step2-heading">
+      <h2 id="step2-heading">Step 2. 60-Second Pre-Trip Check-In</h2>
+      <p class="sub" style="margin-bottom:8px;">Confirm starting battery and odometer so your post-trip Supercharging and mileage totals stay 100% accurate.</p>
+      <div class="fields">
+        <div class="field">
+          <label for="g-start-soc">Starting battery (%)</label>
+          <input id="g-start-soc" type="number" min="0" max="100" value="86" />
+        </div>
+        <div class="field">
+          <label for="g-start-odo">Starting odometer (mi)</label>
+          <input id="g-start-odo" type="number" min="0" step="1" value="14200" />
+        </div>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" class="chk-item" value="Exterior walkaround photos saved in Turo" /> Exterior walkaround photos uploaded in Turo app</label>
+        <label><input type="checkbox" class="chk-item" value="Wheels and tires inspected" /> All 4 wheels, rims, and tires checked</label>
+        <label><input type="checkbox" class="chk-item" value="Interior clean and odor-free" /> Interior condition confirmed</label>
+        <label><input type="checkbox" class="chk-item" value="Charging adapter verified in trunk" /> Mobile connector / J1772 adapter confirmed</label>
+      </div>
+      <button type="button" class="cta full" id="btn-copy-checkin">Copy Check-In Receipt for Host</button>
+      <p id="guest-status" role="status" aria-live="polite"></p>
+      <pre id="checkin-receipt" class="receipt"></pre>
+    </section>
+
+    <section class="card" aria-labelledby="step3-heading">
+      <h2 id="step3-heading">Step 3. Instant Tesla Guest Concierge Answers</h2>
+      <p class="sub" style="margin-bottom:12px;">Tap any question for instant self-serve instructions with zero waiting.</p>
+      <div class="qa-list" role="group" aria-label="Guest FAQ">
+        <button type="button" class="qa-btn active" data-qa="charge_port">How do I open the charge port and plug in at a Supercharger?</button>
+        <button type="button" class="qa-btn" data-qa="supercharging_bill">How does Supercharging and idle-fee billing work?</button>
+        <button type="button" class="qa-btn" data-qa="nearest_sc">Where do I find the nearest Tesla Supercharger?</button>
+        <button type="button" class="qa-btn" data-qa="phone_key">My phone did not unlock the car. What do I do?</button>
+        <button type="button" class="qa-btn" data-qa="return_soc">What battery level should I return the Tesla with?</button>
+        <button type="button" class="qa-btn" data-qa="emergency">Flat tire, low battery under 10%, or accident?</button>
+      </div>
+      <div id="qa-answer" class="qa-answer" role="status" aria-live="polite"></div>
+    </section>
+
+    <footer>
+      <span>Powered by <a href="/tesla">Wristcrew Tesla Fleet Autopilot</a></span>
+      <span>Host operating 3+ Teslas? <a href="/services">Automate handoffs in 48h ($499)</a></span>
+    </footer>
+  </main>
+
+  <script>
+    var params = new URLSearchParams(window.location.search);
+    var fleetCompany = (params.get('company') || '').trim().slice(0, 80) || 'Wristcrew Demo Fleet';
+    var vehicleName = (params.get('vehicle') || '').trim().slice(0, 80) || '2025 Model Y Long Range';
+    var tripId = (params.get('trip') || '').trim().slice(0, 48) || 'TURO-MIA-8492';
+    var airportZone = (params.get('airport') || params.get('market') || '').trim().slice(0, 60) || 'MIA / FLL Airport';
+    var returnSoc = Math.max(20, Math.min(95, Number(params.get('returnSoc')) || 80));
+    var milesPerDay = Math.max(50, Math.min(1000, Number(params.get('milesPerDay')) || 200));
+
+    document.getElementById('g-company').textContent = fleetCompany;
+    document.getElementById('g-vehicle').textContent = vehicleName;
+    document.getElementById('g-trip').textContent = tripId;
+    document.getElementById('g-airport').textContent = airportZone;
+    if (params.get('startSoc') && Number.isFinite(Number(params.get('startSoc')))) {
+      document.getElementById('g-start-soc').value = String(Math.max(0, Math.min(100, Number(params.get('startSoc')))));
+    }
+    if (params.get('startOdo') && Number.isFinite(Number(params.get('startOdo')))) {
+      document.getElementById('g-start-odo').value = String(Math.max(0, Number(params.get('startOdo'))));
+    }
+
+    var QA = {
+      charge_port: 'Press the button on the Supercharger handle near the rear-left taillight, press the physical charge port door, or tap the lightning icon on the center touchscreen. Plug in firmly until the T logo pulses green.',
+      supercharging_bill: 'Tesla bills Supercharging automatically to the host account. After trip end, exact Supercharging receipts plus any idle or congestion fees (if left plugged in after charging finishes) are itemized in Turo within 72 hours. Move the car within 5 minutes of reaching target charge to avoid idle fees.',
+      nearest_sc: 'Tap the lightning bolt icon on the Tesla touchscreen map or say "Navigate to nearest Supercharger." The car automatically preconditions the battery for faster charging.',
+      phone_key: 'Confirm Bluetooth is enabled on your phone and the Tesla app is open in the background. If needed, toggle Bluetooth off and back on, or tap Unlock directly inside the Tesla app.',
+      return_soc: 'Please return the Tesla near your starting charge level (within 10%, or at least ' + returnSoc + '% if prepaid EV recharge was not added) to avoid low-battery recharge fees. Trip mileage allowance is ' + milesPerDay + ' mi/day unless noted otherwise in your booking.',
+      emergency: 'Pull over safely first. For medical or road emergencies, dial 911 immediately. For flat tires, towing, or battery below 10%, contact Turo Roadside Assistance inside the Turo app and message your host right away.'
+    };
+
+    function renderReceipt() {
+      var soc = document.getElementById('g-start-soc').value || '86';
+      var odo = document.getElementById('g-start-odo').value || '14200';
+      var checked = [...document.querySelectorAll('.chk-item:checked')].map(function (c) { return c.value; });
+      var lines = [
+        'Guest Pre-Trip Check-In (' + fleetCompany + ')',
+        'Trip: ' + tripId + ' | Vehicle: ' + vehicleName,
+        'Pickup: ' + airportZone + ' | Recorded: ' + new Date().toISOString(),
+        'Start Battery: ' + soc + '% | Start Odometer: ' + odo + ' mi',
+        'Checklist (' + checked.length + '/4): ' + (checked.length ? checked.join('; ') : 'Pending'),
+      ];
+      document.getElementById('checkin-receipt').textContent = lines.join('\n');
+    }
+
+    function selectQa(key) {
+      document.querySelectorAll('.qa-btn').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-qa') === key);
+      });
+      document.getElementById('qa-answer').textContent = QA[key] || QA.charge_port;
+    }
+
+    document.querySelectorAll('.qa-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () { selectQa(btn.getAttribute('data-qa')); });
+    });
+    ['g-start-soc', 'g-start-odo'].forEach(function (id) {
+      document.getElementById(id).addEventListener('input', renderReceipt);
+    });
+    document.querySelectorAll('.chk-item').forEach(function (el) {
+      el.addEventListener('change', renderReceipt);
+    });
+    document.getElementById('btn-copy-checkin').addEventListener('click', function () {
+      renderReceipt();
+      var txt = document.getElementById('checkin-receipt').textContent;
+      var st = document.getElementById('guest-status');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () {
+          st.textContent = 'Check-in receipt copied. Paste it into your Turo host chat.';
+        }).catch(function () {
+          st.textContent = 'Select and copy the check-in receipt below.';
+        });
+      } else {
+        st.textContent = 'Select and copy the check-in receipt below.';
+      }
+    });
+
+    selectQa('charge_port');
+    renderReceipt();
+  </script>
+</body>
+</html>
