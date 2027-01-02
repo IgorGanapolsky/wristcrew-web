@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Wristcrew Web: Run Local (server.js)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/server.js",
+      "env": {
+        "PORT": "3000"
+      },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Wristcrew Web: Run All Tests (node --test)",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--test", "tests/*.test.js"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ]
+}

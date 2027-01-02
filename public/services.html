@@ -115,6 +115,33 @@
     .visual-card figcaption { padding: 12px 16px; color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--border); }
     .agent-strip { background: linear-gradient(135deg, rgba(191, 248, 79, 0.08), rgba(106, 168, 255, 0.08)); border: 1px solid rgba(191, 248, 79, 0.28); border-radius: 20px; padding: 20px 24px; margin-bottom: 42px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
     .agent-strip code { background: rgba(0, 0, 0, 0.45); padding: 4px 8px; border-radius: 8px; color: var(--lime); font-size: 0.86rem; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 28px; margin: 0 0 42px;
+    }
+    .panel h2 { margin: 0 0 8px; font-size: 1.45rem; letter-spacing: -0.02em; }
+    .panel .lead { margin: 0 0 22px; color: var(--muted); font-size: 0.96rem; max-width: 760px; }
+    .cap-table { width: 100%; border-collapse: collapse; margin: 8px 0 22px; font-size: 0.93rem; }
+    .cap-table th, .cap-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .cap-table th { color: var(--lime); font-weight: 700; width: 28%; }
+    .cap-table td { color: #dbe5f2; }
+    .surface-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 18px; }
+    .surface-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    .surface-card h3 { margin: 0 0 6px; font-size: 1rem; color: var(--text); }
+    .surface-card p { margin: 0 0 12px; color: var(--muted); font-size: 0.89rem; }
+    .calc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; align-items: start; }
+    .calc-controls { display: grid; gap: 14px; }
+    .calc-field label { display: flex; justify-content: space-between; font-size: 0.9rem; color: #dbe5f2; margin-bottom: 6px; font-weight: 600; }
+    .calc-field input[type="range"] { width: 100%; accent-color: var(--lime); cursor: pointer; }
+    .calc-result { background: var(--surface-2); border: 1px solid rgba(191, 248, 79, 0.35); border-radius: 18px; padding: 20px; display: grid; gap: 12px; }
+    .calc-stat { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .calc-stat strong { font-size: 1.45rem; color: var(--lime); letter-spacing: -0.02em; }
+    .calc-note { font-size: 0.84rem; color: var(--muted); margin: 0; }
+    .cmp-wrap { overflow-x: auto; }
+    .cmp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 600px; }
+    .cmp-table th, .cmp-table td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); }
+    .cmp-table thead th { color: var(--muted); font-weight: 700; border-bottom: 2px solid var(--border); }
+    .cmp-table thead th.wc-col { color: var(--lime); }
+    .cmp-table tbody td.wc-col { color: #e9ffbe; font-weight: 600; }
     footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--muted); font-size: 0.92rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
     @media (max-width: 640px) { .nav-links a:not(.cta) { display: none; } }
   </style>
@@ -257,6 +284,159 @@
       </div>
     </section>
 
+    <section id="capabilities" class="panel" aria-labelledby="cap-heading">
+      <span class="pill">One Account, Everywhere · Zero Model Lock-In</span>
+      <h2 id="cap-heading">Everything to power your autonomous Wristcrew</h2>
+      <p class="lead">Remembers your projects, works while you sleep, and reaches you on the devices you already use, without paying $100 to $500/mo for supervised desktop credit burns.</p>
+      <table class="cap-table">
+        <tbody>
+          <tr>
+            <th>Real Voice &amp; Cockpit UI</th>
+            <td>Speak or type from your 15.4&Prime; parked Tesla browser, Mac, iPhone, or Apple Watch. Interrupt and steer active tasks mid-flight without restarting.</td>
+          </tr>
+          <tr>
+            <th>Lives Where You Do</th>
+            <td>Unified personal mailbox triage (priority reply, &gt;48h stalled follow-ups, protected legal/HOME archive), 1-page pre-meeting briefs, and Slack/Linear handoffs.</td>
+          </tr>
+          <tr>
+            <th>Closed Learning Loop</th>
+            <td>3-tier bounded memory (<code>SOUL</code> / <code>USER</code> / <code>MEMORY</code>), peer-centric dialectic modeling, demonstrate-once desktop recipes with owner moderation, and portable <code>agentskills.io</code> SOPs.</td>
+          </tr>
+          <tr>
+            <th>Event-Driven Multi-Bot Handoffs</th>
+            <td>Proactive triggers route stalled invoices, inbound leads, and deploy failures to specialized bots with full context and mandatory owner approval before sending or spending.</td>
+          </tr>
+          <tr>
+            <th>BYOK &amp; Open-Weights Freedom</th>
+            <td>Route routine coding loops to Amazon Ergo-1.0 ($1/$3 per 1M, 1M context) or Gemini Flash while reserving frontier models for high-stakes security and billing changes.</td>
+          </tr>
+          <tr>
+            <th>Runs Anywhere</th>
+            <td>Local Mac, Dev Containers / Docker, isolated Linux T3OS X11 spaces, and Google Cloud Run serverless with near-$0 idle cost and hard monthly spend caps.</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="surface-grid" aria-label="Wristcrew surfaces">
+        <div class="surface-card">
+          <h3>Web App &amp; Tesla Cockpit</h3>
+          <p>Live today in any desktop browser or parked 15.4&Prime; Tesla Supercharger screen.</p>
+          <a href="/app">Open Web App &rarr;</a>
+        </div>
+        <div class="surface-card">
+          <h3>Mac &amp; Linux Worker Helper</h3>
+          <p>Bash-first headless helper with AX UI grounding, sandbox dry-run previews, and X11 isolation.</p>
+          <a href="/services#plans">Get 48h Setup Sprint &rarr;</a>
+        </div>
+        <div class="surface-card">
+          <h3>iPhone &amp; Apple Watch Beta</h3>
+          <p>Priority TestFlight access included for Founding Pass and Tesla Fleet members.</p>
+          <a href="/#waitlist">Join Beta Waitlist &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="stack-calculator" class="panel" aria-labelledby="calc-heading">
+      <span class="pill">Transparent Stack Math · Zero Per-Seat Tax</span>
+      <h2 id="calc-heading">Compare your stitched AI stack vs. Wristcrew</h2>
+      <p class="lead">Adjust your current monthly spend on desktop agents, inbox AI, and fleet/ops SaaS to see the exact transparent monthly delta. Formula is visible and computed locally in your browser.</p>
+      <div class="calc-grid">
+        <div class="calc-controls">
+          <div class="calc-field">
+            <label for="calc-agent"><span>Desktop / Computer-Use Agent Tier</span><span id="val-agent">$100/mo</span></label>
+            <input id="calc-agent" type="range" min="0" max="500" step="10" value="100" />
+          </div>
+          <div class="calc-field">
+            <label for="calc-inbox"><span>Inbox AI / Follow-Up Assistant</span><span id="val-inbox">$29/mo</span></label>
+            <input id="calc-inbox" type="range" min="0" max="150" step="5" value="29" />
+          </div>
+          <div class="calc-field">
+            <label for="calc-ops"><span>Fleet / Ops / Automation Add-Ons</span><span id="val-ops">$79/mo</span></label>
+            <input id="calc-ops" type="range" min="0" max="300" step="10" value="79" />
+          </div>
+          <div class="calc-field">
+            <label for="calc-mode"><span>Wristcrew Plan</span><span id="val-mode">Pro ($19/mo)</span></label>
+            <input id="calc-cars" type="range" min="0" max="20" step="1" value="0" />
+            <span class="calc-note">Slide to 0 for Solo Founder Pro ($19/mo) or 1 to 20 for Tesla Fleet Autopilot ($29/car/mo).</span>
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <div class="calc-stat"><span>Current Stitched Stack</span><strong id="out-stack">$208/mo</strong></div>
+          <div class="calc-stat"><span>Wristcrew Plan</span><strong id="out-wc">$19/mo</strong></div>
+          <div class="calc-stat"><span>Estimated Monthly Savings</span><strong id="out-save">$189/mo</strong></div>
+          <p class="calc-note" id="out-formula">Math: ($100 agent + $29 inbox + $79 ops) &minus; $19 Wristcrew Pro = $189/mo saved ($2,268/yr). No per-seat tax; BYOK/hard cap keeps model costs predictable.</p>
+          <a class="cta full" href="#plans">Lock In Transparent Pricing &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="outcome-estimator" class="panel" aria-labelledby="outcome-heading">
+      <span class="pill">Reopen-Safe Outcome Accounting · Approval-Gated</span>
+      <h2 id="outcome-heading">Estimate weekly triage &amp; follow-up hours reclaimed</h2>
+      <p class="lead">Every email draft and fleet nudge stages two voice options (direct + warm) for 1-tap approval. If a resolved thread reopens, Wristcrew reverses its resolution credit automatically so metrics stay honest.</p>
+      <div class="calc-grid">
+        <div class="calc-controls">
+          <div class="calc-field">
+            <label for="est-threads"><span>Weekly Inbox Threads &amp; Fleet Alerts</span><span id="val-threads">60 / wk</span></label>
+            <input id="est-threads" type="range" min="10" max="300" step="10" value="60" />
+          </div>
+          <div class="calc-field">
+            <label for="est-rate"><span>Target Auto-Triage &amp; Pre-Draft Coverage</span><span id="val-rate">65%</span></label>
+            <input id="est-rate" type="range" min="20" max="90" step="5" value="65" />
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <div class="calc-stat"><span>Pre-Triaged &amp; Staged / Week</span><strong id="out-triaged">39 items</strong></div>
+          <div class="calc-stat"><span>Exceptions Needing Your Focus</span><strong id="out-escalated">21 items</strong></div>
+          <div class="calc-stat"><span>Est. Time Saved (1.5 min/item)</span><strong id="out-hours">1.0 hrs/wk</strong></div>
+          <p class="calc-note">Formula: items &times; coverage% &times; 1.5 min &divide; 60. Conservative operational estimate only; actual savings depend on your inbox volume and review speed.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="compare" class="panel" aria-labelledby="cmp-heading">
+      <span class="pill">Skydive Alternative · Unattended + Multi-Surface</span>
+      <h2 id="cmp-heading">How Wristcrew compares to supervised desktop agents</h2>
+      <p class="lead">Built for founders and fleet operators who need 24/7 background execution, strict safety gates, and predictable pricing, not a meter ticking at 50 to 500 credits/minute while you sit at your desk.</p>
+      <div class="cmp-wrap">
+        <table class="cmp-table">
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th class="wc-col">Wristcrew</th>
+              <th>ChatGPT Skydive</th>
+              <th>DIY Open-Source Clones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Pricing &amp; Credit Model</td>
+              <td class="wc-col">$19/mo Pro or $29/car/mo + BYOK / Ergo-1.0 ($1/$3 per 1M)</td>
+              <td>$100 to $500/mo Pro/Business; 50 to 500 credits/min weekly caps</td>
+              <td>Free OSS; self-managed API keys &amp; hosting</td>
+            </tr>
+            <tr>
+              <td>Unattended 24/7 Background Runs</td>
+              <td class="wc-col">Yes: Cloud Run + isolated Linux T3OS X11 workers</td>
+              <td>No: requires supervised presence at open desktop</td>
+              <td>Manual VPS / Docker setup required</td>
+            </tr>
+            <tr>
+              <td>Surfaces</td>
+              <td class="wc-col">Web App, 15.4&Prime; Tesla browser, Mac, Linux, iPhone/Watch beta</td>
+              <td>macOS &amp; Windows desktop app only</td>
+              <td>Desktop CLI / single OS wrapper</td>
+            </tr>
+            <tr>
+              <td>Safety &amp; Approval Gates</td>
+              <td class="wc-col">Sandbox dry-run preview, AX UI grounding, 1-tap send/spend gates, zero-trash legal guard</td>
+              <td>Two-stage desktop prompts &amp; mouse override</td>
+              <td>Varies; often unrestricted shell access</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="agent-strip" aria-label="Agent-buyable HTTP 402 endpoints">
       <div>
         <strong>Buying from Claude Code, Codex, Kiro, or Antigravity?</strong>
@@ -313,6 +493,51 @@
       });
       if (typeof window.wcTagStripeLinks === 'function') window.wcTagStripeLinks();
     }).catch(function () {});
+
+    (function () {
+      var agentEl = document.getElementById('calc-agent');
+      var inboxEl = document.getElementById('calc-inbox');
+      var opsEl = document.getElementById('calc-ops');
+      var carsEl = document.getElementById('calc-cars');
+      function updateStack() {
+        if (!agentEl || !inboxEl || !opsEl || !carsEl) return;
+        var a = Number(agentEl.value), i = Number(inboxEl.value), o = Number(opsEl.value), c = Number(carsEl.value);
+        var stack = a + i + o;
+        var wc = c === 0 ? 19 : c * 29;
+        var planLabel = c === 0 ? 'Pro ($19/mo)' : (c + ' cars ($' + wc + '/mo)');
+        var diff = stack - wc;
+        document.getElementById('val-agent').textContent = '$' + a + '/mo';
+        document.getElementById('val-inbox').textContent = '$' + i + '/mo';
+        document.getElementById('val-ops').textContent = '$' + o + '/mo';
+        document.getElementById('val-mode').textContent = planLabel;
+        document.getElementById('out-stack').textContent = '$' + stack + '/mo';
+        document.getElementById('out-wc').textContent = '$' + wc + '/mo';
+        document.getElementById('out-save').textContent = diff >= 0 ? ('$' + diff + '/mo') : ('+$' + Math.abs(diff) + '/mo');
+        document.getElementById('out-formula').textContent =
+          'Math: ($' + a + ' agent + $' + i + ' inbox + $' + o + ' ops) - $' + wc + ' Wristcrew = ' +
+          (diff >= 0 ? ('$' + diff + '/mo saved ($' + (diff * 12) + '/yr).') : ('$' + Math.abs(diff) + '/mo net for full multi-car fleet automation.')) +
+          ' Zero per-seat tax; BYOK/hard spend cap.';
+      }
+      [agentEl, inboxEl, opsEl, carsEl].forEach(function (el) { if (el) el.addEventListener('input', updateStack); });
+      updateStack();
+
+      var threadsEl = document.getElementById('est-threads');
+      var rateEl = document.getElementById('est-rate');
+      function updateOutcome() {
+        if (!threadsEl || !rateEl) return;
+        var total = Number(threadsEl.value), pct = Number(rateEl.value);
+        var triaged = Math.round(total * pct / 100);
+        var escalated = Math.max(0, total - triaged);
+        var hrs = ((triaged * 1.5) / 60).toFixed(1);
+        document.getElementById('val-threads').textContent = total + ' / wk';
+        document.getElementById('val-rate').textContent = pct + '%';
+        document.getElementById('out-triaged').textContent = triaged + ' items';
+        document.getElementById('out-escalated').textContent = escalated + ' items';
+        document.getElementById('out-hours').textContent = hrs + ' hrs/wk';
+      }
+      [threadsEl, rateEl].forEach(function (el) { if (el) el.addEventListener('input', updateOutcome); });
+      updateOutcome();
+    })();
   </script>
 </body>
 </html>
