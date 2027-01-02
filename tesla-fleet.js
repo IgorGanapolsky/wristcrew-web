@@ -271,8 +271,13 @@ export function buildLiveOauthAuditSummary({
   const rawVin = primaryRow?.vin ? String(primaryRow.vin).trim().toUpperCase() : '';
   const maskedVin = isValidTeslaVin(rawVin) ? maskTeslaVin(rawVin) : null;
   const modelYear = decodeVinModelYear(rawVin);
-  const primaryDisplayName = primaryRow
-    ? String(primaryRow.display_name || primaryRow.displayName || 'Tesla Vehicle').trim().slice(0, 64)
+  const rawDisplayName = primaryRow
+    ? String(primaryRow.display_name || primaryRow.displayName || 'Tesla Vehicle').trim()
+    : null;
+  const primaryDisplayName = rawDisplayName
+    ? rawDisplayName
+      .replace(/\b[A-HJ-NPR-Z0-9]{17}\b/gi, (m) => maskTeslaVin(m) || '***')
+      .slice(0, 64)
     : null;
   const primaryVehicleState = primaryRow?.state
     ? String(primaryRow.state).trim().slice(0, 32)

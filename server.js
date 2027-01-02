@@ -17,7 +17,12 @@ import {
   startChannelsCronHeartbeat,
   withRequestSpan,
 } from './sentry.js';
-import { buildEvent, optedOut, posthogSender } from './analytics.js';
+import {
+  buildEvent,
+  FunnelAnalyticsStore,
+  optedOut,
+  posthogSender,
+} from './analytics.js';
 import { bucketStore, parseSignup, rateLimiter, removeListed } from './waitlist.js';
 import { estimateMarkdownTokens, handleSiteMcpRequest } from './agent-readiness.js';
 import {
@@ -159,6 +164,8 @@ export function createServer({
   wristcrewProCheckoutUrl = process.env.WRISTCREW_PRO_CHECKOUT_URL || '',
   wristcrewConciergeCheckoutUrl = process.env.WRISTCREW_CONCIERGE_CHECKOUT_URL || '',
   wristcrewGumroadKitUrl = process.env.WRISTCREW_GUMROAD_KIT_URL || '',
+  analyticsLogPath = process.env.ANALYTICS_LOG_PATH || '/tmp/wristcrew-funnel.jsonl',
+  funnelStore = new FunnelAnalyticsStore({ logPath: analyticsLogPath }),
 } = {}) {
   const oauthStateKey = String(teslaWebhookSecret || teslaClientSecret || crypto.randomBytes(32).toString('hex'));
   const isSecureRequest = (req) => {
@@ -199,6 +206,7 @@ export function createServer({
   const servicesHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'services.html'), 'utf8');
   const startHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'start.html'), 'utf8');
   const manifestJson = fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8');
+  const attributionJs = fs.readFileSync(path.join(PUBLIC_DIR, 'attribution.js'), 'utf8');
   const teslaEnv = {
     TESLA_FLEET_PUBLIC_KEY_PEM: teslaPublicKeyPem,
     TESLA_CLIENT_ID: teslaClientId,
@@ -450,6 +458,72 @@ export function createServer({
     if (pathname === '/manifest.webmanifest') {
       res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
       res.end(manifestJson);
+      return;
+    }
+
+    if (pathname === '/attribution.js' && ['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+      res.end(req.method === 'HEAD' ? '' : attributionJs);
+      return;
+    }
+
+    if (pathname === '/api/analytics/event' && req.method === 'POST') {
+      if (optedOut(req)) {
+        res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: true, skipped: 'opted_out' }));
+        return;
+      }
+      let body = null;
+      try {
+        const raw = await readBody(req, 8192);
+        body = raw ? JSON.parse(raw) : null;
+      } catch (err) {
+        if (err && err.message === 'payload_too_large') {
+          res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'close' });
+          res.end(JSON.stringify({ ok: false, error: 'payload_too_large' }));
+          return;
+        }
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      let enriched = body;
+      if (body.referrerHost === undefined && body.referrer_host === undefined && req.headers.referer) {
+        try {
+          const refHost = new URL(req.headers.referer).hostname.toLowerCase();
+          const reqHost = String(req.headers.host || '').split(':')[0].toLowerCase();
+          if (refHost && refHost !== 'wristcrew.app' && refHost !== reqHost) {
+            enriched = { ...body, referrerHost: refHost };
+          }
+        } catch {}
+      }
+      const recorded = funnelStore.record(enriched);
+      if (!recorded.ok) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: recorded.error }));
+        return;
+      }
+      res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        highIntent: recorded.event.highIntent,
+        clientReferenceId: recorded.event.clientReferenceId,
+      }));
+      return;
+    }
+
+    if (pathname === '/api/analytics/funnel' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        ...funnelStore.getSummary(),
+      }));
       return;
     }
 
@@ -1124,7 +1198,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   removeListed(bucketStore(), process.env.WAITLIST_REMOVE)
     .then((n) => { if (n) console.log(`waitlist: removed ${n} listed entries`); })
     .catch((err) => console.error('waitlist removal failed:', err.message));
-  createServer().listen(port, '0.0.0.0', () => {
+  createServer({ funnelStore: new FunnelAnalyticsStore({ hydrate: true }) }).listen(port, '0.0.0.0', () => {
     console.log(`wristcrew-web listening on :${port} (sentry=${sentryState.enabled ? 'on' : 'off'}, release=${sentryState.release})`);
     startChannelsCronHeartbeat({
       checkFn: () => ({ ok: true }),

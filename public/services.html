@@ -90,6 +90,16 @@
     .guarantee-box {
       background: var(--surface); border: 1px solid rgba(191, 248, 79, 0.36); border-radius: 22px; padding: 26px; margin: 0 0 42px;
     }
+    .roi-guarantee-badge {
+      display: inline-flex; align-items: center; gap: 10px; margin: 18px 0 6px; padding: 12px 16px;
+      border-radius: 14px; background: rgba(191, 248, 79, 0.12); border: 1px solid rgba(191, 248, 79, 0.42);
+      color: #e9ffbe; font-size: 0.94rem; font-weight: 600; max-width: 780px;
+    }
+    .roi-guarantee-badge strong { color: var(--lime); }
+    .pro-strip {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 22px 26px;
+      margin: -28px 0 42px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px;
+    }
     .guarantee-box h2 { margin: 0 0 16px; font-size: 1.35rem; letter-spacing: -0.02em; }
     .guarantee-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px;
@@ -108,6 +118,7 @@
     footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--muted); font-size: 0.92rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
     @media (max-width: 640px) { .nav-links a:not(.cta) { display: none; } }
   </style>
+  <script src="/attribution.js" defer></script>
 </head>
 <body>
   <header>
@@ -126,11 +137,14 @@
   <main class="wrap">
     <section class="hero">
       <span class="pill">Live Today in Browser · Tesla OAuth Active · Direct Stripe Checkout</span>
-      <h1>Wristcrew Services for <span>Tesla Fleets</span> &amp; Autonomous Founders.</h1>
-      <p class="sub"><strong>Live today:</strong> Web App (<a href="/app">/app</a>), 15.4&Prime; Tesla Supercharger cockpit (<a href="/tesla">/tesla</a>), zero-wake Fleet Telemetry webhooks, and direct Stripe onboarding. Native iPhone, Apple Watch &amp; Mac apps are in priority TestFlight beta for Founding Pass &amp; Fleet members.</p>
+      <h1>Recover <span>$1,260+/mo</span> per 15-car Tesla fleet without waking sleeping cars.</h1>
+      <p class="sub"><strong>Live today:</strong> Zero-wake Tesla Fleet Telemetry (<a href="/tesla">/tesla</a>), automated guest virtual keys, 72-hour Turo claim &amp; SunPass reconciliation, and the 15.4&Prime; Supercharger Web App (<a href="/app">/app</a>). Native iPhone, Apple Watch &amp; Mac apps are in priority TestFlight beta for Founding Pass &amp; Fleet members.</p>
+      <div class="roi-guarantee-badge" role="note">
+        <span><strong>48-Hour ROI Guarantee:</strong> Wired in 48 hours. Recover $499+ in missed charging, tolls, or software waste in 30 days or 100% refunded.</span>
+      </div>
       <div style="margin-top:20px;display:flex;flex-wrap:wrap;gap:12px;">
-        <a class="cta" href="/start">Take the 60-Second ROI &amp; Plan Quiz &rarr;</a>
-        <a class="cta secondary" href="#plans">Jump to Plans</a>
+        <a class="cta" href="#plans">Choose Your 3-Path Fleet Plan &rarr;</a>
+        <a class="cta secondary" href="/start">Take the 60-Second ROI &amp; Plan Quiz</a>
       </div>
     </section>
 
@@ -145,72 +159,83 @@
       </figure>
     </section>
 
-    <section id="plans" class="offers" aria-label="Wristcrew service plans">
+    <section id="plans" class="offers" aria-label="Wristcrew 3-path fleet offer ladder">
+      <article class="offer">
+        <div>
+          <span class="tag amber">Path 1 · 48-Hour Turnkey Delivery · One-Time</span>
+          <h2>48h Setup Sprint</h2>
+          <div class="price-row">
+            <span class="price">$499</span>
+            <span class="cadence">one-time setup</span>
+          </div>
+          <p class="desc">White-glove implementation of Tesla Fleet API telemetry, OAuth 2.0, HMAC webhooks, and Turo claim automation wired to your exact fleet in 48 hours.</p>
+          <ul>
+            <li>Complete Tesla Developer domain key, OAuth 2.0 &amp; HMAC webhook setup</li>
+            <li>Co-Host read-only bridge, Turo turnover workflows &amp; Slack/email routing</li>
+            <li>Zero-wake API cost guardrails tuned under Tesla's $10/mo free API credit</li>
+            <li>Full Stripe PDF invoice for business expense reimbursement</li>
+            <li>Wired in 48 hours or 100% refunded plus 7 days post-launch engineering</li>
+          </ul>
+        </div>
+        <div>
+          <a id="cta-concierge" data-offer="setup_sprint_499" class="cta secondary full" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499) &rarr;</a>
+        </div>
+      </article>
+
       <article class="offer featured">
         <div>
-          <span class="tag live">Best For 3 to 50+ Car Hosts · B2B SaaS</span>
+          <span class="tag live">Path 2 · Best For 3 to 50+ Car Hosts · B2B SaaS</span>
           <h2>Tesla Fleet &amp; Turo Autopilot</h2>
           <div class="price-row">
             <span class="price">$29</span>
-            <span class="cadence">/ vehicle / month</span>
+            <span class="cadence">/ car / month</span>
           </div>
-          <p class="desc">Software-only Tesla Fleet API automation for Turo Power Hosts and commercial EV fleets. Adjustable 1 to 50 vehicles at checkout.</p>
+          <p class="desc">Software-only Tesla Fleet API automation for Turo Power Hosts and commercial EV fleets. Adjustable 1 to 50 vehicles at checkout. Zero long-term contracts.</p>
           <ul>
             <li>Automated time-bound guest virtual key handoffs &amp; revocation</li>
-            <li>Post-trip Supercharging &amp; toll invoice reconciliation briefs</li>
+            <li>Post-trip Supercharging, idle fee, mileage &amp; toll reimbursement PDFs</li>
             <li>Zero-wake protobuf Fleet Telemetry monitor (tire PSI, low SOC, efficiency)</li>
             <li>Dedicated operator Web App &amp; 15.4&Prime; Supercharger approval cockpit</li>
             <li>Direct onboarding with Igor within 24 hours (South Florida &amp; nationwide)</li>
           </ul>
         </div>
         <div>
-          <a id="cta-fleet" class="cta full" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Pilot ($29/car/mo) &rarr;</a>
+          <a id="cta-fleet" data-offer="fleet_autopilot_29" class="cta full" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Start Fleet Autopilot ($29/car/mo) &rarr;</a>
         </div>
       </article>
 
       <article class="offer">
         <div>
-          <span class="tag amber">48-Hour Turnkey Delivery · One-Time</span>
-          <h2>Done-For-You Setup Sprint</h2>
+          <span class="tag blue">Path 3 · 10 to 50+ Car Fleets · Turnkey Engine</span>
+          <h2>White-Label Direct Booking + SunPass Engine</h2>
           <div class="price-row">
-            <span class="price">$499</span>
-            <span class="cadence">one-time setup</span>
+            <span class="price">$1,500</span>
+            <span class="cadence">one-time deployment</span>
           </div>
-          <p class="desc">White-glove implementation of Wristcrew AI Agent Ops and/or Tesla Fleet API telemetry &amp; webhooks wired to your exact stack.</p>
+          <p class="desc">Own your repeat Tesla renters off Turo with a branded direct booking portal, automated SunPass/Turnpike toll matching, and 24/7 AI guest concierge.</p>
           <ul>
-            <li>Complete Tesla Developer domain key, OAuth 2.0 &amp; HMAC webhook setup</li>
-            <li>Custom Turo turnover workflows, inbox briefs &amp; Slack/email routing</li>
-            <li>Zero-wake API cost guardrails tuned under your vehicle telemetry budget</li>
-            <li>Full Stripe PDF invoice for business expense reimbursement</li>
-            <li>7 days of post-launch engineering follow-up included</li>
+            <li>Custom-domain direct booking portal and zero-download guest magic links</li>
+            <li>Automated SunPass &amp; MDX CSV toll matcher tied to trip start/end windows</li>
+            <li>AI guest concierge with live SOC context and host emergency escalation</li>
+            <li>Used EV battery SoH appraisal PDF tool for fleet buy/sell turns</li>
+            <li>Includes complete 48-hour Tesla Fleet API setup &amp; co-host bridge</li>
           </ul>
         </div>
         <div>
-          <a id="cta-concierge" class="cta secondary full" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499) &rarr;</a>
+          <a id="cta-whitelabel" data-offer="white_label_1500" class="cta secondary full" href="mailto:igor+wristcrew@igorganapolsky.com?subject=1500%20White-Label%20Direct%20Booking%20%2B%20SunPass%20Deployment">Book White-Label Engine ($1,500) &rarr;</a>
         </div>
       </article>
+    </section>
 
-      <article class="offer">
-        <div>
-          <span class="tag blue">Live Now · Individual Founders &amp; Drivers</span>
-          <h2>Wristcrew Pro Founding Pass</h2>
-          <div class="price-row">
-            <span class="price">$19</span>
-            <span class="cadence">/ month</span>
-          </div>
-          <p class="desc">Run your projects, inbox, and approvals from any browser or Tesla Supercharger screen with priority native app access.</p>
-          <ul>
-            <li>Live Wristcrew Web App &amp; 15.4&Prime; parked Tesla Supercharger cockpit</li>
-            <li>Antigravity-style Background Tasks drawer &amp; 1-tap Approve/Decline cards</li>
-            <li>Unified personal mailbox search &amp; drive-safe voice handoff workflow</li>
-            <li>Priority iPhone, Apple Watch &amp; Mac TestFlight beta onboarding</li>
-            <li>Cancel anytime directly from Stripe customer receipts</li>
-          </ul>
-        </div>
-        <div>
-          <a id="cta-pro" class="cta secondary full" href="https://buy.stripe.com/3cI28r4Yk7Dg7xTcGv3sJ16">Start Wristcrew Pro ($19/mo) &rarr;</a>
-        </div>
-      </article>
+    <section class="pro-strip" aria-label="Individual founder plan">
+      <div>
+        <span class="tag blue" style="margin-bottom:6px;">Individual Founders &amp; Solo Drivers · $19/mo</span>
+        <h2 style="margin:0 0 4px;font-size:1.2rem;">Wristcrew Pro Founding Pass</h2>
+        <p style="margin:0;color:var(--muted);font-size:0.92rem;max-width:660px;">Run your projects, inbox, and approvals from any browser or 15.4&Prime; parked Tesla Supercharger screen with priority iPhone, Apple Watch &amp; Mac TestFlight beta onboarding. Cancel anytime from Stripe receipts.</p>
+      </div>
+      <div>
+        <a id="cta-pro" data-offer="wristcrew_pro_19" class="cta secondary" href="https://buy.stripe.com/3cI28r4Yk7Dg7xTcGv3sJ16">Start Wristcrew Pro ($19/mo) &rarr;</a>
+      </div>
     </section>
 
     <section id="guarantee" class="guarantee-box" aria-labelledby="guarantee-heading">
@@ -286,6 +311,7 @@
           el.href = offer.checkoutUrl;
         }
       });
+      if (typeof window.wcTagStripeLinks === 'function') window.wcTagStripeLinks();
     }).catch(function () {});
   </script>
 </body>

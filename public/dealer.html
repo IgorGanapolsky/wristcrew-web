@@ -63,6 +63,7 @@
       .grid-2 { display: block !important; }
     }
   </style>
+  <script src="/attribution.js" defer></script>
 </head>
 <body>
   <header>
@@ -281,7 +282,10 @@
         document.getElementById('d-cur-range').value = String(Math.round(audit.fullRatedRangeMi));
         updated = true;
       }
-      if (updated) runAppraisal();
+      if (updated && dealerBanner) {
+        dealerBanner.textContent = 'Connected zero-wake year, odometer, and range pre-filled below. Confirm the vehicle VIN, trim, and original EPA rated range before generating the appraisal.';
+        dealerBanner.style.display = 'block';
+      }
     }
 
     var dealerParams = new URLSearchParams(window.location.search);
@@ -309,8 +313,15 @@
       dealerBanner.style.display = 'block';
     }
 
-    document.getElementById('dealer-form').addEventListener('submit', function (e) { e.preventDefault(); runAppraisal(); });
-    document.getElementById('btn-print-appraisal').addEventListener('click', function () { window.print(); });
+    document.getElementById('dealer-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (typeof window.wcTrack === 'function') window.wcTrack('dealer_appraisal_generated', { offer: 'dealer_appraisal_pdf' });
+      runAppraisal();
+    });
+    document.getElementById('btn-print-appraisal').addEventListener('click', function () {
+      if (typeof window.wcTrack === 'function') window.wcTrack('pdf_exported', { offer: 'dealer_appraisal_pdf' });
+      window.print();
+    });
     runAppraisal();
   </script>
 </body>

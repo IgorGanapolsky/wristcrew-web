@@ -2,8 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import vm from 'node:vm';
 import { createServer } from '../server.js';
+import {
+  buildStripeClientReferenceId,
+  FunnelAnalyticsStore,
+  sanitizeFunnelEvent,
+} from '../analytics.js';
 import {
   buildLiveOauthAuditSummary,
   buildTeslaOAuthStart,
@@ -667,6 +674,13 @@ test('GET /api/tesla/oauth/start, /callback, and /audit-session enforce returnTo
   assert.equal(unitAudit.wakesUsed, 0);
   assert.equal(unitAudit.wakeCostUsd, 0);
   assert.ok(!JSON.stringify(unitAudit).includes(primaryVin));
+
+  const vinNameAudit = buildLiveOauthAuditSummary({
+    vehicleCheckOk: true,
+    vehicles: [{ id_s: '102', vin: primaryVin, display_name: primaryVin, state: 'asleep' }],
+  });
+  assert.equal(vinNameAudit.primaryDisplayName, '***412088');
+  assert.ok(!JSON.stringify(vinNameAudit).includes(primaryVin));
 
   const signedAuditNow = signTeslaAuditSession(unitAudit, webhookSecret, { nowMs: 1_700_000_000_000, ttlSeconds: 900 });
   assert.equal(verifyTeslaAuditSession(signedAuditNow, webhookSecret, { nowMs: 1_700_000_100_000 }).ok, true);
@@ -1725,5 +1739,264 @@ test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts,
       assert.equal(confirmedDom.escEl.textContent, '');
       assert.match(confirmedDom.qaAnswerEl.textContent, /Supercharger/i);
     });
+  });
+});
+
+test('buildStripeClientReferenceId, sanitizeFunnelEvent, and FunnelAnalyticsStore enforce deterministic attribution, PII stripping, and bounded storage', () => {
+  const exact = buildStripeClientReferenceId({
+    utmSource: 'email_pvp',
+    utmCampaign: 'jan2027',
+    company: 'Joulez',
+    page: '/tesla',
+  });
+  assert.equal(exact, 'src_email_pvp__cmp_jan2027__co_joulez__pg_tesla');
+  assert.equal(exact, buildStripeClientReferenceId({
+    utmSource: 'email_pvp',
+    utmCampaign: 'jan2027',
+    company: 'Joulez',
+    page: '/tesla',
+  }));
+
+  const oversized = buildStripeClientReferenceId({
+    utmSource: 'x'.repeat(120),
+    utmCampaign: 'y'.repeat(120),
+    company: 'Acme Fleet alice@example.com (201) 555-0199 ' + 'z'.repeat(120),
+    page: '/guide/turo-tesla-supercharger-reimbursement?email=leak@test.com',
+    visitorId: 'v_' + 'a1b2c3d4'.repeat(10),
+  });
+  assert.ok(oversized.length <= 190, `length was ${oversized.length}`);
+  assert.match(oversized, /^[A-Za-z0-9_-]{1,190}$/);
+  assert.doesNotMatch(oversized, /alice|example|555|leak/i);
+
+  assert.equal(buildStripeClientReferenceId({}), 'src_direct');
+
+  const rejected = sanitizeFunnelEvent({ event: 'unknown_event' });
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.status, 400);
+
+  const syntheticApiKey = ['sk', 'live', 'fixture12345678901234'].join('_');
+  const sanitized = sanitizeFunnelEvent({
+    event: 'checkout_clicked',
+    page: '/tesla?email=secret@fleet.io',
+    utmSource: 'email_pvp',
+    utmCampaign: 'jan2027',
+    company: 'Joulez Rentals owner@joulez.io (305) 555-0144 Bearer tok_abc1234567890123',
+    fleetSize: '16-50+ Teslas',
+    market: 'MIA / FLL',
+    offer: `setup_sprint_499 ${syntheticApiKey}`,
+    visitorId: 'v_1234abcd',
+    referrerHost: 'https://t.co/redirect?token=abc',
+  });
+  assert.equal(sanitized.ok, true);
+  assert.equal(sanitized.event.highIntent, true);
+  assert.equal(sanitized.event.page, '/tesla');
+  assert.equal(sanitized.event.referrerHost, 't.co');
+  assert.equal(sanitized.event.company, 'Joulez Rentals');
+  assert.equal(sanitized.event.offer, 'setup_sprint_499');
+  assert.doesNotMatch(JSON.stringify(sanitized.event), /owner@joulez|secret@fleet|555-0144|fixture123456|tok_abc/i);
+
+  const tmpLog = path.join(os.tmpdir(), `wristcrew-funnel-test-${Date.now()}-${Math.random().toString(36).slice(2)}.jsonl`);
+  try {
+    const store = new FunnelAnalyticsStore({ maxEvents: 3, logPath: tmpLog });
+    for (let i = 0; i < 5; i += 1) {
+      store.record({ event: 'page_view', page: '/tesla', utmSource: 'email_pvp', visitorId: `v_${i}` });
+    }
+    const summary = store.getSummary();
+    assert.equal(summary.totalEvents, 3);
+    assert.equal(summary.uniqueVisitors, 3);
+    const lines = fs.readFileSync(tmpLog, 'utf8').trim().split('\n');
+    assert.equal(lines.length, 5);
+
+    const hydrated = new FunnelAnalyticsStore({ maxEvents: 3, logPath: tmpLog, hydrate: true });
+    assert.equal(hydrated.getSummary().totalEvents, 3);
+  } finally {
+    fs.rmSync(tmpLog, { force: true });
+  }
+
+  const readOnlyStore = new FunnelAnalyticsStore({ logPath: '/dev/null/cannot-create/funnel.jsonl' });
+  const rec = readOnlyStore.record({ event: 'pdf_exported', page: '/tesla', utmSource: 'direct' });
+  assert.equal(rec.ok, true);
+  assert.equal(readOnlyStore.getSummary().totalEvents, 1);
+});
+
+test('POST /api/analytics/event, GET /api/analytics/funnel, GET /attribution.js, and conversion upgrades on /tesla and /services work end-to-end', async () => {
+  await withServer({ analyticsLogPath: '' }, async (base) => {
+    const attrRes = await fetch(`${base}/attribution.js`);
+    assert.equal(attrRes.status, 200);
+    assert.match(attrRes.headers.get('content-type') || '', /application\/javascript/);
+    const attrScript = await attrRes.text();
+    assert.doesNotThrow(() => new vm.Script(attrScript, { filename: 'public/attribution.js' }));
+
+    const badEvent = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'not_allowed', page: '/tesla' }),
+    });
+    assert.equal(badEvent.status, 400);
+
+    const badJson = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid',
+    });
+    assert.equal(badJson.status, 400);
+
+    const tooBig = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'page_view', company: 'a'.repeat(9000) }),
+    });
+    assert.equal(tooBig.status, 413);
+
+    const eventsToPost = [
+      { event: 'page_view', page: '/tesla', utmSource: 'email_pvp', utmCampaign: 'jan2027', company: 'Joulez', market: 'MIA', fleetSize: '16-50+ Teslas', visitorId: 'v_joulez1' },
+      { event: 'calculator_used', page: '/tesla', utmSource: 'email_pvp', utmCampaign: 'jan2027', company: 'Joulez', market: 'MIA', fleetSize: '16-50+ Teslas', visitorId: 'v_joulez1' },
+      { event: 'pdf_exported', page: '/tesla', utmSource: 'email_pvp', utmCampaign: 'jan2027', company: 'Joulez ceo@joulez.io', market: 'MIA', fleetSize: '16-50+ Teslas', offer: 'turo_turnover_pdf', visitorId: 'v_joulez1' },
+      { event: 'checkout_clicked', page: '/tesla', utmSource: 'email_pvp', utmCampaign: 'jan2027', company: 'Joulez', market: 'MIA', fleetSize: '16-50+ Teslas', offer: 'setup_sprint_499', visitorId: 'v_joulez1' },
+      { event: 'page_view', page: '/services', utmSource: 'x_24x7', utmCampaign: 'launch', visitorId: 'v_x2' },
+      { event: 'audit_submitted', page: '/tesla', utmSource: 'x_24x7', utmCampaign: 'launch', market: 'FLL', fleetSize: '6-15 Teslas', offer: 'free_1_car_audit', visitorId: 'v_x2' },
+    ];
+
+    for (const payload of eventsToPost) {
+      const res = await fetch(`${base}/api/analytics/event`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      assert.equal(res.status, 202);
+      const body = await res.json();
+      assert.equal(body.ok, true);
+      assert.equal(typeof body.highIntent, 'boolean');
+      assert.match(body.clientReferenceId, /^[A-Za-z0-9_-]{1,190}$/);
+    }
+
+    const funnelRes = await fetch(`${base}/api/analytics/funnel`);
+    assert.equal(funnelRes.status, 200);
+    assert.equal(funnelRes.headers.get('cache-control'), 'no-store');
+    const summary = await funnelRes.json();
+    assert.equal(summary.ok, true);
+    assert.ok(summary.generatedAt);
+    assert.equal(summary.totalEvents, 6);
+    assert.equal(summary.uniqueVisitors, 2);
+    assert.equal(summary.funnelCounts.page_view, 2);
+    assert.equal(summary.funnelCounts.calculator_used, 1);
+    assert.equal(summary.funnelCounts.pdf_exported, 1);
+    assert.equal(summary.funnelCounts.checkout_clicked, 1);
+    assert.equal(summary.funnelCounts.audit_submitted, 1);
+    assert.equal(summary.conversionRates.highIntentCount, 3);
+    assert.equal(summary.conversionRates.visitToCheckoutPct, 50);
+    assert.equal(summary.bySource.email_pvp.views, 1);
+    assert.equal(summary.bySource.email_pvp.highIntent, 2);
+    assert.equal(summary.bySource.email_pvp.checkoutClicks, 1);
+    assert.equal(summary.bySource.x_24x7.views, 1);
+    assert.equal(summary.bySource.x_24x7.highIntent, 1);
+    assert.equal(summary.byCampaign.jan2027.checkoutClicks, 1);
+    assert.equal(summary.recentHighIntent.length, 3);
+    for (const item of summary.recentHighIntent) {
+      assert.deepEqual(
+        Object.keys(item).sort(),
+        ['clientReferenceId', 'company', 'event', 'fleetSize', 'market', 'offer', 'page', 'ts', 'utmCampaign', 'utmSource'],
+      );
+      assert.equal(item.visitorId, undefined);
+      assert.doesNotMatch(JSON.stringify(item), /ceo@joulez\.io/i);
+    }
+
+    const storageMap = new Map();
+    const beacons = [];
+    let clickHandler = null;
+    const stripeLink = {
+      tagName: 'A',
+      id: 'cta-fleet',
+      textContent: 'Start Fleet Autopilot ($29/car/mo)',
+      attrs: {
+        href: 'https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15?prefilled_promo_code=LAUNCH',
+        'data-offer': 'fleet_autopilot_29',
+      },
+      getAttribute(k) { return this.attrs[k] || null; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      closest(sel) { return sel === 'a[href]' ? this : null; },
+    };
+    const oauthLink = {
+      tagName: 'A',
+      id: 'connect-tesla-cta',
+      textContent: 'Connect Tesla Fleet (OAuth)',
+      attrs: { href: '/api/tesla/oauth/start', 'data-offer': 'tesla_oauth' },
+      getAttribute(k) { return this.attrs[k] || null; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      closest(sel) { return sel === 'a[href]' ? this : null; },
+    };
+    const attrWindow = {
+      location: {
+        origin: 'https://wristcrew.app',
+        hostname: 'wristcrew.app',
+        pathname: '/tesla',
+        search: '?utm_source=email_pvp&utm_medium=email&utm_campaign=jan2027&company=Joulez&fleet=15&market=MIA',
+      },
+      localStorage: {
+        getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+        setItem: (k, v) => storageMap.set(k, String(v)),
+      },
+      crypto: { randomUUID: () => '11112222-3333-4444-5555-666677778888' },
+    };
+    const attrSandbox = {
+      window: attrWindow,
+      URL,
+      URLSearchParams,
+      Date,
+      Math,
+      Blob: class MockBlob { constructor(parts) { this.textVal = parts.join(''); } },
+      navigator: {
+        sendBeacon: (url, blob) => {
+          beacons.push({ url, body: JSON.parse(blob.textVal) });
+          return true;
+        },
+      },
+      document: {
+        readyState: 'complete',
+        referrer: 'https://mail.google.com/mail/u/0/',
+        documentElement: {},
+        querySelectorAll: (sel) => (sel === 'a[href*="buy.stripe.com"]' ? [stripeLink] : []),
+        addEventListener: (ev, fn) => { if (ev === 'click') clickHandler = fn; },
+      },
+    };
+    vm.runInNewContext(attrScript, attrSandbox, { filename: 'public/attribution.js' });
+
+    const taggedUrl = new URL(stripeLink.getAttribute('href'));
+    assert.equal(taggedUrl.origin + taggedUrl.pathname, 'https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15');
+    assert.equal(taggedUrl.searchParams.get('prefilled_promo_code'), 'LAUNCH');
+    assert.equal(
+      taggedUrl.searchParams.get('client_reference_id'),
+      'src_email_pvp__cmp_jan2027__co_joulez__pg_tesla__vid_v_1111222233334444',
+    );
+    assert.equal(beacons.length, 1);
+    assert.equal(beacons[0].url, '/api/analytics/event');
+    assert.equal(beacons[0].body.event, 'page_view');
+    assert.equal(beacons[0].body.utmSource, 'email_pvp');
+    assert.equal(beacons[0].body.company, 'Joulez');
+    assert.ok(storageMap.has('wc_attr_v1'));
+
+    clickHandler({ target: stripeLink });
+    clickHandler({ target: oauthLink });
+    attrWindow.wcTrack('sunpass_matched', { offer: 'sunpass_csv_matcher' });
+    assert.deepEqual(
+      beacons.map((b) => b.body.event),
+      ['page_view', 'checkout_clicked', 'oauth_connect_clicked', 'sunpass_matched'],
+    );
+    assert.equal(beacons[1].body.offer, 'fleet_autopilot_29');
+
+    const roiGuaranteeCopy = 'Wired in 48 hours. Recover $499+ in missed charging, tolls, or software waste in 30 days or 100% refunded.';
+    for (const route of ['/tesla', '/services', '/guest', '/dealer']) {
+      const html = await (await fetch(`${base}${route}`)).text();
+      assert.match(html, /<script src="\/attribution\.js" defer><\/script>/, `${route} must load /attribution.js`);
+    }
+    for (const route of ['/tesla', '/services']) {
+      const html = await (await fetch(`${base}${route}`)).text();
+      assert.ok(html.includes(roiGuaranteeCopy), `${route} missing 48-hour ROI guarantee badge`);
+      assert.match(html, /\$499/);
+      assert.match(html, /\$29/);
+      assert.match(html, /\$1,500/);
+      assert.match(html, /https:\/\/buy\.stripe\.com\/bJe7sLeyU7DgaK5eOD3sJ15/);
+      assert.match(html, /https:\/\/buy\.stripe\.com\/eVq3cvgH26zccSdfSH3sJ17/);
+    }
   });
 });
