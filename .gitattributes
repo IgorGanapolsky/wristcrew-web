@@ -1,0 +1,14 @@
+# Linear Reviews file-type grouping (docs: linear.app/docs/reviews)
+*.js review-implementation
+public/*.html review-implementation
+public/*.js review-implementation
+public/*.webmanifest review-implementation
+tests/** review-test
+*.md review-documentation
+AGENTS.md review-agent-guidance
+REVIEW.md review-agent-guidance
+.agents/** review-agent-guidance
+public/assets/** review-assets
+public/*.webp review-assets
+public/*.png review-assets
+package-lock.json review-generated linguist-generated=true
