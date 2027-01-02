@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
-const BOT = /bot|crawl|spider|epochal|slurp|yandex|duckduck|bytespider|ahrefs|semrush|mj12|petalbot|preview|curl|wget|python|headless|phantom|playwright|puppeteer|monitor|uptime|fetch|http-client|claude|chatgpt|perplexity|facebookexternalhit|slackbot|discordbot|linkedinbot|telegrambot|whatsapp/i;
+const BOT = /bot|crawl|spider|epochal|slurp|yandex|duckduckbot|bytespider|ahrefs|semrush|mj12|petalbot|preview|curl|wget|python|headless|phantom|playwright|puppeteer|monitor|uptime|fetch|http-client|claude|chatgpt|perplexity|facebookexternalhit|slackbot|discordbot|linkedinbot|telegrambot/i;
 const UTM = ['utm_source', 'utm_medium', 'utm_campaign'];
 
 export function isBotUserAgent(req) {

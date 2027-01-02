@@ -2,7 +2,7 @@
   var STORAGE_KEY = 'wc_attr_v1';
   var ENDPOINT = '/api/analytics/event';
 
-  var BOT_UA_RE = /bot|crawl|spider|epochal|slurp|yandex|duckduck|bytespider|ahrefs|semrush|mj12|petalbot|headless|phantom|playwright|puppeteer|curl|wget|python|preview|facebookexternalhit|slackbot|discordbot|linkedinbot|telegrambot|whatsapp/i;
+  var BOT_UA_RE = /bot|crawl|spider|epochal|slurp|yandex|duckduckbot|bytespider|ahrefs|semrush|mj12|petalbot|headless|phantom|playwright|puppeteer|curl|wget|python|preview|facebookexternalhit|slackbot|discordbot|linkedinbot|telegrambot/i;
 
   function isOptedOut() {
     try {

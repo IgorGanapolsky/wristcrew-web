@@ -2317,6 +2317,30 @@ test('bot user agents do not rewrite Stripe links or pollute funnel analytics, a
     const funnel = await (await fetch(`${base}/api/analytics/funnel`)).json();
     assert.equal(funnel.totalEvents, 0);
 
+    const ddgHuman = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/149.0.0.0 Mobile Safari/537.36 DuckDuckGo/5',
+      },
+      body: JSON.stringify({ event: 'page_view', page: '/dealer', utmSource: 'email_pvp' }),
+    });
+    assert.equal(ddgHuman.status, 202);
+    const ddgHumanBody = await ddgHuman.json();
+    assert.equal(ddgHumanBody.ok, true);
+    assert.equal(ddgHumanBody.skipped, undefined);
+
+    const ddgBot = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'DuckDuckBot/1.0; (+http://duckduckgo.com/duckduckbot.html)',
+      },
+      body: JSON.stringify({ event: 'checkout_clicked', page: '/dealer' }),
+    });
+    assert.equal(ddgBot.status, 202);
+    assert.deepEqual(await ddgBot.json(), { ok: true, skipped: 'automated' });
+
     const attrScript = await (await fetch(`${base}/attribution.js`)).text();
     for (const botNav of [
       { userAgent: 'Mozilla/5.0 (compatible; Epochal-Search/1.0) Chrome/149.0.0.0', webdriver: false },
