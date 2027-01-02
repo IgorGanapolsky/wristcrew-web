@@ -552,13 +552,7 @@ export function createServer({
     }
 
     if (pathname === '/api/analytics/revops' && req.method === 'GET') {
-      const teslaStatus = buildTeslaStatus({
-        publicKeyPem: teslaPublicKeyPem,
-        clientId: teslaClientId,
-        clientSecret: teslaClientSecret,
-        webhookSecret: teslaWebhookSecret,
-        checkoutUrl: teslaCheckoutUrl || wristcrewFleetCheckoutUrl,
-      });
+      const teslaStatus = buildTeslaStatus(teslaEnv);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({
         ok: true,
