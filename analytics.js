@@ -176,6 +176,77 @@ export function buildStripeClientReferenceId(attribution = {}) {
   return token || 'src_direct';
 }
 
+export function parseClientReferenceId(rawRef) {
+  const result = {
+    utmSource: 'direct',
+    utmCampaign: '',
+    company: '',
+    page: '',
+    visitorId: '',
+  };
+  const input = String(rawRef || '').trim();
+  if (!input) return result;
+  for (const part of input.split('__')) {
+    if (part.startsWith('src_')) {
+      const val = toSafeToken(part.slice(4), 32);
+      if (val) result.utmSource = val;
+    } else if (part.startsWith('cmp_')) {
+      result.utmCampaign = toSafeToken(part.slice(4), 40);
+    } else if (part.startsWith('co_')) {
+      result.company = toSafeToken(part.slice(3), 36);
+    } else if (part.startsWith('pg_')) {
+      const pg = toSafeToken(part.slice(3), 32);
+      if (pg) result.page = pg === 'home' ? '/' : `/${pg}`;
+    } else if (part.startsWith('vid_')) {
+      result.visitorId = sanitizeIdentifier(part.slice(4), 24);
+    }
+  }
+  return result;
+}
+
+export function verifyStripeWebhookSignature(
+  rawBody,
+  sigHeader,
+  secret,
+  { toleranceSec = 300, nowSec = Math.floor(Date.now() / 1000) } = {},
+) {
+  const key = String(secret || '').trim();
+  if (!key) return { ok: false, error: 'stripe_webhook_unconfigured' };
+  const header = String(sigHeader || '').trim();
+  if (!header) return { ok: false, error: 'missing_stripe_signature' };
+
+  let timestamp = null;
+  const signatures = [];
+  for (const piece of header.split(',')) {
+    const idx = piece.indexOf('=');
+    if (idx <= 0) continue;
+    const k = piece.slice(0, idx).trim();
+    const v = piece.slice(idx + 1).trim();
+    if (k === 't' && /^\d{9,12}$/.test(v)) {
+      timestamp = Number(v);
+    } else if (k === 'v1' && /^[a-f0-9]{64}$/i.test(v)) {
+      signatures.push(v.toLowerCase());
+    }
+  }
+  if (timestamp === null || signatures.length === 0) {
+    return { ok: false, error: 'malformed_stripe_signature' };
+  }
+  if (Math.abs(nowSec - timestamp) > toleranceSec) {
+    return { ok: false, error: 'expired_stripe_signature' };
+  }
+
+  const expected = crypto
+    .createHmac('sha256', key)
+    .update(`${timestamp}.${String(rawBody || '')}`, 'utf8')
+    .digest('hex');
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  const matched = signatures.some((sig) => {
+    const buf = Buffer.from(sig, 'utf8');
+    return buf.length === expectedBuf.length && crypto.timingSafeEqual(buf, expectedBuf);
+  });
+  return matched ? { ok: true, timestamp } : { ok: false, error: 'invalid_stripe_signature' };
+}
+
 export function sanitizeFunnelEvent(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, status: 400, error: 'invalid_funnel_event' };
@@ -241,6 +312,8 @@ export class FunnelAnalyticsStore {
     this.maxEvents = Math.max(1, Number(maxEvents) || 2000);
     this.logPath = logPath || '';
     this.events = [];
+    this.conversions = [];
+    this.seenConversionIds = new Set();
     if (hydrate && this.logPath) {
       this.#hydrateFromLog();
     }
@@ -254,11 +327,66 @@ export class FunnelAnalyticsStore {
       for (const line of recentLines) {
         try {
           const parsed = JSON.parse(line);
+          if (parsed && parsed.kind === 'stripe_conversion') {
+            this.recordStripeConversion(parsed, { persist: false });
+            continue;
+          }
           const sanitized = sanitizeFunnelEvent(parsed);
           if (sanitized.ok) this.events.push(sanitized.event);
         } catch {}
       }
     } catch {}
+  }
+
+  recordStripeConversion(raw, { persist = true } = {}) {
+    if (!raw || typeof raw !== 'object') {
+      return { ok: false, error: 'invalid_conversion' };
+    }
+    const eventId = sanitizeIdentifier(raw.eventId ?? raw.id, 80);
+    if (!eventId) return { ok: false, error: 'missing_event_id' };
+    if (this.seenConversionIds.has(eventId)) {
+      return { ok: true, duplicate: true, recorded: false };
+    }
+    const amountCents = Number(raw.amountCents ?? raw.amount_total ?? raw.amount_paid ?? 0);
+    const livemode = Boolean(raw.livemode);
+    const currency = toSafeToken(raw.currency || 'usd', 8) || 'usd';
+    const eventType = stripPii(raw.eventType || 'checkout.session.completed', 60);
+    const refId = sanitizeIdentifier(raw.clientReferenceId ?? raw.client_reference_id, 190);
+    const parsedRef = parseClientReferenceId(refId);
+    const parsedTs = raw.ts ? new Date(raw.ts) : null;
+    const ts = parsedTs && !Number.isNaN(parsedTs.getTime()) ? parsedTs.toISOString() : new Date().toISOString();
+
+    this.seenConversionIds.add(eventId);
+    if (!livemode || !Number.isFinite(amountCents) || amountCents <= 0) {
+      return { ok: true, duplicate: false, recorded: false, ignoredReason: livemode ? 'non_positive_amount' : 'test_mode', attribution: parsedRef };
+    }
+
+    const entry = {
+      kind: 'stripe_conversion',
+      ts,
+      eventId,
+      eventType,
+      livemode: true,
+      currency,
+      amountCents: Math.round(amountCents),
+      amountUsd: Math.round(amountCents) / 100,
+      clientReferenceId: refId,
+      utmSource: parsedRef.utmSource,
+      utmCampaign: parsedRef.utmCampaign,
+      company: parsedRef.company,
+      page: parsedRef.page,
+      visitorId: parsedRef.visitorId,
+    };
+    this.conversions.push(entry);
+    while (this.conversions.length > this.maxEvents) {
+      this.conversions.shift();
+    }
+    if (persist && this.logPath) {
+      try {
+        fs.appendFileSync(this.logPath, `${JSON.stringify(entry)}\n`, 'utf8');
+      } catch {}
+    }
+    return { ok: true, duplicate: false, recorded: true, conversion: entry, attribution: parsedRef };
   }
 
   record(raw) {
@@ -318,6 +446,24 @@ export class FunnelAnalyticsStore {
         clientReferenceId: ev.clientReferenceId,
       }));
 
+    let settledCents = 0;
+    const revenueBySource = {};
+    const revenueByCampaign = {};
+    for (const conv of this.conversions) {
+      settledCents += conv.amountCents;
+      const src = conv.utmSource || 'direct';
+      const cmp = conv.utmCampaign || 'none';
+      if (!Object.hasOwn(revenueBySource, src)) revenueBySource[src] = { paidCount: 0, revenueUsd: 0 };
+      revenueBySource[src].paidCount += 1;
+      revenueBySource[src].revenueUsd = Math.round((revenueBySource[src].revenueUsd + conv.amountUsd) * 100) / 100;
+      if (!Object.hasOwn(revenueByCampaign, cmp)) revenueByCampaign[cmp] = { paidCount: 0, revenueUsd: 0 };
+      revenueByCampaign[cmp].paidCount += 1;
+      revenueByCampaign[cmp].revenueUsd = Math.round((revenueByCampaign[cmp].revenueUsd + conv.amountUsd) * 100) / 100;
+    }
+
+    const paidCount = this.conversions.length;
+    const settledRevenueUsd = Math.round(settledCents) / 100;
+
     return {
       totalEvents: this.events.length,
       uniqueVisitors: visitors.size,
@@ -325,11 +471,44 @@ export class FunnelAnalyticsStore {
       conversionRates: {
         toolToHighIntentPct: roundPct(highIntentCount, toolEvents),
         visitToCheckoutPct: roundPct(funnelCounts.checkout_clicked, funnelCounts.page_view),
+        checkoutToPaidPct: roundPct(paidCount, funnelCounts.checkout_clicked),
+        visitToPaidPct: roundPct(paidCount, funnelCounts.page_view),
         highIntentCount,
       },
       bySource,
       byCampaign,
+      revenue: {
+        settledRevenueUsd,
+        paidConversionsCount: paidCount,
+        bySource: revenueBySource,
+        byCampaign: revenueByCampaign,
+        targetAfterTaxDailyUsd: 300,
+        requiredGrossDailyUsd: 445,
+      },
       recentHighIntent,
+    };
+  }
+
+  getRevOpsObservability({
+    release = '',
+    uptimeSeconds = 0,
+    sentryConfigured = false,
+    teslaReady = false,
+    stripeWebhookConfigured = false,
+  } = {}) {
+    const summary = this.getSummary();
+    return {
+      ...summary,
+      observability: {
+        release: String(release || ''),
+        uptimeSeconds: Math.max(0, Math.round(Number(uptimeSeconds) || 0)),
+        sentryConfigured: Boolean(sentryConfigured),
+        teslaReady: Boolean(teslaReady),
+        stripeWebhookConfigured: Boolean(stripeWebhookConfigured),
+        analyticsPersistence: Boolean(this.logPath),
+        botFilteringEnabled: true,
+        offSwitchActive: false,
+      },
     };
   }
 }
