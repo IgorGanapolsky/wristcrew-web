@@ -8,9 +8,11 @@ import {
   buildTeslaOAuthStart,
   buildTeslaStatus,
   buildTuroTurnoverPacket,
+  dispatchGuestConciergeEscalation,
   estimateFleetApiMonthlyCost,
   evaluateFleetExpansionEconomics,
   evaluateFleetTelemetryAnomaly,
+  evaluateGuestConciergeQuestion,
   evaluateTeslaCommuteEvent,
   normalizePublicKeyPem,
   verifyTeslaWebhookSignature,
@@ -1095,5 +1097,345 @@ test('AI guest concierge, used Tesla dealer appraisal, speeding/geofence alerts,
       body: JSON.stringify({ vin: '7SAYGDEE4RF412088' }),
     });
     assert.equal(keyUnauth.status, 401);
+
+    const superchargerQ = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Where is the nearest Supercharger?', batterySocPct: 62, airport: 'MIA' }),
+    })).json();
+    assert.equal(superchargerQ.category, 'charging_and_supercharging');
+    assert.equal(superchargerQ.escalateToHost, false);
+
+    const startChargingQ = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'How do I start charging?', batterySocPct: 62, airport: 'MIA' }),
+    })).json();
+    assert.equal(startChargingQ.category, 'charging_and_supercharging');
+    assert.equal(startChargingQ.escalateToHost, false);
+
+    const returnChargingQ = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'How much charging is required before return?', batterySocPct: 95, returnSocPct: 85 }),
+    })).json();
+    assert.equal(returnChargingQ.category, 'return_and_billing');
+    assert.match(returnChargingQ.answer, /85%/);
+    assert.equal(returnChargingQ.escalateToHost, false);
+
+    assert.equal(emergencyQ.hostNotified, false);
+    assert.equal(emergencyQ.escalationStatus, 'unconfirmed');
+    assert.equal(emergencyQ.escalationReceipt, null);
+    assert.match(emergencyQ.answer, /UNCONFIRMED/);
+
+    assert.equal(lowSocQ.hostNotified, false);
+    assert.equal(lowSocQ.escalationStatus, 'unconfirmed');
+    assert.equal(lowSocQ.escalationReceipt, null);
+    assert.match(lowSocQ.answer, /UNCONFIRMED/);
+
+    const fifteenPctControl = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Where do I park?', batterySocPct: 15 }),
+    })).json();
+    assert.equal(fifteenPctControl.escalateToHost, false);
+    assert.equal(fifteenPctControl.hostNotified, false);
+    assert.equal(fifteenPctControl.escalationStatus, 'none');
+    assert.equal(fifteenPctControl.escalationReceipt, null);
+
+    const exactTollCsv = [
+      'Transponder/Plate,Transaction Date/Time,Plaza/Location,Amount',
+      '12345,2027-01-01T14:20:00Z,Expected Car,$1.00',
+      '912345,2027-01-01T15:00:00Z,Other Car Overlap,$7.50',
+    ].join('\n');
+    const exactTolls = await (await fetch(`${base}/api/tesla/fleet/match-sunpass`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: '12345',
+        tripStartIso: '2027-01-01T12:00:00Z',
+        tripEndIso: '2027-01-02T18:00:00Z',
+        csvText: exactTollCsv,
+      }),
+    })).json();
+    assert.equal(exactTolls.ok, true);
+    assert.equal(exactTolls.tollCount, 1);
+    assert.equal(exactTolls.totalReimbursementUsd, 1);
+  });
+
+  await withServer({
+    guestEscalationNotifier: async () => ({ ok: false, channel: 'webhook', error: 'delivery_rejected' }),
+  }, async (base) => {
+    const rejectedFlat = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Flat tire on I-95', batterySocPct: 45 }),
+    })).json();
+    assert.equal(rejectedFlat.escalateToHost, true);
+    assert.equal(rejectedFlat.hostNotified, false);
+    assert.equal(rejectedFlat.escalationStatus, 'rejected');
+    assert.equal(rejectedFlat.escalationReceipt?.status, 'rejected');
+    assert.equal(rejectedFlat.escalationReceipt?.receiptId, null);
+    assert.match(rejectedFlat.answer, /UNCONFIRMED/);
+
+    const rejectedLow = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Where do I park?', batterySocPct: 11 }),
+    })).json();
+    assert.equal(rejectedLow.hostNotified, false);
+    assert.equal(rejectedLow.escalationStatus, 'rejected');
+    assert.match(rejectedLow.answer, /UNCONFIRMED/);
+  });
+
+  await withServer({
+    guestEscalationNotifier: async ({ escalationId }) => ({
+      ok: true,
+      escalationId,
+      receiptId: 'rcpt-live-991',
+      channel: 'host-webhook',
+    }),
+  }, async (base) => {
+    const confirmedFlat = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Flat tire on I-95', batterySocPct: 45 }),
+    })).json();
+    assert.equal(confirmedFlat.escalateToHost, true);
+    assert.equal(confirmedFlat.hostNotified, true);
+    assert.equal(confirmedFlat.escalationStatus, 'confirmed');
+    assert.equal(confirmedFlat.escalationReceipt?.receiptId, 'rcpt-live-991');
+    assert.match(confirmedFlat.answer, /CONFIRMED.*rcpt-live-991/);
+
+    const confirmedControl = await (await fetch(`${base}/api/tesla/guest/concierge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Where is the nearest Supercharger?', batterySocPct: 15 }),
+    })).json();
+    assert.equal(confirmedControl.escalateToHost, false);
+    assert.equal(confirmedControl.hostNotified, false);
+    assert.equal(confirmedControl.escalationStatus, 'none');
+    assert.equal(confirmedControl.category, 'charging_and_supercharging');
+  });
+
+  const schemaSqlCheck = fs.readFileSync(new URL('../deploy/tesla-fleet-telemetry/supabase-schema.sql', import.meta.url), 'utf8');
+  assert.match(schemaSqlCheck, /foreign key \(vehicle_id, fleet_id\) references public\.vehicles\(id, fleet_id\)/i);
+  assert.match(schemaSqlCheck, /foreign key \(trip_id, fleet_id\) references public\.trips\(id, fleet_id\)/i);
+
+  await withServer({}, async (base) => {
+    const guestPage = await (await fetch(`${base}/guest`)).text();
+    const teslaPage = await (await fetch(`${base}/tesla`)).text();
+    assert.match(teslaPage, /id="guest-link-fallback"/);
+    assert.match(teslaPage, /id="guest-link-preview"/);
+    assert.doesNotMatch(guestPage, /HOST ALERT TRIGGERED/);
+
+    const guestScriptMatch = guestPage.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(guestScriptMatch);
+
+    async function runGuestHarness({ search = '?startSoc=95&milesPerDay=0', serverBase }) {
+      const elements = new Map();
+      const makeEl = (id, init = {}) => {
+        const listeners = {};
+        const el = {
+          id,
+          value: init.value !== undefined ? init.value : '',
+          textContent: '',
+          href: init.href || '',
+          style: { display: 'none' },
+          attributes: { ...(init.attributes || {}) },
+          classList: {
+            set: new Set(init.classes || []),
+            toggle(c, force) { if (force) this.set.add(c); else this.set.delete(c); },
+            remove(c) { this.set.delete(c); },
+          },
+          getAttribute(k) { return this.attributes[k] || null; },
+          addEventListener(ev, fn) { (listeners[ev] ||= []).push(fn); },
+          dispatch(ev, evtObj = {}) { return (listeners[ev] || []).map((fn) => fn({ preventDefault() {}, ...evtObj })); },
+        };
+        elements.set(id, el);
+        return el;
+      };
+      const qaBtns = ['charge_port', 'supercharging_bill', 'nearest_sc', 'phone_key', 'return_soc', 'emergency'].map((k, idx) =>
+        makeEl(`qa-btn-${k}`, { attributes: { 'data-qa': k }, classes: idx === 0 ? ['active'] : [] }),
+      );
+      makeEl('g-company');
+      makeEl('g-company-repeat');
+      makeEl('g-vehicle');
+      makeEl('g-trip');
+      makeEl('g-airport');
+      makeEl('guest-key-link', { href: 'https://www.tesla.com/support/how-add-or-remove-drivers-tesla-app' });
+      const socEl = makeEl('g-start-soc', { value: '' });
+      const odoEl = makeEl('g-start-odo', { value: '' });
+      const statusEl = makeEl('guest-status');
+      const receiptEl = makeEl('checkin-receipt');
+      const qaAnswerEl = makeEl('qa-answer');
+      const conciergeInputEl = makeEl('concierge-input');
+      const escEl = makeEl('concierge-escalation');
+      const formEl = makeEl('concierge-form');
+      const copyBtnEl = makeEl('btn-copy-checkin');
+
+      let copied = null;
+      const sandbox = {
+        window: { location: { search } },
+        URLSearchParams,
+        Number,
+        Math,
+        Date,
+        navigator: {
+          clipboard: {
+            writeText: async (t) => { copied = t; },
+          },
+        },
+        fetch: (u, opts) => fetch(`${serverBase}${u}`, opts),
+        document: {
+          getElementById: (id) => elements.get(id),
+          querySelectorAll: (sel) => {
+            if (sel === '.qa-btn') return qaBtns;
+            if (sel === '.chk-item' || sel === '.chk-item:checked') return [];
+            return [];
+          },
+          querySelector: (sel) => (sel === '.qa-btn.active' ? qaBtns.find((b) => b.classList.set.has('active')) : null),
+        },
+      };
+      vm.runInNewContext(guestScriptMatch[1], sandbox, { filename: 'guest-inline-harness.js' });
+      return {
+        socEl,
+        odoEl,
+        statusEl,
+        receiptEl,
+        qaAnswerEl,
+        conciergeInputEl,
+        escEl,
+        formEl,
+        copyBtnEl,
+        qaBtns,
+        getCopied: () => copied,
+        elements,
+      };
+    }
+
+    const absentDom = await runGuestHarness({ search: '?startSoc=95&milesPerDay=0', serverBase: base });
+    absentDom.qaBtns.find((b) => b.getAttribute('data-qa') === 'return_soc').dispatch('click');
+    assert.match(absentDom.qaAnswerEl.textContent, /85%/);
+    assert.match(absentDom.qaAnswerEl.textContent, /0 mi\/day/);
+
+    absentDom.socEl.value = '';
+    absentDom.socEl.dispatch('input');
+    absentDom.copyBtnEl.dispatch('click');
+    assert.match(absentDom.receiptEl.textContent, /Pending \(enter starting battery\)/);
+    assert.doesNotMatch(absentDom.receiptEl.textContent, /Start Battery: 86%/);
+    assert.equal(absentDom.getCopied(), null);
+    assert.match(absentDom.statusEl.textContent, /Enter valid starting battery/);
+
+    absentDom.socEl.value = '11';
+    absentDom.conciergeInputEl.value = 'Flat tire';
+    absentDom.formEl.dispatch('submit');
+    await new Promise((r) => setTimeout(r, 80));
+    assert.match(absentDom.qaAnswerEl.textContent, /UNCONFIRMED/);
+    assert.match(absentDom.escEl.textContent, /HOST ALERT UNCONFIRMED/);
+    assert.equal(absentDom.escEl.style.display, 'block');
+
+    absentDom.socEl.value = '15';
+    absentDom.conciergeInputEl.value = 'Where do I park?';
+    absentDom.formEl.dispatch('submit');
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(absentDom.escEl.style.display, 'none');
+    assert.equal(absentDom.escEl.textContent, '');
+
+    await withServer({
+      guestEscalationNotifier: async () => ({ ok: false, channel: 'webhook', error: 'rejected_by_receiver' }),
+    }, async (rejectedBase) => {
+      const rejectedDom = await runGuestHarness({ search: '', serverBase: rejectedBase });
+      rejectedDom.socEl.value = '45';
+      rejectedDom.conciergeInputEl.value = 'Flat tire';
+      rejectedDom.formEl.dispatch('submit');
+      await new Promise((r) => setTimeout(r, 80));
+      assert.match(rejectedDom.qaAnswerEl.textContent, /UNCONFIRMED/);
+      assert.match(rejectedDom.escEl.textContent, /HOST ALERT UNCONFIRMED/);
+      assert.equal(rejectedDom.escEl.style.display, 'block');
+    });
+
+    await withServer({
+      guestEscalationNotifier: async ({ escalationId }) => ({
+        ok: true,
+        escalationId: `${escalationId}-mismatch`,
+        receiptId: 'rcpt-spoofed',
+        channel: 'webhook',
+      }),
+    }, async (mismatchedBase) => {
+      const mismatchedRes = await (await fetch(`${mismatchedBase}/api/tesla/guest/concierge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'Flat tire', batterySocPct: 45 }),
+      })).json();
+      assert.equal(mismatchedRes.hostNotified, false);
+      assert.equal(mismatchedRes.escalationStatus, 'rejected');
+      assert.equal(mismatchedRes.escalationReceipt?.receiptId, null);
+      assert.match(mismatchedRes.answer, /UNCONFIRMED/);
+    });
+
+    await withServer({
+      guestEscalationNotifier: async () => ({
+        ok: true,
+        receiptId: 'rcpt-missing-escalation-id',
+        channel: 'webhook',
+      }),
+    }, async (missingIdBase) => {
+      const missingIdRes = await (await fetch(`${missingIdBase}/api/tesla/guest/concierge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'Flat tire', batterySocPct: 45 }),
+      })).json();
+      assert.equal(missingIdRes.hostNotified, false);
+      assert.equal(missingIdRes.escalationStatus, 'rejected');
+      assert.equal(missingIdRes.escalationReceipt?.receiptId, null);
+      assert.match(missingIdRes.answer, /UNCONFIRMED/);
+    });
+
+    const timeoutRes = await dispatchGuestConciergeEscalation(
+      evaluateGuestConciergeQuestion({ question: 'Flat tire', batterySocPct: 45 }),
+      { question: 'Flat tire' },
+      { notifier: () => new Promise(() => {}), timeoutMs: 25 },
+    );
+    assert.equal(timeoutRes.hostNotified, false);
+    assert.equal(timeoutRes.escalationStatus, 'unconfirmed');
+    assert.equal(timeoutRes.escalationReceipt, null);
+    assert.match(timeoutRes.answer, /UNCONFIRMED/);
+
+    await withServer({
+      guestEscalationNotifier: async ({ escalationId }) => ({
+        ok: true,
+        escalationId,
+        receiptId: 'rcpt-dom-777',
+        channel: 'host-webhook',
+      }),
+    }, async (confirmedBase) => {
+      const confirmedDom = await runGuestHarness({ search: '', serverBase: confirmedBase });
+      assert.match(confirmedDom.receiptEl.textContent, /Pending \(enter starting battery\)/);
+      assert.doesNotMatch(confirmedDom.receiptEl.textContent, /86%/);
+      confirmedDom.qaBtns.find((b) => b.getAttribute('data-qa') === 'return_soc').dispatch('click');
+      assert.match(confirmedDom.qaAnswerEl.textContent, /Enter your starting battery/);
+      assert.doesNotMatch(confirmedDom.qaAnswerEl.textContent, /76%/);
+
+      confirmedDom.socEl.value = '11';
+      confirmedDom.conciergeInputEl.value = 'Where do I park?';
+      confirmedDom.formEl.dispatch('submit');
+      await new Promise((r) => setTimeout(r, 80));
+      assert.match(confirmedDom.qaAnswerEl.textContent, /CONFIRMED.*rcpt-dom-777/);
+      assert.match(confirmedDom.escEl.textContent, /HOST ALERT CONFIRMED \(Receipt rcpt-dom-777\)/);
+      assert.equal(confirmedDom.escEl.style.display, 'block');
+
+      confirmedDom.odoEl.value = '15000';
+      confirmedDom.odoEl.dispatch('input');
+      assert.match(confirmedDom.qaAnswerEl.textContent, /CONFIRMED.*rcpt-dom-777/);
+
+      confirmedDom.socEl.value = '15';
+      confirmedDom.conciergeInputEl.value = 'Where is the nearest Supercharger?';
+      confirmedDom.formEl.dispatch('submit');
+      await new Promise((r) => setTimeout(r, 80));
+      assert.equal(confirmedDom.escEl.style.display, 'none');
+      assert.equal(confirmedDom.escEl.textContent, '');
+      assert.match(confirmedDom.qaAnswerEl.textContent, /Supercharger/i);
+    });
   });
 });

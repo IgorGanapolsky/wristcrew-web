@@ -29,6 +29,7 @@ import {
   buildTeslaOAuthStart,
   buildTeslaStatus,
   buildTuroTurnoverPacket,
+  dispatchGuestConciergeEscalation,
   estimateFleetApiMonthlyCost,
   evaluateFleetExpansionEconomics,
   evaluateFleetTelemetryAnomaly,
@@ -150,6 +151,7 @@ export function createServer({
   teslaWebhookSecret = process.env.TESLA_WEBHOOK_SECRET || '',
   teslaCheckoutUrl = process.env.TESLA_CHECKOUT_URL || '',
   teslaFetch = fetch,
+  guestEscalationNotifier = null,
   wristcrewFleetCheckoutUrl = process.env.WRISTCREW_FLEET_CHECKOUT_URL || '',
   wristcrewProCheckoutUrl = process.env.WRISTCREW_PRO_CHECKOUT_URL || '',
   wristcrewConciergeCheckoutUrl = process.env.WRISTCREW_CONCIERGE_CHECKOUT_URL || '',
@@ -496,7 +498,10 @@ export function createServer({
         res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
         return;
       }
-      const reply = evaluateGuestConciergeQuestion(body);
+      const evaluated = evaluateGuestConciergeQuestion(body);
+      const reply = evaluated.escalateToHost
+        ? await dispatchGuestConciergeEscalation(evaluated, body, { notifier: guestEscalationNotifier })
+        : evaluated;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(reply));
       return;

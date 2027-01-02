@@ -508,6 +508,10 @@
             <button type="button" class="cta secondary small" id="btn-copy-guest-link">Copy Guest Magic Link</button>
           </div>
           <p id="packet-action-status" role="status" aria-live="polite"></p>
+          <div id="guest-link-fallback" style="display:none;margin-top:8px;">
+            <label for="guest-link-preview" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">Generated Guest Handoff URL (select and copy if clipboard is blocked):</label>
+            <input id="guest-link-preview" type="text" readonly class="code-out" style="width:100%;" />
+          </div>
         </div>
       </div>
     </section>
@@ -1159,18 +1163,28 @@
     });
 
     document.getElementById('btn-copy-guest-link').addEventListener('click', function () {
+      var rawStartSoc = (document.getElementById('tw-start-soc').value || '').trim();
+      var rawStartOdo = (document.getElementById('tw-start-odo').value || '').trim();
+      var rawIncludedMi = (document.getElementById('tw-included-mi').value || '').trim();
       var q = new URLSearchParams({
         vehicle: document.getElementById('tw-vehicle').value || '2025 Model Y Long Range',
         trip: document.getElementById('tw-trip-id').value || 'TURO-MIA-8492',
-        startSoc: document.getElementById('tw-start-soc').value || '86',
-        startOdo: document.getElementById('tw-start-odo').value || '14200',
-        milesPerDay: document.getElementById('tw-included-mi').value || '200',
+        milesPerDay: rawIncludedMi !== '' ? rawIncludedMi : '200',
       });
+      if (rawStartSoc !== '') q.set('startSoc', rawStartSoc);
+      if (rawStartOdo !== '') q.set('startOdo', rawStartOdo);
       var marketVal = (document.getElementById('audit-market').value || '').trim();
       if (marketVal) q.set('airport', marketVal);
       var companyVal = (pageParams.get('company') || '').trim();
       if (companyVal) q.set('company', companyVal);
-      copyText(window.location.origin + '/guest?' + q.toString(), 'Guest Magic Link');
+      var guestUrl = window.location.origin + '/guest?' + q.toString();
+      var previewWrap = document.getElementById('guest-link-fallback');
+      var previewInput = document.getElementById('guest-link-preview');
+      previewInput.value = guestUrl;
+      previewWrap.style.display = 'block';
+      previewInput.focus();
+      previewInput.select();
+      copyText(guestUrl, 'Guest Magic Link');
     });
 
     var roiInputs = ['fleet-size', 'roi-trips', 'roi-leakage', 'roi-hours', 'roi-rate', 'fl-price', 'fl-fees', 'fl-trade', 'fl-third-party', 'fl-tax-year'];

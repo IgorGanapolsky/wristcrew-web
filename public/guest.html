@@ -105,8 +105,8 @@
     </div>
 
     <section class="card accent">
-      <h1 id="guest-heading">Contactless Tesla Pickup</h1>
-      <p class="sub" id="guest-sub">Complete these 3 steps to activate your time-bound Tesla Phone Key and lock in your starting battery and odometer record.</p>
+      <h1 id="guest-heading">Tesla Guest Handoff &amp; Check-In</h1>
+      <p class="sub" id="guest-sub">Complete these 3 steps after your host sends a Tesla driver invite in the Tesla app, and lock in your starting battery and odometer record.</p>
       <div class="meta-grid">
         <div class="meta-box">
           <div class="meta-label">Host / Fleet</div>
@@ -128,9 +128,9 @@
     </section>
 
     <section class="card" aria-labelledby="step1-heading">
-      <h2 id="step1-heading">Step 1. Activate Your Tesla Phone Key</h2>
-      <p class="sub" style="margin-bottom:14px;">Make sure you are signed into the free official Tesla app on your phone, then tap below to pair your time-bound guest key. Access expires automatically 15 minutes after trip end.</p>
-      <a id="guest-key-link" class="cta full" href="https://tesla.com/_ak/wristcrew.app" target="_blank" rel="noopener">Install Tesla Virtual Key (Official Tesla App)</a>
+      <h2 id="step1-heading">Step 1. Confirm Your Host-Issued Tesla Driver Invite</h2>
+      <p class="sub" id="step1-note" style="margin-bottom:14px;">Your host must grant you driver access directly in their Tesla app or send your trip-specific driver invite link before pickup; access timing and revocation follow your Turo booking and host settings (hosts pair the fleet app first via https://tesla.com/_ak/wristcrew.app).</p>
+      <a id="guest-key-link" class="cta full" href="https://www.tesla.com/support/how-add-or-remove-drivers-tesla-app" target="_blank" rel="noopener">Open Tesla Driver Access Instructions</a>
     </section>
 
     <section class="card" aria-labelledby="step2-heading">
@@ -139,11 +139,11 @@
       <div class="fields">
         <div class="field">
           <label for="g-start-soc">Starting battery (%)</label>
-          <input id="g-start-soc" type="number" min="0" max="100" value="86" />
+          <input id="g-start-soc" type="number" min="0" max="100" placeholder="e.g. 86" />
         </div>
         <div class="field">
           <label for="g-start-odo">Starting odometer (mi)</label>
-          <input id="g-start-odo" type="number" min="0" step="1" value="14200" />
+          <input id="g-start-odo" type="number" min="0" step="1" placeholder="e.g. 14200" />
         </div>
       </div>
       <div class="checks">
@@ -194,45 +194,99 @@
     var vehicleName = (params.get('vehicle') || '').trim().slice(0, 80) || '2025 Model Y Long Range';
     var tripId = (params.get('trip') || '').trim().slice(0, 48) || 'TURO-MIA-8492';
     var airportZone = (params.get('airport') || params.get('market') || '').trim().slice(0, 60) || 'MIA / FLL Airport';
-    var returnSoc = Math.max(20, Math.min(95, Number(params.get('returnSoc')) || 80));
-    var milesPerDay = Math.max(50, Math.min(1000, Number(params.get('milesPerDay')) || 200));
+    var rawReturnSoc = params.get('returnSoc');
+    var pinnedReturnSoc = rawReturnSoc !== null && rawReturnSoc.trim() !== '' && Number.isFinite(Number(rawReturnSoc))
+      ? Math.max(0, Math.min(100, Math.round(Number(rawReturnSoc))))
+      : null;
+    var rawMilesPerDay = params.get('milesPerDay');
+    var milesPerDay = rawMilesPerDay !== null && rawMilesPerDay.trim() !== '' && Number.isFinite(Number(rawMilesPerDay))
+      ? Math.max(0, Math.min(5000, Math.round(Number(rawMilesPerDay))))
+      : 200;
+    var rawInviteUrl = (params.get('inviteUrl') || '').trim();
+    if (/^https:\/\/(www\.)?tesla\.com\//i.test(rawInviteUrl)) {
+      var keyLinkEl = document.getElementById('guest-key-link');
+      keyLinkEl.href = rawInviteUrl;
+      keyLinkEl.textContent = 'Accept Host Tesla Driver Invite';
+    }
 
     document.getElementById('g-company').textContent = fleetCompany;
     document.getElementById('g-company-repeat').textContent = fleetCompany;
     document.getElementById('g-vehicle').textContent = vehicleName;
     document.getElementById('g-trip').textContent = tripId;
     document.getElementById('g-airport').textContent = airportZone;
-    if (params.get('startSoc') && Number.isFinite(Number(params.get('startSoc')))) {
+    if (params.get('startSoc') !== null && params.get('startSoc').trim() !== '' && Number.isFinite(Number(params.get('startSoc')))) {
       document.getElementById('g-start-soc').value = String(Math.max(0, Math.min(100, Number(params.get('startSoc')))));
     }
-    if (params.get('startOdo') && Number.isFinite(Number(params.get('startOdo')))) {
+    if (params.get('startOdo') !== null && params.get('startOdo').trim() !== '' && Number.isFinite(Number(params.get('startOdo')))) {
       document.getElementById('g-start-odo').value = String(Math.max(0, Number(params.get('startOdo'))));
     }
 
+    function computeReturnThreshold() {
+      if (pinnedReturnSoc !== null) return pinnedReturnSoc;
+      var rawSoc = (document.getElementById('g-start-soc').value || '').trim();
+      if (rawSoc !== '' && Number.isFinite(Number(rawSoc))) {
+        var clampedStart = Math.max(0, Math.min(100, Math.round(Number(rawSoc))));
+        return Math.max(0, clampedStart - 10);
+      }
+      return null;
+    }
+
+    var qaAnswerSource = 'faq';
     var QA = {
       charge_port: 'Press the button on the Supercharger handle near the rear-left taillight, press the physical charge port door, or tap the lightning icon on the center touchscreen. Plug in firmly until the T logo pulses green.',
       supercharging_bill: 'Tesla bills Supercharging automatically to the host account. After trip end, exact Supercharging receipts plus any idle or congestion fees (if left plugged in after charging finishes) are itemized in Turo within 72 hours. Move the car within 5 minutes of reaching target charge to avoid idle fees.',
       nearest_sc: 'Tap the lightning bolt icon on the Tesla touchscreen map or say "Navigate to nearest Supercharger." The car automatically preconditions the battery for faster charging.',
-      phone_key: 'Confirm Bluetooth is enabled on your phone and the Tesla app is open in the background. If needed, toggle Bluetooth off and back on, or tap Unlock directly inside the Tesla app.',
-      return_soc: 'Please return the Tesla near your starting charge level (within 10%, or at least ' + returnSoc + '% if prepaid EV recharge was not added) to avoid low-battery recharge fees. Trip mileage allowance is ' + milesPerDay + ' mi/day unless noted otherwise in your booking.',
+      phone_key: 'Confirm your host has sent a driver invite in the Tesla app, Bluetooth is enabled on your phone, and the Tesla app is open in the background. If needed, toggle Bluetooth off and back on, or tap Unlock directly inside the Tesla app.',
+      return_soc: '',
       emergency: 'Pull over safely first. For medical or road emergencies, dial 911 immediately. For flat tires, towing, or battery below 10%, contact Turo Roadside Assistance inside the Turo app and message your host right away.'
     };
 
+    function refreshReturnQaText() {
+      var threshold = computeReturnThreshold();
+      QA.return_soc = threshold === null
+        ? 'Enter your starting battery (%) above first; return within 10% of that starting charge (unless prepaid EV recharge was added) to avoid low-battery recharge fees. Trip mileage allowance is ' + milesPerDay + ' mi/day unless noted otherwise in your booking.'
+        : 'Please return the Tesla within 10% of your starting charge (at least ' + threshold + '% based on your current starting battery, unless prepaid EV recharge was added) to avoid low-battery recharge fees. Trip mileage allowance is ' + milesPerDay + ' mi/day unless noted otherwise in your booking.';
+      var activeBtn = document.querySelector('.qa-btn.active');
+      if (qaAnswerSource === 'faq' && activeBtn && activeBtn.getAttribute('data-qa') === 'return_soc') {
+        document.getElementById('qa-answer').textContent = QA.return_soc;
+      }
+    }
+
+    function readValidatedCheckinInputs() {
+      var rawSoc = (document.getElementById('g-start-soc').value || '').trim();
+      var rawOdo = (document.getElementById('g-start-odo').value || '').trim();
+      var socNum = rawSoc === '' ? NaN : Number(rawSoc);
+      var odoNum = rawOdo === '' ? NaN : Number(rawOdo);
+      var socValid = Number.isFinite(socNum) && socNum >= 0 && socNum <= 100;
+      var odoValid = Number.isFinite(odoNum) && odoNum >= 0;
+      return {
+        socValid: socValid,
+        odoValid: odoValid,
+        valid: socValid && odoValid,
+        socText: socValid ? String(Math.round(socNum * 10) / 10) + '%' : 'Pending (enter starting battery)',
+        odoText: odoValid ? String(Math.round(odoNum)) + ' mi' : 'Pending (enter starting odometer)'
+      };
+    }
+
     function renderReceipt() {
-      var soc = document.getElementById('g-start-soc').value || '86';
-      var odo = document.getElementById('g-start-odo').value || '14200';
+      refreshReturnQaText();
+      var inputs = readValidatedCheckinInputs();
       var checked = [...document.querySelectorAll('.chk-item:checked')].map(function (c) { return c.value; });
       var lines = [
         'Guest Pre-Trip Check-In (' + fleetCompany + ')',
         'Trip: ' + tripId + ' | Vehicle: ' + vehicleName,
         'Pickup: ' + airportZone + ' | Recorded: ' + new Date().toISOString(),
-        'Start Battery: ' + soc + '% | Start Odometer: ' + odo + ' mi',
+        'Start Battery: ' + inputs.socText + ' | Start Odometer: ' + inputs.odoText,
+        'Status: ' + (inputs.valid ? 'Ready to copy' : 'Incomplete - enter starting battery and odometer'),
         'Checklist (' + checked.length + '/4): ' + (checked.length ? checked.join('; ') : 'Pending'),
       ];
       document.getElementById('checkin-receipt').textContent = lines.join('\n');
+      return inputs;
     }
 
     function selectQa(key) {
+      qaAnswerSource = 'faq';
+      refreshReturnQaText();
       document.querySelectorAll('.qa-btn').forEach(function (b) {
         b.classList.toggle('active', b.getAttribute('data-qa') === key);
       });
@@ -249,9 +303,13 @@
       el.addEventListener('change', renderReceipt);
     });
     document.getElementById('btn-copy-checkin').addEventListener('click', function () {
-      renderReceipt();
-      var txt = document.getElementById('checkin-receipt').textContent;
+      var inputs = renderReceipt();
       var st = document.getElementById('guest-status');
+      if (!inputs.valid) {
+        st.textContent = 'Enter valid starting battery (0-100%) and odometer before copying your check-in receipt.';
+        return;
+      }
+      var txt = document.getElementById('checkin-receipt').textContent;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(txt).then(function () {
           st.textContent = 'Check-in receipt copied. Paste it into your Turo host chat.';
@@ -269,26 +327,48 @@
       if (!qText) return;
       var escBox = document.getElementById('concierge-escalation');
       escBox.style.display = 'none';
+      escBox.textContent = '';
+      var rawSocVal = (document.getElementById('g-start-soc').value || '').trim();
+      var returnThreshold = computeReturnThreshold();
+      var payload = {
+        question: qText,
+        vehicleName: vehicleName,
+        airport: airportZone,
+        milesPerDay: milesPerDay,
+        fsdEnabled: params.get('fsd') === '1'
+      };
+      if (returnThreshold !== null) {
+        payload.returnSocPct = returnThreshold;
+      }
+      if (rawSocVal !== '' && Number.isFinite(Number(rawSocVal))) {
+        payload.batterySocPct = Number(rawSocVal);
+      }
+      qaAnswerSource = 'concierge';
+      document.querySelectorAll('.qa-btn').forEach(function (b) {
+        b.classList.remove('active');
+      });
       fetch('/api/tesla/guest/concierge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          question: qText,
-          vehicleName: vehicleName,
-          airport: airportZone,
-          batterySocPct: Number(document.getElementById('g-start-soc').value || 78),
-          returnSocPct: returnSoc,
-          milesPerDay: milesPerDay,
-          fsdEnabled: params.get('fsd') === '1'
-        })
+        body: JSON.stringify(payload)
       }).then(function (r) { return r.json(); }).then(function (d) {
-        if (!d || !d.ok) return;
+        qaAnswerSource = 'concierge';
+        if (!d || !d.ok) {
+          document.getElementById('qa-answer').textContent = 'Concierge request failed. Message your host directly in the Turo app if you need help.';
+          return;
+        }
         document.getElementById('qa-answer').textContent = d.answer;
         if (d.escalateToHost) {
-          escBox.textContent = 'HOST ALERT TRIGGERED: ' + (d.escalationReason || 'Urgent incident escalated via SMS/WhatsApp.');
+          if (d.hostNotified === true && d.escalationStatus === 'confirmed' && d.escalationReceipt && d.escalationReceipt.receiptId) {
+            escBox.textContent = 'HOST ALERT CONFIRMED (Receipt ' + d.escalationReceipt.receiptId + '): ' + (d.escalationReason || 'Host notified.');
+          } else {
+            escBox.textContent = 'HOST ALERT UNCONFIRMED: No delivery receipt. Message your host directly in the Turo app (' + (d.escalationReason || 'urgent incident') + ').';
+          }
           escBox.style.display = 'block';
         }
-      }).catch(function () {});
+      }).catch(function () {
+        document.getElementById('qa-answer').textContent = 'Unable to reach concierge service. Message your host directly in the Turo app.';
+      });
     });
 
     selectQa('charge_port');
