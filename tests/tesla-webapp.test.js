@@ -2300,3 +2300,99 @@ test('GET /rideshare, POST /api/tesla/fleet/rideshare-audit, PVP prefill, and di
     assert.match(exportStatus.textContent, /Exported Friday ACH CSV \(5 reconciled driver rows\)/);
   });
 });
+
+test('bot user agents do not rewrite Stripe links or pollute funnel analytics, and FSD Extra AEO guide serves cleanly', async () => {
+  await withServer({ analyticsLogPath: '' }, async (base) => {
+    const botRes = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (compatible; Epochal-Search/1.0; +https://epochal.ai) Chrome/149.0.0.0',
+      },
+      body: JSON.stringify({ event: 'checkout_clicked', page: '/dealer', offer: 'dealer_999' }),
+    });
+    assert.equal(botRes.status, 202);
+    assert.deepEqual(await botRes.json(), { ok: true, skipped: 'automated' });
+
+    const funnel = await (await fetch(`${base}/api/analytics/funnel`)).json();
+    assert.equal(funnel.totalEvents, 0);
+
+    const ddgHuman = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/149.0.0.0 Mobile Safari/537.36 DuckDuckGo/5',
+      },
+      body: JSON.stringify({ event: 'page_view', page: '/dealer', utmSource: 'email_pvp' }),
+    });
+    assert.equal(ddgHuman.status, 202);
+    const ddgHumanBody = await ddgHuman.json();
+    assert.equal(ddgHumanBody.ok, true);
+    assert.equal(ddgHumanBody.skipped, undefined);
+
+    const ddgBot = await fetch(`${base}/api/analytics/event`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'DuckDuckBot/1.0; (+http://duckduckgo.com/duckduckbot.html)',
+      },
+      body: JSON.stringify({ event: 'checkout_clicked', page: '/dealer' }),
+    });
+    assert.equal(ddgBot.status, 202);
+    assert.deepEqual(await ddgBot.json(), { ok: true, skipped: 'automated' });
+
+    const attrScript = await (await fetch(`${base}/attribution.js`)).text();
+    for (const botNav of [
+      { userAgent: 'Mozilla/5.0 (compatible; Epochal-Search/1.0) Chrome/149.0.0.0', webdriver: false },
+      { userAgent: 'Mozilla/5.0 Chrome/149.0.0.0', webdriver: true },
+    ]) {
+      const beacons = [];
+      let href = 'https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17';
+      const stripeLink = {
+        tagName: 'A',
+        getAttribute: (n) => (n === 'href' ? href : null),
+        setAttribute: (n, v) => { if (n === 'href') href = v; },
+      };
+      const storage = new Map();
+      const win = {
+        location: { origin: 'https://wristcrew.app', pathname: '/dealer', search: '', hostname: 'wristcrew.app' },
+        localStorage: {
+          getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+          setItem: (k, v) => { storage.set(k, String(v)); },
+        },
+      };
+      vm.runInNewContext(attrScript, {
+        window: win,
+        URL,
+        URLSearchParams,
+        Blob: class MockBlob { constructor(p) { this.parts = p; } },
+        navigator: { ...botNav, sendBeacon: (u, b) => { beacons.push({ u, b }); return true; } },
+        document: {
+          readyState: 'complete',
+          referrer: '',
+          documentElement: {},
+          querySelectorAll: () => [stripeLink],
+          addEventListener: () => {},
+        },
+      }, { filename: 'public/attribution.js' });
+      assert.equal(href, 'https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17');
+      assert.equal(beacons.length, 0);
+      assert.equal(storage.size, 0);
+    }
+
+    const fsdRes = await fetch(`${base}/guide/turo-fsd-supervised-extra-setup`);
+    assert.equal(fsdRes.status, 200);
+    const fsdHtml = await fsdRes.text();
+    assert.match(fsdHtml, /FSD \(Supervised\) \$15\/Day Extra/);
+    assert.match(fsdHtml, /"@type": "FAQPage"/);
+    assert.match(fsdHtml, /src="\/attribution\.js"/);
+
+    const scGuideHtml = await (await fetch(`${base}/guide/turo-tesla-supercharger-reimbursement`)).text();
+    assert.match(scGuideHtml, /src="\/attribution\.js"/);
+
+    const sitemap = await (await fetch(`${base}/sitemap.xml`)).text();
+    assert.match(sitemap, /\/guide\/turo-fsd-supervised-extra-setup/);
+    const llms = await (await fetch(`${base}/llms.txt`)).text();
+    assert.match(llms, /\/guide\/turo-fsd-supervised-extra-setup/);
+  });
+});

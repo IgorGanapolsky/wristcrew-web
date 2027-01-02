@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <title>2027 Guide: Turo FSD (Supervised) $15/Day Extra, Tesla for Business API &amp; AI4 Setup | Wristcrew</title>
+  <meta name="description" content="How multi-car Tesla hosts qualify AI4/HW4 vehicles for Turo's $15/day Self-Driving Extra (up to $150/trip), link Tesla for Business accounts, and automate 72-hour Supercharger and SunPass reimbursement packets on zero-wake Fleet Telemetry." />
+  <link rel="canonical" href="https://wristcrew.app/guide/turo-fsd-supervised-extra-setup" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "2027 Guide to Turo FSD (Supervised) $15/Day Extra, Tesla for Business API Linking, and Zero-Wake Fleet Telemetry",
+    "author": { "@type": "Person", "name": "Igor Ganapolsky" },
+    "publisher": { "@type": "Organization", "name": "Wristcrew", "url": "https://wristcrew.app" },
+    "datePublished": "2027-01-02",
+    "dateModified": "2027-01-02",
+    "mainEntityOfPage": "https://wristcrew.app/guide/turo-fsd-supervised-extra-setup"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How much extra revenue does Turo's FSD (Supervised) Extra generate per Tesla?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Turo's verified Self-Driving Extra bills $15/day up to $150 per trip on AI4-equipped Teslas linked through Tesla's API. A 10-car fleet capturing 5 booked FSD trips per vehicle per quarter adds up to $7,500 in incremental quarterly revenue."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why do multi-car hosts and co-hosts still miss 72-hour EV reimbursement claims?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Turo restricts co-hosts from linking primary Tesla accounts, and tiered host earnings plans enforce tight 3-to-4-day claim deadlines. Connecting passive zero-wake Fleet Telemetry generates itemized Supercharger, idle-fee, and SunPass reimbursement packets within minutes of trip end."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does zero-wake Tesla Fleet Telemetry keep API costs at $0/month for up to 23 cars?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Tesla charges 150,000 streamed telemetry signals per $1 versus $0.02 per vehicle wake and $0.002 per active poll. Using include_fields filtering and November 2026 vehicle_data_cached keeps fleets up to 23 Teslas inside Tesla's $10/month free developer credit."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root { color-scheme: dark; --bg: #070a0f; --surface: #101620; --surface-2: #161f2d; --text: #f4f7fb; --muted: #9eb0c4; --lime: #bff84f; --lime-ink: #0a1204; --border: rgba(255,255,255,0.12); }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    main { max-width: 820px; margin: 0 auto; padding: 36px 20px 64px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px; margin: 20px 0; }
+    h1 { font-size: clamp(1.9rem, 4.5vw, 2.7rem); line-height: 1.1; letter-spacing: -0.03em; margin: 12px 0; }
+    h2 { font-size: 1.32rem; margin: 24px 0 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin: 14px 0; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+    .cta { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 18px; border-radius: 999px; background: var(--lime); color: var(--lime-ink); font-weight: 700; margin-right: 10px; margin-top: 8px; }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 6px; color: #e2f5b5; font-size: 0.88em; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/tesla">&larr; Back to Wristcrew Tesla Fleet Workbench</a>
+    <h1>2027 Turo FSD (Supervised) $15/Day Extra &amp; Tesla Fleet API Setup Checklist</h1>
+    <p style="color:var(--muted);">Updated January 2027 by Igor Ganapolsky. Turo's verified Self-Driving Extra pays $15/day (up to $150/trip) on eligible AI4 Teslas, yet most 5-to-50 car operators leave Tesla for Business API verification, co-host telemetry access, and 72-hour reimbursement automation unconfigured.</p>
+
+    <div class="card">
+      <h2 style="margin-top:0;">1. Revenue Uplift vs. $499 48-Hour Setup Payback</h2>
+      <table>
+        <thead>
+          <tr><th>Fleet Size</th><th>FSD Extra Uplift ($15/day, 10 days/mo/car)</th><th>Missed 72h Supercharger &amp; Toll Recovery</th><th>Zero-Wake API Savings vs. Polling</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>5 Teslas</strong></td><td>+$750/mo</td><td>+$250 to $450/mo</td><td>+$16/mo ($0 net API cost)</td></tr>
+          <tr><td><strong>10 Teslas</strong></td><td>+$1,500/mo</td><td>+$500 to $900/mo</td><td>+$43/mo ($0 net API cost)</td></tr>
+          <tr><td><strong>20 Teslas</strong></td><td>+$3,000/mo</td><td>+$1,000 to $1,800/mo</td><td>+$95/mo ($0 net API cost)</td></tr>
+        </tbody>
+      </table>
+      <p>Four verified FSD Extra bookings (or recovering two missed Supercharger + SunPass claims) pays back the entire <strong>$499 48-Hour Done-For-You Setup Sprint</strong> with zero long-term contracts.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">2. Four-Step Technical Checklist (Zero-Wake Compliant)</h2>
+      <ol>
+        <li><strong>Audit AI4 / HW4 Eligibility Without Waking Cars:</strong> Connect read-only Tesla OAuth via <code>GET /api/tesla/oauth/start</code> and query November 2026 <code>vehicle_data_cached</code> ($0.00 wake spend) to verify hardware generation, software branch, and odometer across every VIN.</li>
+        <li><strong>Configure Virtual Keys Once Per Fleet:</strong> Pair partner domain <code>https://tesla.com/_ak/wristcrew.app</code>. B2B fleet accounts with under 20 keys per vehicle auto-pair without manual physical keycard taps.</li>
+        <li><strong>Bridge Co-Hosts &amp; Lot Attendants:</strong> Give cleaners and airport runners read-only SOC, tire PSI, and printable 72-hour reimbursement PDFs without sharing your primary Tesla login credentials.</li>
+        <li><strong>Automate Guest FSD &amp; Charging Orientation:</strong> Send each renter a zero-download mobile magic link (<code>/guest</code>) with pre-trip check-in photos, key pairing, and live AI Guest Concierge answers before pickup.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">Run Your Live 60-Second Fleet Audit Now</h2>
+      <p style="color:var(--muted);">Zero waking calls. 100% 30-day ROI guarantee on every 48-hour setup sprint.</p>
+      <a class="cta" data-offer="fsd_guide_oauth_audit" href="/api/tesla/oauth/start?return_to=/tesla">Connect 1 Tesla (60s Zero-Wake Audit)</a>
+      <a class="cta secondary" data-offer="fsd_guide_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+      <a class="cta secondary" href="/rideshare">Commercial Uber/Lyft Fleet Tool</a>
+      <a class="cta secondary" href="/dealer">Used Tesla Dealer Battery PDF</a>
+    </div>
+  </main>
+  <script src="/attribution.js" defer></script>
+</body>
+</html>
