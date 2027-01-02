@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>Independent Tesla Repair Shop Diagnostic GraphRAG Copilot ($0 API COGS) | Wristcrew Repair</title>
+  <meta name="description" content="Paste Tesla Service Mode ldvs fault logs or symptoms to traverse our Entity-Relationship GraphRAG into public NHTSA recalls/TSBs, public epc.tesla.com part categories, diagnostic triage steps, and copy-ready Tekmetric/Shop-Ware customer DVI summaries." />
+  <link rel="canonical" href="https://wristcrew.app/repair" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Independent Tesla Repair Shop Diagnostic GraphRAG Copilot | Wristcrew" />
+  <meta property="og:description" content="Cut Tesla diagnostic bay time by 25 to 95 minutes per RO at $199/mo with $0.00 Tesla API COGS, public NHTSA + EPC references, and copy-ready Tekmetric/Shop-Ware DVI summaries." />
+  <meta property="og:url" content="https://wristcrew.app/repair" />
+  <meta property="og:image" content="https://wristcrew.app/app-home.webp" />
+  <script src="/attribution.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Wristcrew Tesla Repair Shop Diagnostic GraphRAG Copilot",
+    "operatingSystem": ["Web", "iOS", "macOS"],
+    "applicationCategory": "BusinessApplication",
+    "url": "https://wristcrew.app/repair",
+    "description": "Entity-Relationship GraphRAG copilot for independent EV repair shops mapping Tesla Service Mode ldvs alerts and symptoms to public NHTSA recall/TSB lookups, public epc.tesla.com part groups, triage checklists, and Tekmetric/Shop-Ware customer DVI text.",
+    "offers": [
+      {
+        "@type": "Offer",
+        "name": "Independent Shop Copilot Tier",
+        "price": "199",
+        "priceCurrency": "USD",
+        "url": "https://wristcrew.app/repair#shop-onboarding"
+      },
+      {
+        "@type": "Offer",
+        "name": "48-Hour Done-For-You Shop Setup Sprint",
+        "price": "499",
+        "priceCurrency": "USD",
+        "url": "https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17"
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Does Wristcrew Repair reproduce copyrighted Tesla OEM service manual text?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Wristcrew Repair traverses only shop-supplied Tesla Service Mode ldvs alert codes, public NHTSA recall and manufacturer communication categories, public epc.tesla.com part group indexes, and general EV diagnostic safety triage."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does the Diagnostic GraphRAG work when a customer describes symptoms without alert codes?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "When no ldvs alert code is pasted, the engine extracts subsystem symptom keywords such as heat pump no heat, charge port latch stuck, 12V low voltage, or HV max charge cap and traverses AlertCode -> Subsystem -> PublicNhtsaRef -> PublicEpcPartGroup -> TriageStep."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does the Customer DVI output work with Tekmetric and Shop-Ware?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Every diagnostic run generates a plain-English Digital Vehicle Inspection summary with VIN, mileage, findings, public NHTSA check links, and safety guidance ready to paste directly into Tekmetric or Shop-Ware."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What are the Tesla API costs for independent repair shops using Wristcrew Repair?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Tesla API cost is $0.00/month. Shops paste exported Service Mode alerts or customer symptoms directly, paying a flat $199/month shop tier instead of stacking $429+/month in legacy ALLDATA and Identifix seats."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0f;
+      --surface: #101620;
+      --surface-2: #161f2d;
+      --surface-3: #0b1018;
+      --text: #f4f7fb;
+      --muted: #9eb0c4;
+      --lime: #bff84f;
+      --lime-ink: #0a1204;
+      --amber: #f5a524;
+      --blue: #6aa8ff;
+      --red: #ff6b6b;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; overflow-x: hidden; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 18% 0%, rgba(191, 248, 79, 0.12), transparent 46%),
+                  radial-gradient(circle at 86% 14%, rgba(106, 168, 255, 0.08), transparent 42%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; width: 100%; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(7, 10, 15, 0.88);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.04rem; color: var(--text); letter-spacing: -0.02em; white-space: nowrap; }
+    .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; flex: none; }
+    .nav-links { display: flex; gap: 14px; align-items: center; font-size: 0.92rem; }
+    .nav-links a { white-space: nowrap; }
+    .nav-links a:not(.cta) { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
+    .nav-links a:not(.cta):hover { color: var(--text); text-decoration: none; }
+    .cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: 999px;
+      background: var(--lime);
+      color: var(--lime-ink);
+      font-weight: 800;
+      font-size: 0.94rem;
+      border: 0;
+      cursor: pointer;
+      text-align: center;
+      max-width: 100%;
+    }
+    .cta:hover { text-decoration: none; filter: brightness(1.04); }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 700; }
+    .cta.small { min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 0.86rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(191, 248, 79, 0.12);
+      color: var(--lime);
+      font-weight: 700;
+      font-size: 0.82rem;
+      border: 1px solid rgba(191, 248, 79, 0.30);
+    }
+    .pill.amber { background: rgba(245, 165, 36, 0.14); color: #ffd382; border-color: rgba(245, 165, 36, 0.42); }
+    .hero { padding: 40px 0 28px; }
+    h1 { font-size: clamp(2rem, 4.8vw, 3.35rem); line-height: 1.07; letter-spacing: -0.03em; margin: 0 0 14px; max-width: 920px; }
+    h1 span { color: var(--lime); }
+    .sub { color: var(--muted); max-width: 790px; margin: 0 0 22px; font-size: 1.04rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .proof-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0 28px; }
+    .proof-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .proof-card strong { display: block; font-size: 0.98rem; margin-bottom: 4px; color: var(--text); }
+    .proof-card p { margin: 0; font-size: 0.87rem; color: var(--muted); }
+    .panel { background: var(--surface); border: 1px solid rgba(191, 248, 79, 0.30); border-radius: 22px; padding: 24px; margin-bottom: 30px; }
+    .panel.neutral { border-color: var(--border); }
+    .panel h2 { margin: 0 0 8px; font-size: clamp(1.35rem, 2.8vw, 1.8rem); letter-spacing: -0.02em; }
+    .panel-lead { color: var(--muted); margin: 0 0 18px; font-size: 0.95rem; }
+    .preset-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .preset-btn {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-btn:hover, .preset-btn.active { border-color: var(--lime); color: var(--lime); background: rgba(191, 248, 79, 0.12); }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.22fr); gap: 22px; align-items: start; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: grid; gap: 5px; min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 10px 12px;
+      font: inherit;
+    }
+    .field textarea { min-height: 82px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.83rem; }
+    .out-box { background: var(--surface-3); border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: grid; gap: 14px; min-width: 0; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-width: 0; }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 1.1rem; font-weight: 800; margin-top: 4px; word-break: break-word; }
+    .kpi-val.lime { color: var(--lime); }
+    .kpi-val.amber { color: var(--amber); }
+    .callout { padding: 13px 15px; border-radius: 12px; background: rgba(106, 168, 255, 0.12); border: 1px solid rgba(106, 168, 255, 0.30); color: #dbe9ff; font-size: 0.89rem; }
+    .callout.lime { background: rgba(191, 248, 79, 0.10); border-color: rgba(191, 248, 79, 0.32); color: #e8ffbc; }
+    .sub-block { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: grid; gap: 8px; }
+    .sub-title { font-size: 0.78rem; color: var(--lime); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 800; }
+    .graph-edges { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.77rem; color: #cfe0f5; }
+    .graph-edges li { background: #070b11; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; overflow-wrap: anywhere; }
+    .ref-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 0.86rem; }
+    .ref-list li { background: #0a1019; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .dvi-pre { margin: 0; padding: 13px; border-radius: 10px; background: #06090e; border: 1px solid rgba(191, 248, 79, 0.28); color: #e8ffbc; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
+    .status-line { margin: 0; font-size: 0.86rem; color: var(--lime); min-height: 1.2em; }
+    .faq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; margin-top: 16px; }
+    .faq-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    .faq-item h3 { margin: 0 0 6px; font-size: 1rem; color: var(--text); }
+    .faq-item p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+    .trap { position: absolute; left: -9999px; }
+    footer { border-top: 1px solid var(--border); padding: 24px 0 44px; color: var(--muted); font-size: 0.88rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; }
+    @media (max-width: 900px) { .grid-2, .proof-strip { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) {
+      .wrap { padding: 0 14px; }
+      .nav-links a:not(.cta) { display: none; }
+      .form-grid { grid-template-columns: 1fr; }
+      .panel { padding: 18px; }
+      .out-box { padding: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/"><span class="mark">W</span> Wristcrew Repair</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/tesla">Fleet</a>
+        <a href="/energy">Powerwall ML</a>
+        <a href="/dealer">EV Dealers</a>
+        <a href="/services">Services</a>
+        <a class="cta small" id="nav-sprint-cta" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book $499 Sprint</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="badge-row">
+        <span class="pill">Independent Tesla Repair Shops | Diagnostic GraphRAG</span>
+        <span class="pill amber">$0.00/mo Tesla API COGS | $199/mo Shop Tier</span>
+      </div>
+      <h1>Turn <span>Service Mode ldvs Logs</span> Into Triage Paths &amp; Tekmetric DVIs in 5 Seconds</h1>
+      <p class="sub">Paste raw Tesla Service Mode alerts (like <code>THC_d0018</code>, <code>BMS_a079</code>, <code>VCFRONT_a182</code>, <code>PCS_a019</code>) or customer symptoms. Wristcrew traverses an Entity-Relationship Knowledge Graph into public NHTSA recall/TSB lookups, public <code>epc.tesla.com</code> part groups, ordered safety checklists, and copy-ready Tekmetric/Shop-Ware DVI summaries.</p>
+      <div class="actions">
+        <a class="cta" id="hero-sprint-cta" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Shop Setup Sprint ($499)</a>
+        <a class="cta secondary" href="#shop-onboarding">Request Shop Pilot ($199/mo)</a>
+        <a class="cta secondary" href="/energy">See Powerwall ML O&amp;M</a>
+      </div>
+    </section>
+
+    <section class="proof-strip" aria-label="Independent shop diagnostic advantages">
+      <div class="proof-card">
+        <strong>1. Multi-Hop Entity-Relationship GraphRAG</strong>
+        <p>Explicit directed graph traversal: AlertCode -&gt; Subsystem -&gt; PublicNhtsaRef -&gt; PublicEpcPartGroup -&gt; TriageStep, plus symptom fallback matching.</p>
+      </div>
+      <div class="proof-card">
+        <strong>2. Tekmetric &amp; Shop-Ware Ready DVI</strong>
+        <p>1-click copyable plain-English Digital Vehicle Inspection summaries your service advisors can text straight to Tesla owners.</p>
+      </div>
+      <div class="proof-card">
+        <strong>3. Clean IP &amp; $0 Tesla API COGS</strong>
+        <p>Uses zero copyrighted Tesla OEM repair manual passages: strictly public NHTSA lookups, public epc.tesla.com groups, and shop-pasted ldvs alerts.</p>
+      </div>
+    </section>
+
+    <section class="panel" id="graphrag-copilot" aria-labelledby="copilot-heading">
+      <span class="pill">Live GraphRAG API | POST /api/tesla/repair/graphrag-diagnose</span>
+      <h2 id="copilot-heading">Independent Tesla Repair Shop Diagnostic GraphRAG Copilot</h2>
+      <p class="panel-lead">Load a realistic shop ticket preset or paste your own Tesla Service Mode alert log and customer complaint below.</p>
+
+      <div class="preset-bar" aria-label="Diagnostic presets">
+        <button type="button" class="preset-btn active" data-preset="heatpump">Heat Pump No Heat (THC_d0018)</button>
+        <button type="button" class="preset-btn" data-preset="hv_pack">HV Charge Cap (BMS_a079 + BMS_a066)</button>
+        <button type="button" class="preset-btn" data-preset="lv_pcs">12V + AC Charger (VCFRONT_a182 + PCS_a019)</button>
+        <button type="button" class="preset-btn" data-preset="symptom_only">Symptom Only (No Alert Code)</button>
+      </div>
+
+      <div class="grid-2">
+        <form id="repair-form" class="form-grid" novalidate>
+          <div class="field full">
+            <label for="rp-shop">Independent Shop Name</label>
+            <input id="rp-shop" name="shopName" type="text" maxlength="80" value="Apex Independent EV Service" />
+          </div>
+          <div class="field">
+            <label for="rp-vin">Vehicle VIN</label>
+            <input id="rp-vin" name="vin" type="text" maxlength="32" value="7SAYGDEE4PF612088" />
+          </div>
+          <div class="field">
+            <label for="rp-model">Tesla Model</label>
+            <select id="rp-model" name="model">
+              <option value="Model Y" selected>Model Y</option>
+              <option value="Model 3">Model 3</option>
+              <option value="Model S">Model S</option>
+              <option value="Model X">Model X</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rp-year">Model Year (2016-2027)</label>
+            <input id="rp-year" name="modelYear" type="number" min="2016" max="2027" value="2023" />
+          </div>
+          <div class="field">
+            <label for="rp-odo">Odometer (mi)</label>
+            <input id="rp-odo" name="odometerMi" type="number" min="0" max="500000" value="64500" />
+          </div>
+          <div class="field">
+            <label for="rp-ros">Monthly Tesla ROs</label>
+            <input id="rp-ros" name="monthlyTeslaRos" type="number" min="1" max="500" value="28" />
+          </div>
+          <div class="field">
+            <label for="rp-rate">Shop Labor Rate (USD/hr)</label>
+            <input id="rp-rate" name="shopLaborRateUsd" type="number" min="50" max="500" step="5" value="175" />
+          </div>
+          <div class="field full">
+            <label for="rp-alerts">Service Mode Alerts / ldvs Log</label>
+            <textarea id="rp-alerts" name="rawAlertsLog">2027-01-02 08:14:22 THC_d0018_thermalSysDegraded (active)
+2027-01-02 08:14:29 VCFRONT_a182_lvSupportLow (intermittent)</textarea>
+          </div>
+          <div class="field full">
+            <label for="rp-symptom">Customer Complaint / Symptom Notes</label>
+            <textarea id="rp-symptom" name="symptomText">Customer reports no cabin heat on highway morning commute and loud compressor cycling.</textarea>
+          </div>
+          <div class="field full">
+            <button type="submit" class="cta" id="btn-run-graphrag">Run GraphRAG Triage &amp; Generate DVI</button>
+          </div>
+        </form>
+
+        <div class="out-box" aria-live="polite">
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Diag Time Saved / RO</div><div class="kpi-val lime" id="out-diag-min">55 min</div></div>
+            <div class="kpi"><div class="kpi-label">Monthly Bay Capacity</div><div class="kpi-val lime" id="out-bay-usd">$4,497.50</div></div>
+            <div class="kpi"><div class="kpi-label">Shop Tier vs Legacy</div><div class="kpi-val amber" id="out-tier-cmp">$199 vs $429/mo</div></div>
+            <div class="kpi"><div class="kpi-label">Tesla API COGS</div><div class="kpi-val lime">$0.00/mo</div></div>
+          </div>
+
+          <div class="callout lime" id="out-roi-summary">Payback in 2 ROs. Saves 25.7 billable tech hours/mo across 28 monthly Tesla ROs.</div>
+
+          <div class="sub-block">
+            <div class="sub-title" id="out-graph-header">GraphRAG Traversal Path (Nodes &amp; Directed Edges)</div>
+            <ul class="graph-edges" id="out-graph-edges"></ul>
+          </div>
+
+          <div class="sub-block">
+            <div class="sub-title">Public NHTSA Recall / TSB Lookups</div>
+            <ul class="ref-list" id="out-nhtsa-list"></ul>
+          </div>
+
+          <div class="sub-block">
+            <div class="sub-title">Public epc.tesla.com Part Categories</div>
+            <ul class="ref-list" id="out-epc-list"></ul>
+          </div>
+
+          <div class="sub-block">
+            <div class="sub-title">Ordered Diagnostic Triage Checklist</div>
+            <ul class="ref-list" id="out-checklist"></ul>
+          </div>
+
+          <div class="sub-block">
+            <div class="sub-title">Copy-Ready Tekmetric / Shop-Ware Customer DVI (Plain English)</div>
+            <pre class="dvi-pre" id="out-dvi-text"></pre>
+            <div class="actions">
+              <button type="button" class="cta small" id="btn-copy-dvi">Copy Customer DVI for Tekmetric / Shop-Ware</button>
+              <a class="cta secondary small" id="out-sprint-cta" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book $499 48h Shop Setup</a>
+            </div>
+            <p class="status-line" id="dvi-copy-status" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel neutral" id="shop-onboarding" aria-labelledby="shop-form-heading">
+      <span class="pill">Independent EV Shop Onboarding | $199/mo Flat Shop Tier</span>
+      <h2 id="shop-form-heading">Deploy Wristcrew Repair GraphRAG Across Your Service Bays</h2>
+      <p class="panel-lead">Book the 48-hour Setup Sprint ($499) via Stripe above for immediate Tekmetric/Shop-Ware DVI templates and Slack/MCP wiring, or submit your shop bay profile below for a 24-hour onboarding audit.</p>
+      <form id="repair-audit-form" action="/waitlist" method="post" class="form-grid" novalidate>
+        <input type="hidden" name="app" value="tesla" />
+        <input type="hidden" name="intent" value="repair_shop_audit" />
+        <div class="field">
+          <label for="ra-email">Shop Owner / Lead Tech Email</label>
+          <input id="ra-email" name="email" type="email" required maxlength="254" placeholder="service@independentev.com" />
+        </div>
+        <div class="field">
+          <label for="ra-ros">Monthly Tesla RO Volume</label>
+          <select id="ra-ros" name="fleetSize">
+            <option value="1-15 Tesla ROs/mo">1-15 Tesla ROs/month</option>
+            <option value="16-40 Tesla ROs/mo" selected>16-40 Tesla ROs/month</option>
+            <option value="41+ Tesla ROs/mo">41+ Tesla ROs/month (Multi-Bay EV Shop)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ra-market">Metro / Shop Management System</label>
+          <input id="ra-market" name="market" type="text" maxlength="100" placeholder="Miami FL / Tekmetric or Shop-Ware" />
+        </div>
+        <div class="field">
+          <label for="ra-bottleneck">Top Diagnostic Bottleneck</label>
+          <input id="ra-bottleneck" name="bottleneck" type="text" maxlength="100" placeholder="BMS/HV triage / heat pump alerts / DVI write-ups" />
+        </div>
+        <div class="field full">
+          <label style="display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--text);font-size:0.92rem;">
+            <input id="ra-adult" type="checkbox" name="adult" value="yes" required style="width:20px;height:20px;accent-color:var(--lime);" /> I am 18 or older
+          </label>
+        </div>
+        <input class="trap" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <div class="field full actions">
+          <button type="submit" class="cta" id="btn-repair-audit-submit">Request Shop Onboarding Audit</button>
+          <a class="cta secondary" id="form-sprint-cta" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        </div>
+        <div class="field full">
+          <p id="repair-audit-status" class="status-line" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel neutral" id="repair-faq" aria-labelledby="repair-faq-heading">
+      <span class="pill">Independent Shop FAQ</span>
+      <h2 id="repair-faq-heading">GraphRAG compliance, NHTSA references, Tekmetric DVIs, and shop ROI</h2>
+      <div class="faq-grid">
+        <article class="faq-item">
+          <h3>Does Wristcrew Repair include copyrighted Tesla OEM manual passages?</h3>
+          <p>No. Every graph hop references only shop-supplied Service Mode ldvs fault codes, public NHTSA recall/TSB categories, public epc.tesla.com part groups, and standard EV safety triage.</p>
+        </article>
+        <article class="faq-item">
+          <h3>What if a vehicle arrives without an exported ldvs alert log?</h3>
+          <p>Enter the customer complaint in the symptom box. The GraphRAG engine maps keywords like heat pump no heat, charge port latch, 12V low voltage, or max charge cap directly into the knowledge graph.</p>
+        </article>
+        <article class="faq-item">
+          <h3>Can advisors paste the DVI straight into Tekmetric or Shop-Ware?</h3>
+          <p>Yes. Click Copy Customer DVI to paste a clean, jargon-free inspection note with VIN, odometer, findings, NHTSA recall verification link, and safety status directly into your shop SMS/DVI workflow.</p>
+        </article>
+        <article class="faq-item">
+          <h3>Why is Tesla API cost $0.00/mo for repair shops?</h3>
+          <p>Diag logs and symptoms are processed directly inside Wristcrew's GraphRAG without polling Tesla vehicle wake APIs, keeping your monthly cost flat at $199/mo across the shop.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div>&copy; 2027 Wristcrew | Igor Ganapolsky | Not affiliated with Tesla, Inc., Tekmetric, or Shop-Ware.</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+      <a href="/tesla">Fleet Workbench</a>
+      <a href="/energy">Powerwall ML</a>
+      <a href="/dealer">EV Dealers</a>
+      <a href="/rideshare">Rideshare</a>
+      <a href="/services">Services</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var PRESETS = {
+        heatpump: {
+          model: 'Model Y',
+          modelYear: 2023,
+          odometerMi: 64500,
+          rawAlertsLog: '2027-01-02 08:14:22 THC_d0018_thermalSysDegraded (active)\n2027-01-02 08:14:29 VCFRONT_a182_lvSupportLow (intermittent)',
+          symptomText: 'Customer reports no cabin heat on highway morning commute and loud compressor cycling.'
+        },
+        hv_pack: {
+          model: 'Model 3',
+          modelYear: 2021,
+          odometerMi: 88200,
+          rawAlertsLog: 'BMS_a079_maxChargeLevelReduced\nBMS_a066_packHealthDegraded',
+          symptomText: 'Vehicle stops charging at 50% max charge limit and displays reduced range.'
+        },
+        lv_pcs: {
+          model: 'Model Y',
+          modelYear: 2022,
+          odometerMi: 51900,
+          rawAlertsLog: 'VCFRONT_a182\nPCS_a019_acChargerDegraded',
+          symptomText: 'Wall connector Level 2 charging drops to 16A and 12V low voltage alert appears.'
+        },
+        symptom_only: {
+          model: 'Model S',
+          modelYear: 2020,
+          odometerMi: 79400,
+          rawAlertsLog: '',
+          symptomText: 'Charge port latch stuck and wall cable will not unlock; rear camera screen also flickers black.'
+        }
+      };
+
+      var latestReport = null;
+      var reqSeq = 0;
+
+      function fmtUsd(n) {
+        return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      fetch('/api/offers').then(function (r) { return r.json(); }).then(function (data) {
+        if (!data || !data.offers) return;
+        var sprintUrl = data.offers.conciergeSprint && data.offers.conciergeSprint.checkoutUrl;
+        if (sprintUrl) {
+          ['nav-sprint-cta', 'hero-sprint-cta', 'out-sprint-cta', 'form-sprint-cta'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.href = sprintUrl;
+          });
+        }
+        if (typeof window.wcTagStripeLinks === 'function') window.wcTagStripeLinks();
+      }).catch(function () {});
+
+      function readPayload() {
+        return {
+          shopName: document.getElementById('rp-shop').value,
+          vin: document.getElementById('rp-vin').value,
+          model: document.getElementById('rp-model').value,
+          modelYear: Number(document.getElementById('rp-year').value),
+          odometerMi: Number(document.getElementById('rp-odo').value),
+          monthlyTeslaRos: Number(document.getElementById('rp-ros').value),
+          shopLaborRateUsd: Number(document.getElementById('rp-rate').value),
+          rawAlertsLog: document.getElementById('rp-alerts').value,
+          symptomText: document.getElementById('rp-symptom').value
+        };
+      }
+
+      function renderReport(d) {
+        latestReport = d;
+        document.getElementById('out-diag-min').textContent = d.estimatedDiagTimeSavedMin + ' min';
+        document.getElementById('out-bay-usd').textContent = fmtUsd(d.shopRoi.monthlyBillableCapacityRecoveredUsd);
+        document.getElementById('out-tier-cmp').textContent =
+          '$' + d.shopRoi.wristcrewShopMonthlyUsd + ' vs $' + d.shopRoi.alldataIdentifixBaselineMonthlyUsd + '/mo';
+        document.getElementById('out-roi-summary').textContent =
+          'Mode: ' + d.matchMode + ' | Payback in ' + d.shopRoi.paybackRos + ' RO' + (d.shopRoi.paybackRos === 1 ? '' : 's') +
+          '. Reclaims ' + d.shopRoi.monthlyTechHoursSaved + ' tech hrs/mo (' +
+          fmtUsd(d.shopRoi.annualNetShopRoiUsd) + '/yr net ROI vs $199/mo shop tier).';
+
+        document.getElementById('out-graph-header').textContent =
+          'GraphRAG Traversal Path (' + d.graphPath.nodeCount + ' Nodes, ' + d.graphPath.edgeCount + ' Directed Edges)';
+        var edgeUl = document.getElementById('out-graph-edges');
+        edgeUl.textContent = '';
+        (d.graphPath.edges || []).forEach(function (e) {
+          var li = document.createElement('li');
+          li.textContent = e.from + ' --[' + e.relation + ']--> ' + e.to;
+          edgeUl.appendChild(li);
+        });
+
+        var nhtsaUl = document.getElementById('out-nhtsa-list');
+        nhtsaUl.textContent = '';
+        (d.nhtsaReferences || []).forEach(function (ref) {
+          var li = document.createElement('li');
+          var title = document.createElement('strong');
+          title.textContent = ref.category;
+          var p = document.createElement('div');
+          p.style.color = '#9eb0c4';
+          p.style.marginTop = '4px';
+          p.textContent = ref.summary + ' ';
+          var a = document.createElement('a');
+          a.href = ref.publicLookupUrl;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = 'Open Public NHTSA Lookup';
+          p.appendChild(a);
+          li.appendChild(title);
+          li.appendChild(p);
+          nhtsaUl.appendChild(li);
+        });
+
+        var epcUl = document.getElementById('out-epc-list');
+        epcUl.textContent = '';
+        (d.epcPartCategories || []).forEach(function (epc) {
+          var li = document.createElement('li');
+          var title = document.createElement('strong');
+          title.textContent = epc.groupName;
+          var p = document.createElement('div');
+          p.style.color = '#9eb0c4';
+          p.style.marginTop = '4px';
+          p.textContent = 'Subsystem: ' + epc.subsystem + ' | ';
+          var a = document.createElement('a');
+          a.href = epc.catalogUrl;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = 'epc.tesla.com';
+          p.appendChild(a);
+          li.appendChild(title);
+          li.appendChild(p);
+          epcUl.appendChild(li);
+        });
+
+        var checkUl = document.getElementById('out-checklist');
+        checkUl.textContent = '';
+        (d.diagnosticChecklist || []).forEach(function (step) {
+          var li = document.createElement('li');
+          var title = document.createElement('strong');
+          title.textContent = 'Step ' + step.step + ' (~' + step.estMinutes + ' min): ';
+          var body = document.createTextNode(step.action);
+          var safety = document.createElement('div');
+          safety.style.color = '#ffd382';
+          safety.style.fontSize = '0.8rem';
+          safety.style.marginTop = '4px';
+          safety.textContent = 'Safety: ' + step.safetyNote;
+          li.appendChild(title);
+          li.appendChild(body);
+          li.appendChild(safety);
+          checkUl.appendChild(li);
+        });
+
+        document.getElementById('out-dvi-text').textContent = d.customerDviPlainEnglish;
+      }
+
+      function runDiagnose() {
+        var seq = ++reqSeq;
+        fetch('/api/tesla/repair/graphrag-diagnose', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(readPayload())
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (seq !== reqSeq || !d || !d.ok) return;
+          renderReport(d);
+        }).catch(function () {
+          document.getElementById('dvi-copy-status').textContent = 'Could not refresh GraphRAG triage. Check inputs and retry.';
+        });
+      }
+
+      document.querySelectorAll('.preset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.preset-btn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          var p = PRESETS[btn.getAttribute('data-preset')];
+          if (!p) return;
+          document.getElementById('rp-model').value = p.model;
+          document.getElementById('rp-year').value = String(p.modelYear);
+          document.getElementById('rp-odo').value = String(p.odometerMi);
+          document.getElementById('rp-alerts').value = p.rawAlertsLog;
+          document.getElementById('rp-symptom').value = p.symptomText;
+          runDiagnose();
+        });
+      });
+
+      document.getElementById('repair-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (typeof window.wcTrack === 'function') window.wcTrack('calculator_used', { offer: 'repair_graphrag' });
+        runDiagnose();
+      });
+
+      document.getElementById('btn-copy-dvi').addEventListener('click', function () {
+        if (!latestReport || !latestReport.customerDviPlainEnglish) return;
+        var st = document.getElementById('dvi-copy-status');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(latestReport.customerDviPlainEnglish).then(function () {
+            st.textContent = 'Copied plain-English Customer DVI to clipboard for Tekmetric / Shop-Ware.';
+          }).catch(function () {
+            st.textContent = 'Clipboard blocked; select and copy the DVI text block above.';
+          });
+        } else {
+          st.textContent = 'Clipboard unavailable; select and copy the DVI text block above.';
+        }
+      });
+
+      document.getElementById('repair-audit-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var form = e.currentTarget;
+        var status = document.getElementById('repair-audit-status');
+        if (!form.reportValidity()) return;
+        status.textContent = 'Submitting shop onboarding request...';
+        var body = new URLSearchParams(new FormData(form));
+        fetch('/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: body.toString()
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          status.textContent = (d && d.message) || 'Onboarding request received.';
+          if (d && d.ok) {
+            if (typeof window.wcTrack === 'function') window.wcTrack('lead_submitted', { offer: 'repair_shop_audit' });
+            form.reset();
+          }
+        }).catch(function () {
+          status.textContent = 'Could not save right now. Email igor+wristcrew@igorganapolsky.com instead.';
+        });
+      });
+
+      runDiagnose();
+    })();
+  </script>
+</body>
+</html>

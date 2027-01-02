@@ -5,6 +5,10 @@ import {
   estimateFleetApiMonthlyCost,
   evaluateUsedTeslaAppraisal,
 } from './tesla-fleet.js';
+import {
+  analyzePowerwallFleetMl,
+  diagnoseTeslaServiceGraphRag,
+} from './tesla-intelligence.js';
 
 const SITE_MCP_TOOLS = [
   {
@@ -96,6 +100,42 @@ const SITE_MCP_TOOLS = [
     description: 'Return live B2B and B2C Wristcrew Tesla Fleet SaaS, 48h Setup Sprint ($499), Pro Pass ($19/mo), Autonomous Agent & Zero-Wake Tesla Fleet Kit ($49), and HTTP 402 checkout endpoints.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
+  {
+    name: 'analyze_powerwall_fleet_ml',
+    description: 'Run multi-site Powerwall and solar O&M ML anomaly detection (irradiance-adjusted Z-score, inverter clipping, CT miscalibration, battery RTE degradation), regional TOU/VPP arbitrage valuation, $0 Tesla energy_sites API margin math, and RFC-4180 O&M CSV export.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        installerName: { type: 'string' },
+        region: { type: 'string', enum: ['FL_FPL', 'TX_ERCOT', 'CA_NEM3', 'NE_CONNECTED'] },
+        siteCount: { type: 'integer', minimum: 1, maximum: 2000 },
+        avgPowerwallsPerSite: { type: 'number', minimum: 1, maximum: 6 },
+        avgSystemKw: { type: 'number', minimum: 2, maximum: 250 },
+        monthlyTruckRollCostUsd: { type: 'number', minimum: 0, maximum: 5000 },
+        sites: { type: 'array', items: { type: 'object' } },
+      },
+      additionalProperties: true,
+    },
+  },
+  {
+    name: 'diagnose_tesla_service_graphrag',
+    description: 'Traverse Wristcrew Entity-Relationship GraphRAG (AlertCode -> Subsystem -> PublicNhtsaRef -> PublicEpcPartGroup -> TriageStep) from Tesla Service Mode ldvs logs or symptom text, returning copy-ready Tekmetric/Shop-Ware customer DVI text and shop ROI with $0 Tesla API fees.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        shopName: { type: 'string' },
+        vin: { type: 'string' },
+        model: { type: 'string', enum: ['Model 3', 'Model Y', 'Model S', 'Model X'] },
+        modelYear: { type: 'integer', minimum: 2016, maximum: 2027 },
+        odometerMi: { type: 'number', minimum: 0, maximum: 500000 },
+        symptomText: { type: 'string' },
+        rawAlertsLog: { type: 'string' },
+        monthlyTeslaRos: { type: 'integer', minimum: 1, maximum: 500 },
+        shopLaborRateUsd: { type: 'number', minimum: 50, maximum: 500 },
+      },
+      additionalProperties: true,
+    },
+  },
 ];
 
 export const HOME_MARKDOWN = `# Wristcrew Beta — Ask about your projects by voice or text
@@ -110,7 +150,7 @@ export const HOME_MARKDOWN = `# Wristcrew Beta — Ask about your projects by vo
 ## Join the Wristcrew Beta waitlist & Live Tesla Fleet Services
 - iPhone/Mac beta waitlist (free, 18+): https://wristcrew.app/#waitlist
 - Live Tesla Fleet SaaS ($29/car/mo), 48h Setup Sprint ($499), Pro Founding Pass ($19/mo), and Agent Kit ($49): https://wristcrew.app/services
-- Live Tesla Workbenches (no login): https://wristcrew.app/tesla | https://wristcrew.app/rideshare | https://wristcrew.app/dealer
+- Live Tesla Workbenches (no login): https://wristcrew.app/tesla | https://wristcrew.app/rideshare | https://wristcrew.app/dealer | https://wristcrew.app/energy | https://wristcrew.app/repair
 - HTTP 402 Machine Catalog: https://wristcrew.app/.well-known/402.json
 - Support & removal requests: igor+wristcrew@igorganapolsky.com
 
@@ -150,8 +190,8 @@ export function handleSiteMcpRequest(payload, env = process.env) {
         result: {
           protocolVersion: requested === '2026-07-28' ? '2026-07-28' : '2025-03-26',
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'wristcrew-tesla-fleet-mcp', version: '1.5.0' },
-          instructions: 'Public MCP server for Wristcrew Tesla Fleet, Turo 72h Supercharger packets, Commercial Uber/Lyft Friday ACH audits, Used Tesla Battery SoH appraisals, and HTTP 402 checkout (https://wristcrew.app).',
+          serverInfo: { name: 'wristcrew-tesla-fleet-mcp', version: '1.6.0' },
+          instructions: 'Public MCP server for Wristcrew Tesla Fleet, Turo 72h Supercharger packets, Commercial Uber/Lyft Friday ACH audits, Used Tesla Battery SoH appraisals, B2B Powerwall Multi-Site ML O&M, Independent Repair Shop Diagnostic GraphRAG, and HTTP 402 checkout (https://wristcrew.app).',
         },
       },
     };
@@ -216,6 +256,10 @@ export function handleSiteMcpRequest(payload, env = process.env) {
       data = evaluateUsedTeslaAppraisal(args);
     } else if (name === 'get_wristcrew_live_offers_and_checkout') {
       data = buildAgent402Catalog(env);
+    } else if (name === 'analyze_powerwall_fleet_ml') {
+      data = analyzePowerwallFleetMl(args);
+    } else if (name === 'diagnose_tesla_service_graphrag') {
+      data = diagnoseTeslaServiceGraphRag(args);
     } else {
       return {
         status: 200,

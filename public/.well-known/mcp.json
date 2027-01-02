@@ -2,7 +2,7 @@
   "schema_version": "2026-07-28",
   "name": "wristcrew-tesla-fleet-mcp",
   "title": "Wristcrew Tesla Fleet & Beta MCP",
-  "description": "Public MCP server for Wristcrew zero-wake Tesla Fleet Telemetry economics, Turo 72-hour Supercharger + SunPass packets, Uber/Lyft weekly Friday ACH audits, Used Tesla Battery SoH appraisals, HTTP 402 checkout catalog, and Wristcrew Beta.",
+  "description": "Public MCP server for Wristcrew zero-wake Tesla Fleet Telemetry economics, Turo 72-hour Supercharger + SunPass packets, Uber/Lyft weekly Friday ACH audits, Used Tesla Battery SoH appraisals, B2B Powerwall multi-site ML O&M arbitrage, Independent Tesla Repair Shop Diagnostic GraphRAG, HTTP 402 checkout catalog, and Wristcrew Beta.",
   "endpoint": "https://wristcrew.app/mcp",
   "transport": "streamable-http",
   "authentication": {
@@ -43,6 +43,14 @@
     {
       "name": "get_wristcrew_live_offers_and_checkout",
       "description": "Return live B2B and B2C Wristcrew Tesla Fleet SaaS, 48h Setup Sprint ($499), Pro Pass ($19/mo), Agent Kit ($49), and HTTP 402 checkout endpoints."
+    },
+    {
+      "name": "analyze_powerwall_fleet_ml",
+      "description": "Run multi-site Powerwall and solar O&M ML anomaly detection (Z-score, inverter clipping, CT miscalibration, battery RTE), regional TOU/VPP arbitrage valuation, $0 Tesla energy_sites API margin math, and RFC-4180 O&M CSV export."
+    },
+    {
+      "name": "diagnose_tesla_service_graphrag",
+      "description": "Traverse Entity-Relationship GraphRAG (AlertCode -> Subsystem -> PublicNhtsaRef -> PublicEpcPartGroup -> TriageStep) from Tesla Service Mode ldvs logs or symptom text, returning Tekmetric/Shop-Ware customer DVI text and shop ROI with $0 Tesla API fees."
     }
   ]
 }

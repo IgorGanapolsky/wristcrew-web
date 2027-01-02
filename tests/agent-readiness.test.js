@@ -79,6 +79,7 @@ test('GET /.well-known/mcp.json and POST /mcp expose public read-only Site MCP t
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
     assert.equal(list.status, 200);
     const names = list.body.result.tools.map((t) => t.name);
+    assert.equal(names.length, 10);
     assert.deepEqual(names, [
       'get_wristcrew_beta_overview',
       'get_wristcrew_whats_new',
@@ -88,7 +89,10 @@ test('GET /.well-known/mcp.json and POST /mcp expose public read-only Site MCP t
       'audit_rideshare_tesla_fleet',
       'appraise_used_tesla_battery',
       'get_wristcrew_live_offers_and_checkout',
+      'analyze_powerwall_fleet_ml',
+      'diagnose_tesla_service_graphrag',
     ]);
+    assert.equal(card.tools.length, 10);
 
     const call = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_wristcrew_beta_overview', arguments: {} } });
     assert.equal(call.status, 200);
@@ -127,6 +131,30 @@ test('GET /.well-known/mcp.json and POST /mcp expose public read-only Site MCP t
     assert.equal(dealer.status, 200);
     assert.equal(dealer.body.result.isError, false);
     assert.ok(dealer.body.result.structuredContent.batteryHealth.estimatedSohPct > 90);
+
+    const energy = await rpc({
+      jsonrpc: '2.0',
+      id: 9,
+      method: 'tools/call',
+      params: { name: 'analyze_powerwall_fleet_ml', arguments: { installerName: 'SunGrid FL', region: 'CA_NEM3', siteCount: 120, avgPowerwallsPerSite: 2 } },
+    });
+    assert.equal(energy.status, 200);
+    assert.equal(energy.body.result.isError, false);
+    assert.equal(energy.body.result.structuredContent.commercials.teslaEnergySitesApiMonthlyUsd, 0);
+    assert.ok(energy.body.result.structuredContent.commercials.grossMarginPct > 94);
+    assert.equal(energy.body.result.structuredContent.arbitrageAndOm.annualArbitrageValueUsd, 163200);
+
+    const repair = await rpc({
+      jsonrpc: '2.0',
+      id: 10,
+      method: 'tools/call',
+      params: { name: 'diagnose_tesla_service_graphrag', arguments: { shopName: 'Miami EV Auto', model: 'Model Y', modelYear: 2023, rawAlertsLog: 'THC_d0018 BMS_a079' } },
+    });
+    assert.equal(repair.status, 200);
+    assert.equal(repair.body.result.isError, false);
+    assert.equal(repair.body.result.structuredContent.alerts.length, 2);
+    assert.equal(repair.body.result.structuredContent.shopRoi.teslaApiMonthlyCostUsd, 0);
+    assert.ok(repair.body.result.structuredContent.graphPath.edges.length >= 6);
 
     const getRes = await fetch(`${base}/mcp`);
     assert.equal(getRes.status, 405);
