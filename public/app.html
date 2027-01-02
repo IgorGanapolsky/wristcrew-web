@@ -165,6 +165,40 @@
       width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px;
       border: 1px solid var(--border); background: #0c1017;
     }
+    .signin-card {
+      width: min(460px, 100%); max-height: 90vh; overflow-y: auto;
+      background: #0d1118; border: 1px solid var(--border); border-radius: 26px;
+      padding: 24px 22px 22px; margin: auto; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+    .signin-head { text-align: center; display: grid; gap: 6px; justify-items: center; margin-bottom: 16px; }
+    .signin-head h3 { margin: 4px 0 0; font-size: 1.32rem; letter-spacing: -0.02em; }
+    .signin-head p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .signin-divider {
+      display: flex; align-items: center; gap: 12px; margin: 16px 0;
+      color: var(--muted); font-size: 0.82rem;
+    }
+    .signin-divider::before, .signin-divider::after {
+      content: ""; flex: 1; height: 1px; background: var(--border);
+    }
+    .provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .provider-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 46px; padding: 0 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: #151b26; color: var(--text);
+      font-weight: 600; font-size: 0.92rem; cursor: pointer; text-decoration: none;
+    }
+    .provider-btn:hover { background: #1c2433; border-color: rgba(191, 248, 79, 0.35); }
+    .connect-prefs {
+      margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+      background: #131924; border: 1px solid var(--border); display: grid; gap: 8px;
+    }
+    .connect-toggle {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 0.88rem; color: var(--text);
+    }
+    .signin-footer {
+      margin-top: 16px; text-align: center; font-size: 0.78rem; color: var(--muted);
+    }
   </style>
 </head>
 <body class="tesla-mode">
@@ -178,7 +212,7 @@
     </div>
     <div class="top-actions">
       <button class="btn" id="layout-toggle" type="button">15.4&Prime; Cockpit</button>
-      <button class="btn" id="connect-btn" type="button">Connect Live Server</button>
+      <button class="btn" id="connect-btn" type="button">Sign in / Connect</button>
       <a class="btn primary" href="/tesla#tesla-access">Founding Driver Access</a>
     </div>
   </header>
@@ -246,23 +280,62 @@
     </div>
   </div>
 
-  <!-- Connect Live Server Drawer (Client-Side Only via sessionStorage) -->
+  <!-- T3-Style Sign-In & Connect Modal (Client-Side Only via sessionStorage) -->
   <div class="modal-backdrop" id="connect-modal" role="dialog" aria-modal="true" aria-labelledby="connect-title">
-    <div class="sheet">
-      <div class="sheet-hdr">
-        <h3 id="connect-title">Connect Your Live Wristcrew Server</h3>
-        <button class="btn" id="connect-close" type="button" style="min-height:44px;min-width:44px;">Close</button>
+    <div class="signin-card">
+      <div style="display:flex;justify-content:flex-end;">
+        <button class="btn" id="connect-close" type="button" style="min-height:38px;min-width:38px;padding:0 14px;font-size:0.86rem;">Close</button>
       </div>
-      <p style="color:var(--muted);margin:0;">Optional for invited beta testers &amp; owners. Credentials stay strictly in your browser&rsquo;s <code>sessionStorage</code> and connect directly to your Wristcrew Cloud Run WebSocket.</p>
-      <form class="field-stack" id="connect-form">
-        <input id="live-ws-url" type="url" placeholder="wss://your-wristcrew-voice.a.run.app/?mode=ask" required />
-        <input id="live-token" type="password" placeholder="Owner / Beta bearer token" required />
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
-          <button class="btn primary" type="submit">Connect Live</button>
-          <button class="btn" type="button" id="disconnect-btn">Use Preview Mode</button>
-        </div>
-        <p id="connect-status" style="margin:4px 0 0;color:var(--lime);font-size:0.9rem;"></p>
+      <div class="signin-head">
+        <svg class="mark" style="width:42px;height:42px;border-radius:12px;" aria-hidden="true" viewBox="0 0 64 64"><g fill="currentColor"><circle cx="15" cy="21" r="5"/><circle cx="32" cy="19" r="5.5"/><circle cx="49" cy="21" r="5"/></g><path d="M15 32 24 46 32 33 40 46 49 32" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3 id="connect-title">Continue to Wristcrew</h3>
+        <p>Welcome! Sign in or connect your live Wristcrew server.</p>
+      </div>
+
+      <form class="field-stack" id="email-signin-form" style="margin-top:0;">
+        <input id="signin-email" type="email" placeholder="Enter your email" autocomplete="email" />
+        <button class="btn primary" id="signin-continue-btn" type="submit" style="width:100%;border-radius:12px;">Continue &#x25B8;</button>
       </form>
+
+      <div class="signin-divider">or</div>
+
+      <div class="provider-grid" id="signin-providers">
+        <a class="provider-btn" href="/start?provider=google" data-provider="google">Google Workspace</a>
+        <a class="provider-btn" href="/api/tesla/oauth/start?returnTo=/app" data-provider="tesla">Tesla Fleet</a>
+        <a class="provider-btn" href="https://github.com/IgorGanapolsky/wristcrew" target="_blank" rel="noopener" data-provider="github">GitHub</a>
+        <button class="provider-btn" id="toggle-server-connect" type="button" data-provider="server">Live Server</button>
+      </div>
+
+      <div class="connect-prefs">
+        <label class="connect-toggle">
+          <span>Publish agent activity (push &amp; Live Activities)</span>
+          <input id="pref-publish-activity" type="checkbox" checked />
+        </label>
+        <label class="connect-toggle">
+          <span>Only notify when a thread needs you</span>
+          <input id="pref-only-needs-you" type="checkbox" checked />
+        </label>
+        <label class="connect-toggle">
+          <span>Send privacy-safe connection traces</span>
+          <input id="pref-send-traces" type="checkbox" checked />
+        </label>
+      </div>
+
+      <details id="live-server-drawer" style="margin-top:14px;">
+        <summary style="cursor:pointer;color:var(--muted);font-size:0.88rem;font-weight:600;">Direct Cloud Run WebSocket (Owners &amp; Invited Testers)</summary>
+        <p style="color:var(--muted);margin:8px 0 0;font-size:0.84rem;">Credentials stay strictly in your browser&rsquo;s <code>sessionStorage</code> and connect directly to your Wristcrew Cloud Run WebSocket.</p>
+        <form class="field-stack" id="connect-form">
+          <input id="live-ws-url" type="url" placeholder="wss://your-wristcrew-voice.a.run.app/?mode=ask" required />
+          <input id="live-token" type="password" placeholder="Owner / Beta bearer token" required />
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
+            <button class="btn primary" type="submit">Connect Live</button>
+            <button class="btn" type="button" id="disconnect-btn">Use Preview Mode</button>
+          </div>
+          <p id="connect-status" style="margin:4px 0 0;color:var(--lime);font-size:0.9rem;"></p>
+        </form>
+      </details>
+
+      <div class="signin-footer">Zero password storage · sessionStorage only · Encrypted transport</div>
     </div>
   </div>
 
@@ -458,8 +531,29 @@
       bgModal.addEventListener('click', function (e) { if (e.target === bgModal) bgModal.classList.remove('open'); });
 
       var cModal = document.getElementById('connect-modal');
+      var serverDrawer = document.getElementById('live-server-drawer');
       document.getElementById('connect-btn').addEventListener('click', function () { cModal.classList.add('open'); });
       document.getElementById('connect-close').addEventListener('click', function () { cModal.classList.remove('open'); });
+      cModal.addEventListener('click', function (e) { if (e.target === cModal) cModal.classList.remove('open'); });
+      document.getElementById('toggle-server-connect').addEventListener('click', function () {
+        if (serverDrawer) {
+          serverDrawer.open = true;
+          var wsInput = document.getElementById('live-ws-url');
+          if (wsInput) wsInput.focus();
+        }
+      });
+      document.getElementById('email-signin-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var emailVal = (document.getElementById('signin-email').value || '').trim().toLowerCase();
+        if (!emailVal || emailVal.indexOf('@') === -1 || emailVal.indexOf('.') === -1) {
+          document.getElementById('connect-status').textContent = 'Enter a valid email address to continue.';
+          if (serverDrawer) serverDrawer.open = true;
+          return;
+        }
+        try { sessionStorage.setItem('wristcrew_signin_email', emailVal); } catch (err) {}
+        document.getElementById('connect-status').textContent = 'Email saved for this session (' + emailVal + '). Connect your live server below or continue with Tesla Fleet / Google Workspace.';
+        if (serverDrawer) serverDrawer.open = true;
+      });
       document.getElementById('disconnect-btn').addEventListener('click', function () {
         liveCfg = null;
         try { sessionStorage.removeItem('wristcrew_live_cfg'); } catch (e) {}
