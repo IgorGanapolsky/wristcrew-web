@@ -1,0 +1,17 @@
+# Buildkite CI/CD pipeline for wristcrew-web (self-hosted OrbStack / Linux / macOS agents).
+steps:
+  - label: ":nodejs: Node 22 Install & Full Test Suite"
+    key: "web-tests"
+    command: |
+      set -euo pipefail
+      npm ci --no-audit --no-fund
+      npm test
+
+  - label: ":globe_with_meridians: Verify Live Railway Health (wristcrew.app)"
+    key: "web-health"
+    depends_on: "web-tests"
+    branches: "antigravity/initial-site"
+    command: |
+      set -euo pipefail
+      curl -fsS https://wristcrew.app/health
+      curl -fsSI https://wristcrew.app/services | head -n 5
