@@ -988,7 +988,22 @@ export function createServer({
         updated: 'December 31, 2026',
         bodyHtml: `
           <h2>Wristcrew Beta for iPhone</h2>
-          <p>Joining the waitlist gives us no access to your projects or accounts. The iPhone beta is in private testing. It signs in with Google and asks for access to Google Drive, Gmail and Calendar. This policy does not yet describe how the beta handles that data; for questions, email <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a>. The Mac app is in development.</p>
+          <p>Joining the waitlist gives us no access to your projects or accounts. This section covers the iPhone beta, which is in private testing. The Mac app is in development and is not covered here.</p>
+          <h3>What the beta asks Google for</h3>
+          <p>You sign in with Google. The beta asks only to read your Google Drive, Gmail and calendar, not to change them. [UNCONFIRMED: true from app pull request 183, which is not compiled or installed yet. The installed build (0.2, build 9) also asks to create Drive files and email drafts. Publish only when testers get the read-only build.] Your Google sign-in key is kept in your iPhone's Keychain. The server receives a short-lived access token to check who is signing in.</p>
+          <h3>What stays on your iPhone and Google</h3>
+          <p>Calendar events and Gmail messages are read by your iPhone from Google when you use a feature that needs them. Their results may be shown or spoken by Siri.</p>
+          <h3>What goes to the beta server</h3>
+          <p>The app copies the documents in your Google projects to the beta server by itself, not only the ones you ask about: project names, and the titles and text of their documents and spreadsheets, including newer versions. The server also receives what you say or type and the answers, and saves them with any facts and notes you ask it to remember, in the beta's own storage on Google Cloud.</p>
+          <h3>Who else gets it</h3>
+          <p>Those documents and what you say go to Google's Gemini AI to answer you, which may use Google Search. We do not sell this data or use it for advertising, and we do not use it to train AI models.</p>
+          <h3>Who can see it</h3>
+          <p>The developer runs the server and can technically open its storage. We do not read your data unless you ask us to, or it is needed for security or the law. [UNCONFIRMED: a promise about people, not something the code enforces.]</p>
+          <h3>Deleting it</h3>
+          <p>In the app, Settings, then "Delete my data from the server", removes your saved conversations, notes and project copies from the beta server and disconnects Google. Daily usage counts, which hold no words, are kept. "Disconnect" alone removes the app's Google access but not the server copy. You can also remove access at <a href="https://myaccount.google.com/connections">your Google Account</a>, or email <a href="mailto:igor+wristcrew@igorganapolsky.com">igor+wristcrew@igorganapolsky.com</a>. [UNCONFIRMED: whether the storage keeps deleted copies for a recovery period, and for how long.]</p>
+          <h3>Google's rules</h3>
+          <p>Wristcrew Beta's use and transfer of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+          <p>[UNCONFIRMED before publishing: the Gemini plan used by the beta and Google's own retention of questions, especially live voice calls; how long we keep data if you never delete it; that server logs never contain your text.]</p>
           <h2>This website</h2>
           <p>We count page views, waitlist link clicks and successful signup submissions, using PostHog and cookie-free Cloudflare Web Analytics. Your email address is never sent to analytics. This count uses no cookies and no identifier, and your IP address and browser details are not passed on. It keeps the page, the site or campaign link you came from, and whether you used a phone or a computer. Browsers that send Do Not Track or Global Privacy Control are not counted by PostHog.</p>
           ${safeClarity ? '<p>The home page also uses Microsoft Clarity, which records how the page is used (such as taps and scrolling) and may set cookies. It is not loaded for browsers that send Do Not Track or Global Privacy Control. See <a href="https://privacy.microsoft.com/privacystatement">Microsoft\'s privacy statement</a>.</p>' : ''}
