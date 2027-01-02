@@ -57,6 +57,10 @@ import {
   verifyTeslaOAuthState,
   verifyTeslaWebhookSignature,
 } from './tesla-fleet.js';
+import {
+  analyzePowerwallFleetMl,
+  diagnoseTeslaServiceGraphRag,
+} from './tesla-intelligence.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -200,13 +204,15 @@ export function createServer({
   const count = (req, url, event) => {
     if (posthogKey && !optedOut(req)) track(buildEvent(req, url, event));
   };
-  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/guest', '/dealer', '/rideshare', '/guide/turo-tesla-supercharger-reimbursement', '/guide/turo-fsd-supervised-extra-setup', '/app', '/services', '/start']);
+  const COUNTED_PAGES = new Set(['/', '/index.html', '/whats-new', '/privacy', '/terms', '/tesla', '/guest', '/dealer', '/rideshare', '/energy', '/repair', '/guide/turo-tesla-supercharger-reimbursement', '/guide/turo-fsd-supervised-extra-setup', '/app', '/services', '/start']);
   const TAPS = { '/e/waitlist': 'waitlist_click', '/e/mac': 'mac_contact_click', '/e/tesla': 'tesla_click', '/e/webapp': 'webapp_click', '/e/services': 'services_click', '/e/start': 'start_quiz_click' };
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const teslaHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'tesla.html'), 'utf8');
   const guestHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guest.html'), 'utf8');
   const dealerHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'dealer.html'), 'utf8');
   const rideshareHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'rideshare.html'), 'utf8');
+  const energyHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'energy.html'), 'utf8');
+  const repairHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'repair.html'), 'utf8');
   const guideTuroHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guide-turo-supercharger.html'), 'utf8');
   const guideFsdHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'guide-turo-fsd-extra.html'), 'utf8');
   const appHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'app.html'), 'utf8');
@@ -453,6 +459,18 @@ export function createServer({
     if (pathname === '/rideshare' || pathname === '/rideshare/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(rideshareHtml);
+      return;
+    }
+
+    if (pathname === '/energy' || pathname === '/energy/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(energyHtml);
+      return;
+    }
+
+    if (pathname === '/repair' || pathname === '/repair/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(repairHtml);
       return;
     }
 
@@ -857,6 +875,68 @@ export function createServer({
       const audit = buildRideshareFleetAudit(payload);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ ok: true, ...audit }));
+      return;
+    }
+
+    if (pathname === '/api/tesla/energy/ml-audit' && req.method === 'POST') {
+      let raw = '';
+      try {
+        raw = await readBody(req, 16384);
+      } catch (err) {
+        const isTooLarge = err && err.message === 'payload_too_large';
+        res.writeHead(isTooLarge ? 413 : 400, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          Connection: 'close',
+        });
+        res.end(JSON.stringify({ ok: false, error: isTooLarge ? 'payload_too_large' : 'request_read_error' }));
+        return;
+      }
+      let payload;
+      try {
+        payload = JSON.parse(raw || '{}');
+      } catch {
+        payload = null;
+      }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const report = analyzePowerwallFleetMl(payload);
+      res.writeHead(report.status || 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(report));
+      return;
+    }
+
+    if (pathname === '/api/tesla/repair/graphrag-diagnose' && req.method === 'POST') {
+      let raw = '';
+      try {
+        raw = await readBody(req, 16384);
+      } catch (err) {
+        const isTooLarge = err && err.message === 'payload_too_large';
+        res.writeHead(isTooLarge ? 413 : 400, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          Connection: 'close',
+        });
+        res.end(JSON.stringify({ ok: false, error: isTooLarge ? 'payload_too_large' : 'request_read_error' }));
+        return;
+      }
+      let payload;
+      try {
+        payload = JSON.parse(raw || '{}');
+      } catch {
+        payload = null;
+      }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+        return;
+      }
+      const report = diagnoseTeslaServiceGraphRag(payload);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(report));
       return;
     }
 

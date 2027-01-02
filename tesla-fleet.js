@@ -1849,6 +1849,28 @@ export function buildOpenApiSpec() {
           },
         },
       },
+      '/api/tesla/energy/ml-audit': {
+        post: {
+          operationId: 'analyzePowerwallFleetMl',
+          summary: 'Run multi-site Powerwall and solar O&M ML anomaly detection (Z-score, inverter clipping, CT miscalibration, battery RTE), regional TOU/VPP arbitrage economics, $0 Tesla energy_sites API margin math, and RFC-4180 O&M CSV',
+          responses: {
+            '200': { description: 'Multi-site Powerwall ML anomaly audit, regional TOU/VPP economics, and RFC-4180 CSV' },
+            '400': { description: 'Invalid JSON request body' },
+            '413': { description: 'Payload exceeds 16KB limit' },
+          },
+        },
+      },
+      '/api/tesla/repair/graphrag-diagnose': {
+        post: {
+          operationId: 'diagnoseTeslaServiceGraphRag',
+          summary: 'Traverse Entity-Relationship GraphRAG (AlertCode -> Subsystem -> PublicNhtsaRef -> PublicEpcPartGroup -> TriageStep) from Tesla Service Mode ldvs logs or symptoms, returning Tekmetric/Shop-Ware DVI summary and shop ROI with $0 Tesla API fees',
+          responses: {
+            '200': { description: 'GraphRAG diagnostic path, NHTSA public refs, EPC part groups, checklist, customer DVI text, and shop ROI' },
+            '400': { description: 'Invalid JSON request body' },
+            '413': { description: 'Payload exceeds 16KB limit' },
+          },
+        },
+      },
     },
   };
 }

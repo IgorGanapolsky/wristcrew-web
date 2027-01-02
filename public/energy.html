@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bff84f'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='900' font-size='20' text-anchor='middle' fill='%230a1204'%3EW%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>Powerwall &amp; Solar Installer Multi-Site O&amp;M ML Engine ($0 Tesla API COGS) | Wristcrew Energy</title>
+  <meta name="description" content="B2B multi-site Tesla Powerwall and solar O&amp;M anomaly detection (Z-score, inverter clipping, CT miscalibration, battery RTE) and regional TOU/VPP arbitrage built for installers blocked by Netzero's 3-site consumer cap. $0.00/mo Tesla energy_sites API fees." />
+  <link rel="canonical" href="https://wristcrew.app/energy" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="B2B Powerwall Multi-Site ML O&amp;M &amp; TOU/VPP Engine | Wristcrew Energy" />
+  <meta property="og:description" content="Monitor 1 to 2,000 Powerwall sites at $0.00/mo Tesla energy_sites API COGS. Detect solar underperformance, inverter clipping, CT miscalibration, and battery RTE degradation before rolling a truck." />
+  <meta property="og:url" content="https://wristcrew.app/energy" />
+  <meta property="og:image" content="https://wristcrew.app/app-home.webp" />
+  <script src="/attribution.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Wristcrew Powerwall Multi-Site ML O&M Engine",
+    "operatingSystem": ["Web", "iOS", "macOS"],
+    "applicationCategory": "BusinessApplication",
+    "url": "https://wristcrew.app/energy",
+    "description": "Multi-site B2B Tesla Powerwall and solar O&M anomaly detection and regional TOU/VPP arbitrage platform with $0.00/mo Tesla energy_sites API COGS and RFC-4180 O&M CSV dispatch exports.",
+    "offers": [
+      {
+        "@type": "Offer",
+        "name": "Installer Core (Up to 75 Sites)",
+        "price": "299",
+        "priceCurrency": "USD",
+        "url": "https://wristcrew.app/energy#pricing"
+      },
+      {
+        "@type": "Offer",
+        "name": "Regional O&M Scale (Up to 250 Sites)",
+        "price": "699",
+        "priceCurrency": "USD",
+        "url": "https://wristcrew.app/energy#pricing"
+      },
+      {
+        "@type": "Offer",
+        "name": "48-Hour Done-For-You Setup Sprint",
+        "price": "499",
+        "priceCurrency": "USD",
+        "url": "https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17"
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What does the Tesla Fleet API charge for Powerwall energy_sites telemetry?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Tesla Fleet API energy_sites endpoints carry $0.00/month in per-call and wake API fees, unlike vehicle wake polling ($0.02/wake). That lets solar and Powerwall O&M teams monitor 75 to 2,000+ customer sites with gross software margins above 94%."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why do commercial solar installers hit a wall with Netzero?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Netzero targets residential owners and enforces a 3-site consumer cap. Commercial installers and O&M teams managing 50 to 2,000 Powerwall sites need fleet-wide Z-score anomaly scoring, inverter clipping detection, CT polarity verification, and RFC-4180 dispatch CSVs."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which Powerwall and solar O&M anomalies does the ML engine detect?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Wristcrew Energy computes fleet residual mean and standard deviation, per-site irradiance-adjusted Z-scores (flagging underperforming solar at z <= -1.8), inverter clipping (peak export >= 98% of rated inverter kW while actual kWh falls below 90% expected), CT miscalibration (>= 12% mismatch), and battery round-trip efficiency degradation (RTE < 84%)."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How much annual TOU and VPP arbitrage value does each Powerwall unlock by region?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Modeled annual value per Powerwall is $1,150 in New England ConnectedSolutions, $680 in California NEM 3.0 ACC/DSGS, $420 in Texas ERCOT Wholesale and Tesla Electric VPP, and $240 in Florida FPL TOU and Storm Watch resilience."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0f;
+      --surface: #101620;
+      --surface-2: #161f2d;
+      --surface-3: #0b1018;
+      --text: #f4f7fb;
+      --muted: #9eb0c4;
+      --lime: #bff84f;
+      --lime-ink: #0a1204;
+      --amber: #f5a524;
+      --blue: #6aa8ff;
+      --red: #ff6b6b;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; overflow-x: hidden; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 18% 0%, rgba(191, 248, 79, 0.12), transparent 46%),
+                  radial-gradient(circle at 86% 14%, rgba(106, 168, 255, 0.08), transparent 42%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+    a { color: var(--lime); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; width: 100%; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(7, 10, 15, 0.88);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.04rem; color: var(--text); letter-spacing: -0.02em; white-space: nowrap; }
+    .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center; font-weight: 900; flex: none; }
+    .nav-links { display: flex; gap: 14px; align-items: center; font-size: 0.92rem; }
+    .nav-links a { white-space: nowrap; }
+    .nav-links a:not(.cta) { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
+    .nav-links a:not(.cta):hover { color: var(--text); text-decoration: none; }
+    .cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: 999px;
+      background: var(--lime);
+      color: var(--lime-ink);
+      font-weight: 800;
+      font-size: 0.94rem;
+      border: 0;
+      cursor: pointer;
+      text-align: center;
+      max-width: 100%;
+    }
+    .cta:hover { text-decoration: none; filter: brightness(1.04); }
+    .cta.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 700; }
+    .cta.small { min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 0.86rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(191, 248, 79, 0.12);
+      color: var(--lime);
+      font-weight: 700;
+      font-size: 0.82rem;
+      border: 1px solid rgba(191, 248, 79, 0.30);
+    }
+    .pill.amber { background: rgba(245, 165, 36, 0.14); color: #ffd382; border-color: rgba(245, 165, 36, 0.42); }
+    .hero { padding: 40px 0 28px; }
+    h1 { font-size: clamp(2rem, 4.8vw, 3.35rem); line-height: 1.07; letter-spacing: -0.03em; margin: 0 0 14px; max-width: 920px; }
+    h1 span { color: var(--lime); }
+    .sub { color: var(--muted); max-width: 780px; margin: 0 0 22px; font-size: 1.04rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .proof-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0 28px; }
+    .proof-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .proof-card strong { display: block; font-size: 0.98rem; margin-bottom: 4px; color: var(--text); }
+    .proof-card p { margin: 0; font-size: 0.87rem; color: var(--muted); }
+    .panel { background: var(--surface); border: 1px solid rgba(191, 248, 79, 0.30); border-radius: 22px; padding: 24px; margin-bottom: 30px; }
+    .panel.neutral { border-color: var(--border); }
+    .panel h2 { margin: 0 0 8px; font-size: clamp(1.35rem, 2.8vw, 1.8rem); letter-spacing: -0.02em; }
+    .panel-lead { color: var(--muted); margin: 0 0 18px; font-size: 0.95rem; }
+    .preset-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .preset-btn {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-btn:hover, .preset-btn.active { border-color: var(--lime); color: var(--lime); background: rgba(191, 248, 79, 0.12); }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.22fr); gap: 22px; align-items: start; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: grid; gap: 5px; min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+    .field input, .field select {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 0 12px;
+      font: inherit;
+    }
+    .out-box { background: var(--surface-3); border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: grid; gap: 14px; min-width: 0; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-width: 0; }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 1.12rem; font-weight: 800; margin-top: 4px; word-break: break-word; }
+    .kpi-val.lime { color: var(--lime); }
+    .kpi-val.amber { color: var(--amber); }
+    .callout { padding: 13px 15px; border-radius: 12px; background: rgba(106, 168, 255, 0.12); border: 1px solid rgba(106, 168, 255, 0.30); color: #dbe9ff; font-size: 0.9rem; }
+    .callout.lime { background: rgba(191, 248, 79, 0.10); border-color: rgba(191, 248, 79, 0.32); color: #e8ffbc; }
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; min-width: 580px; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: uppercase; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    .sev-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.73rem; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+    .sev-critical { background: rgba(255, 107, 107, 0.18); color: #ffc2c2; }
+    .sev-high { background: rgba(245, 165, 36, 0.18); color: #ffd992; }
+    .sev-watch { background: rgba(106, 168, 255, 0.18); color: #cce0ff; }
+    .sev-healthy { background: rgba(191, 248, 79, 0.14); color: var(--lime); }
+    .csv-pre { margin: 0; padding: 12px; border-radius: 10px; background: #06090e; border: 1px solid var(--border); color: #cfe0f5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.77rem; overflow-x: auto; max-width: 100%; }
+    .status-line { margin: 0; font-size: 0.86rem; color: var(--lime); min-height: 1.2em; }
+    .offers-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 30px; }
+    .offer-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
+    .offer-card.featured { border-color: rgba(191, 248, 79, 0.45); background: linear-gradient(180deg, rgba(191, 248, 79, 0.06), var(--surface) 45%); }
+    .offer-price { font-size: 1.9rem; font-weight: 900; letter-spacing: -0.03em; margin: 6px 0; }
+    .offer-price span { font-size: 0.9rem; font-weight: 600; color: var(--muted); }
+    .offer-list { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; display: grid; gap: 6px; }
+    .offer-card .cta { width: 100%; }
+    .faq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; margin-top: 16px; }
+    .faq-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    .faq-item h3 { margin: 0 0 6px; font-size: 1rem; color: var(--text); }
+    .faq-item p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+    .trap { position: absolute; left: -9999px; }
+    footer { border-top: 1px solid var(--border); padding: 24px 0 44px; color: var(--muted); font-size: 0.88rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; }
+    @media (max-width: 900px) { .grid-2, .proof-strip, .offers-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) {
+      .wrap { padding: 0 14px; }
+      .nav-links a:not(.cta) { display: none; }
+      .form-grid { grid-template-columns: 1fr; }
+      .panel { padding: 18px; }
+      .out-box { padding: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/"><span class="mark">W</span> Wristcrew Energy</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/tesla">Fleet</a>
+        <a href="/repair">Repair GraphRAG</a>
+        <a href="/rideshare">Rideshare</a>
+        <a href="/services">Services</a>
+        <a class="cta small" id="nav-sprint-cta" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book $499 Sprint</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="badge-row">
+        <span class="pill">B2B Powerwall &amp; Solar O&amp;M ML Engine</span>
+        <span class="pill amber">$0.00/mo Tesla energy_sites API COGS</span>
+      </div>
+      <h1>Monitor <span>2,000 Powerwall Sites</span> With ML Anomaly Triage and Zero API Fees</h1>
+      <p class="sub">Built for regional solar installers and O&amp;M operators blocked by Netzero's 3-site consumer cap. Score every site with irradiance-adjusted Z-scores, detect inverter clipping, CT miscalibration, and battery round-trip efficiency drops before rolling a truck, and model regional TOU/VPP arbitrage.</p>
+      <div class="actions">
+        <a class="cta" id="hero-sprint-cta" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        <a class="cta secondary" id="hero-pilot-cta" data-offer="fleet_autopilot_29" href="https://buy.stripe.com/bJe7sLeyU7DgaK5eOD3sJ15">Fleet Autopilot ($29/car/mo)</a>
+        <a class="cta secondary" id="hero-pro-cta" data-offer="wristcrew_pro_19" href="https://buy.stripe.com/3cI28r4Yk7Dg7xTcGv3sJ16">Founder Pro ($19/mo)</a>
+        <a class="cta secondary" href="#installer-audit">Request Multi-Site O&amp;M Audit</a>
+      </div>
+    </section>
+
+    <section class="proof-strip" aria-label="Powerwall multi-site O&M highlights">
+      <div class="proof-card">
+        <strong>1. $0.00/mo Tesla energy_sites API COGS</strong>
+        <p>Official Tesla Fleet API energy_sites telemetry carries zero wake fees and zero per-signal charges, keeping software gross margins above 94%.</p>
+      </div>
+      <div class="proof-card">
+        <strong>2. Built Beyond Netzero's 3-Site Cap</strong>
+        <p>Consumer apps cap out at 3 sites. Wristcrew Energy scores 1 to 2,000+ customer Powerwall sites in one ranked O&amp;M dispatch table.</p>
+      </div>
+      <div class="proof-card">
+        <strong>3. 4 ML Fault Detectors + RFC-4180 CSV</strong>
+        <p>Automatically flags underperforming solar (z &lt;= -1.8), inverter clipping, CT polarity mismatch (&gt;= 12%), and battery RTE drops (&lt; 84%).</p>
+      </div>
+    </section>
+
+    <section class="panel" id="ml-optimizer" aria-labelledby="ml-heading">
+      <span class="pill">Live ML API | POST /api/tesla/energy/ml-audit</span>
+      <h2 id="ml-heading">Powerwall Multi-Site ML Anomaly &amp; TOU/VPP Optimizer</h2>
+      <p class="panel-lead">Model your regional VPP/TOU arbitrage value, avoided truck rolls, B2B tier margin, and site-by-site ML anomaly risk scores with 1-click RFC-4180 O&amp;M CSV export.</p>
+
+      <div class="preset-bar" aria-label="Region quick presets">
+        <button type="button" class="preset-btn active" data-region="TX_ERCOT">Texas ERCOT ($420/PW)</button>
+        <button type="button" class="preset-btn" data-region="CA_NEM3">California NEM 3.0 ($680/PW)</button>
+        <button type="button" class="preset-btn" data-region="NE_CONNECTED">New England ConnectedSolutions ($1,150/PW)</button>
+        <button type="button" class="preset-btn" data-region="FL_FPL">Florida FPL Storm/TOU ($240/PW)</button>
+      </div>
+
+      <div class="grid-2">
+        <form id="energy-ml-form" class="form-grid" novalidate>
+          <div class="field full">
+            <label for="en-installer">Installer / O&amp;M Company Name</label>
+            <input id="en-installer" name="installerName" type="text" maxlength="80" value="SolarGrid O&amp;M Partners" />
+          </div>
+          <div class="field full">
+            <label for="en-region">Utility / VPP Region</label>
+            <select id="en-region" name="region">
+              <option value="TX_ERCOT" selected>TX_ERCOT - Texas ERCOT Wholesale &amp; Tesla Electric VPP ($420/PW/yr)</option>
+              <option value="CA_NEM3">CA_NEM3 - California NEM 3.0 ACC &amp; DSGS VPP ($680/PW/yr)</option>
+              <option value="NE_CONNECTED">NE_CONNECTED - New England ConnectedSolutions VPP ($1,150/PW/yr)</option>
+              <option value="FL_FPL">FL_FPL - Florida FPL TOU &amp; Storm Watch ($240/PW/yr)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="en-sites">Managed Sites (1-2,000)</label>
+            <input id="en-sites" name="siteCount" type="number" min="1" max="2000" value="85" />
+          </div>
+          <div class="field">
+            <label for="en-pws">Avg Powerwalls / Site (1-6)</label>
+            <input id="en-pws" name="avgPowerwallsPerSite" type="number" min="1" max="6" step="0.5" value="2" />
+          </div>
+          <div class="field">
+            <label for="en-kw">Avg Solar System Size (kW)</label>
+            <input id="en-kw" name="avgSystemKw" type="number" min="2" max="250" step="0.5" value="10.5" />
+          </div>
+          <div class="field">
+            <label for="en-truck">Truck Roll Dispatch Cost (USD)</label>
+            <input id="en-truck" name="monthlyTruckRollCostUsd" type="number" min="0" max="5000" step="5" value="285" />
+          </div>
+          <div class="field full">
+            <button type="submit" class="cta" id="btn-run-energy-ml">Run Multi-Site ML Anomaly &amp; VPP Audit</button>
+          </div>
+        </form>
+
+        <div class="out-box" aria-live="polite">
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Annual TOU + VPP Value</div><div class="kpi-val lime" id="out-vpp-val">$71,400.00</div></div>
+            <div class="kpi"><div class="kpi-label">Avoided Truck Rolls / Yr</div><div class="kpi-val amber" id="out-truck-val">43 ($12,255.00)</div></div>
+            <div class="kpi"><div class="kpi-label">Tesla energy_sites API</div><div class="kpi-val lime" id="out-api-cost">$0.00/mo</div></div>
+            <div class="kpi"><div class="kpi-label">Software Gross Margin</div><div class="kpi-val lime" id="out-margin">99.0%</div></div>
+          </div>
+
+          <div class="callout lime" id="out-tier-summary">Recommended Tier: Regional O&amp;M Scale (76-250 sites) at $699/mo.</div>
+          <div class="callout" id="out-ml-stats">ML Baseline: residual mean -6.26 kWh, std 9.57 kWh. Netzero blocks 82 of your 85 sites due to its 3-site consumer cap.</div>
+
+          <div class="table-wrap">
+            <table aria-label="Ranked Powerwall site anomaly telemetry">
+              <thead>
+                <tr>
+                  <th>Site</th>
+                  <th>Actual / Exp kWh</th>
+                  <th>Z-Score</th>
+                  <th>RTE %</th>
+                  <th>CT %</th>
+                  <th>Risk</th>
+                  <th>Severity &amp; Flags</th>
+                </tr>
+              </thead>
+              <tbody id="energy-sites-body"></tbody>
+            </table>
+          </div>
+
+          <pre class="csv-pre" id="energy-csv-preview"></pre>
+
+          <div class="actions">
+            <button type="button" class="cta small" id="btn-export-energy-csv">1-Click Export O&amp;M CSV</button>
+            <button type="button" class="cta secondary small" id="btn-copy-energy-csv">Copy CSV</button>
+          </div>
+          <p class="status-line" id="energy-export-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel neutral" id="netzero-compare" aria-labelledby="compare-heading">
+      <span class="pill">Zero-API-COGS B2B Advantage</span>
+      <h2 id="compare-heading">Wristcrew Energy vs. Netzero 3-Site Cap &amp; Manual O&amp;M</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>Wristcrew Energy (B2B)</th>
+              <th>Netzero (Consumer Cap)</th>
+              <th>Manual Truck-Roll O&amp;M</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Managed Site Limit</strong></td>
+              <td>1 to 2,000+ Powerwall sites</td>
+              <td>Capped at 3 consumer sites</td>
+              <td>Spreadsheet only</td>
+            </tr>
+            <tr>
+              <td><strong>Tesla energy_sites API COGS</strong></td>
+              <td>$0.00/mo (&gt;94% gross margin)</td>
+              <td>Consumer residential only</td>
+              <td>N/A</td>
+            </tr>
+            <tr>
+              <td><strong>ML Fault Triage</strong></td>
+              <td>Z-score solar drop, clipping, CT polarity, RTE degradation</td>
+              <td>Single-home automation</td>
+              <td>Customer calls after bill spike</td>
+            </tr>
+            <tr>
+              <td><strong>Dispatch Workflow</strong></td>
+              <td>RFC-4180 formula-safe O&amp;M CSV + MCP API</td>
+              <td>Manual screenshot review</td>
+              <td>$285+ reactive truck rolls</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="pricing" aria-labelledby="pricing-heading">
+      <h2 id="pricing-heading" style="margin:0 0 14px;font-size:clamp(1.4rem,3vw,2rem);letter-spacing:-0.02em;">Transparent Installer Tiers &amp; Live 48-Hour Deployment</h2>
+      <div class="offers-grid">
+        <article class="offer-card">
+          <div>
+            <span class="pill">Up to 75 Sites | $0 Tesla API COGS</span>
+            <h3 style="margin:10px 0 4px;">Installer Core</h3>
+            <div class="offer-price">$299<span>/mo</span></div>
+            <ul class="offer-list">
+              <li>Up to 75 Powerwall &amp; solar sites monitored continuously</li>
+              <li>Automated Z-score, clipping, CT &amp; battery RTE anomaly alerts</li>
+              <li>1-click RFC-4180 O&amp;M CSV dispatch exports + MCP API access</li>
+              <li>Zero long-term contracts; $0.00/mo Tesla energy_sites API fees</li>
+            </ul>
+          </div>
+          <a class="cta secondary" id="offer-sprint-cta-1" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Start With $499 48h Setup Sprint</a>
+        </article>
+
+        <article class="offer-card featured">
+          <div>
+            <span class="pill amber">76 to 250 Sites | Most Popular</span>
+            <h3 style="margin:10px 0 4px;">Regional O&amp;M Scale</h3>
+            <div class="offer-price">$699<span>/mo</span></div>
+            <ul class="offer-list">
+              <li>Up to 250 Powerwall sites with regional TOU/VPP arbitrage scoring</li>
+              <li>Dedicated webhook alerts to Slack, email, or FSM dispatch queues</li>
+              <li>48-hour Setup Sprint ($499) wired live or 100% refunded</li>
+              <li>Stripe PDF invoice ready for commercial O&amp;M expense billing</li>
+            </ul>
+          </div>
+          <a class="cta" id="offer-sprint-cta-2" data-offer="setup_sprint_499" href="https://buy.stripe.com/eVq3cvgH26zccSdfSH3sJ17">Book 48h Setup Sprint ($499)</a>
+        </article>
+
+        <article class="offer-card">
+          <div>
+            <span class="pill">250+ Sites | Enterprise Fleet</span>
+            <h3 style="margin:10px 0 4px;">Enterprise Multi-Site O&amp;M</h3>
+            <div class="offer-price">$3<span>/site/mo + $1,500 onboarding</span></div>
+            <ul class="offer-list">
+              <li>251 to 2,000+ Powerwall sites across ERCOT, NEM 3.0, ConnectedSolutions &amp; FPL</li>
+              <li>White-label installer dashboard and custom VPP dispatch schedules</li>
+              <li>Direct engineering integration with your CRM / ServiceTitan CSV flow</li>
+              <li>Also running Tesla service vans? Pair with <a href="/tesla">Fleet Autopilot ($29/car/mo)</a></li>
+            </ul>
+          </div>
+          <a class="cta secondary" href="#installer-audit">Request Enterprise Rollout</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel neutral" id="installer-audit" aria-labelledby="audit-heading">
+      <span class="pill">Free Multi-Site O&amp;M Audit | 24h Turnaround</span>
+      <h2 id="audit-heading">Request a Powerwall Multi-Site ML Audit for Your Fleet</h2>
+      <p class="panel-lead">Share your managed site count and utility territory. We will map your exact avoided truck rolls, VPP upside, and zero-API-COGS rollout plan within 24 hours.</p>
+      <form id="energy-audit-form" action="/waitlist" method="post" class="form-grid" novalidate>
+        <input type="hidden" name="app" value="fleet" />
+        <input type="hidden" name="intent" value="energy_om_audit" />
+        <div class="field">
+          <label for="ea-email">Work Email</label>
+          <input id="ea-email" name="email" type="email" required maxlength="254" placeholder="ops@solarinstaller.com" />
+        </div>
+        <div class="field">
+          <label for="ea-sites">Managed Powerwall Sites</label>
+          <select id="ea-sites" name="fleetSize">
+            <option value="10-75 Powerwall sites">10-75 Powerwall sites ($299/mo tier)</option>
+            <option value="76-250 Powerwall sites" selected>76-250 Powerwall sites ($699/mo tier)</option>
+            <option value="251-2000+ Powerwall sites">251-2,000+ Powerwall sites ($3/site/mo)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ea-market">Primary Utility / VPP Territory</label>
+          <input id="ea-market" name="market" type="text" maxlength="100" placeholder="TX ERCOT / CA NEM 3.0 / NE / FL FPL" />
+        </div>
+        <div class="field">
+          <label for="ea-bottleneck">Top O&amp;M Bottleneck</label>
+          <input id="ea-bottleneck" name="bottleneck" type="text" maxlength="100" placeholder="Netzero 3-site cap / silent clipping / CT errors" />
+        </div>
+        <div class="field full">
+          <label style="display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--text);font-size:0.92rem;">
+            <input id="ea-adult" type="checkbox" name="adult" value="yes" required style="width:20px;height:20px;accent-color:var(--lime);" /> I am 18 or older
+          </label>
+        </div>
+        <input class="trap" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <div class="field full actions">
+          <button type="submit" class="cta" id="btn-energy-audit-submit">Request Multi-Site O&amp;M Audit</button>
+          <a class="cta secondary" href="mailto:igor+wristcrew@igorganapolsky.com?subject=Powerwall%20Multi-Site%20ML%20O%26M%20Audit">Email Fleet Details</a>
+        </div>
+        <div class="field full">
+          <p id="energy-audit-status" class="status-line" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel neutral" id="energy-faq" aria-labelledby="energy-faq-heading">
+      <span class="pill">Powerwall O&amp;M FAQ</span>
+      <h2 id="energy-faq-heading">Tesla energy_sites API COGS, Netzero limits, and ML fault detection</h2>
+      <div class="faq-grid">
+        <article class="faq-item">
+          <h3>What does Tesla charge for Powerwall energy_sites telemetry?</h3>
+          <p>Tesla Fleet API energy_sites endpoints carry $0.00/month in per-call and wake API fees, unlike vehicle wake polling ($0.02/wake). That lets O&amp;M teams monitor 75 to 2,000+ customer sites with software gross margins above 94%.</p>
+        </article>
+        <article class="faq-item">
+          <h3>Why do commercial installers outgrow Netzero?</h3>
+          <p>Netzero enforces a 3-site consumer cap. Installers managing dozens or hundreds of Powerwalls need fleet-wide Z-score anomaly ranking, inverter clipping detection, CT calibration checks, and CSV dispatch exports.</p>
+        </article>
+        <article class="faq-item">
+          <h3>Which O&amp;M faults does the ML engine flag automatically?</h3>
+          <p>Every run computes fleet residual mean and standard deviation, irradiance-adjusted Z-scores (underperforming solar at z &lt;= -1.8), inverter clipping, CT miscalibration (&gt;= 12%), and battery round-trip efficiency drops (&lt; 84%).</p>
+        </article>
+        <article class="faq-item">
+          <h3>How are TOU and VPP arbitrage values modeled?</h3>
+          <p>Per-Powerwall annual value benchmarks are $1,150 in New England ConnectedSolutions, $680 in California NEM 3.0 ACC/DSGS, $420 in Texas ERCOT/Tesla Electric VPP, and $240 in Florida FPL TOU and Storm Watch resilience.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div>&copy; 2027 Wristcrew | Igor Ganapolsky | Not affiliated with Tesla, Inc.</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+      <a href="/tesla">Fleet Workbench</a>
+      <a href="/repair">Repair GraphRAG</a>
+      <a href="/rideshare">Rideshare</a>
+      <a href="/dealer">EV Dealers</a>
+      <a href="/services">Services</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var latestAudit = null;
+      var reqSeq = 0;
+      var debounceTimer = null;
+
+      function fmtUsd(n) {
+        return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      fetch('/api/offers').then(function (r) { return r.json(); }).then(function (data) {
+        if (!data || !data.offers) return;
+        var sprintUrl = data.offers.conciergeSprint && data.offers.conciergeSprint.checkoutUrl;
+        var fleetUrl = data.offers.fleetPilot && data.offers.fleetPilot.checkoutUrl;
+        var proUrl = data.offers.proPass && data.offers.proPass.checkoutUrl;
+        if (sprintUrl) {
+          ['nav-sprint-cta', 'hero-sprint-cta', 'offer-sprint-cta-1', 'offer-sprint-cta-2'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.href = sprintUrl;
+          });
+        }
+        if (fleetUrl) {
+          var fp = document.getElementById('hero-pilot-cta');
+          if (fp) fp.href = fleetUrl;
+        }
+        if (proUrl) {
+          var pp = document.getElementById('hero-pro-cta');
+          if (pp) pp.href = proUrl;
+        }
+        if (typeof window.wcTagStripeLinks === 'function') window.wcTagStripeLinks();
+      }).catch(function () {});
+
+      function readPayload() {
+        return {
+          installerName: document.getElementById('en-installer').value,
+          region: document.getElementById('en-region').value,
+          siteCount: Number(document.getElementById('en-sites').value),
+          avgPowerwallsPerSite: Number(document.getElementById('en-pws').value),
+          avgSystemKw: Number(document.getElementById('en-kw').value),
+          monthlyTruckRollCostUsd: Number(document.getElementById('en-truck').value)
+        };
+      }
+
+      function renderAudit(d) {
+        latestAudit = d;
+        document.getElementById('out-vpp-val').textContent = fmtUsd(d.arbitrageAndOm.annualArbitrageValueUsd);
+        document.getElementById('out-truck-val').textContent =
+          d.arbitrageAndOm.avoidedTruckRollsPerYear + ' (' + fmtUsd(d.arbitrageAndOm.annualTruckRollSavingsUsd) + ')';
+        document.getElementById('out-api-cost').textContent = fmtUsd(d.commercials.teslaEnergySitesApiMonthlyUsd) + '/mo';
+        document.getElementById('out-margin').textContent = d.commercials.grossMarginPct + '%';
+        document.getElementById('out-tier-summary').textContent =
+          'Recommended Tier: ' + d.commercials.recommendedTier.label + ' at ' +
+          fmtUsd(d.commercials.recommendedTier.monthlyPriceUsd) + '/mo + ' +
+          fmtUsd(d.commercials.recommendedTier.onboardingFeeUsd) + ' onboarding | Total Annual Fleet Value: ' +
+          fmtUsd(d.arbitrageAndOm.totalAnnualFleetValueUsd) + ' (' + d.arbitrageAndOm.program + ').';
+        document.getElementById('out-ml-stats').textContent =
+          'ML Fleet Stats: mean residual ' + d.mlStats.fleetResidualMeanKwh + ' kWh, std ' +
+          d.mlStats.fleetResidualStdKwh + ' kWh, ' + d.mlStats.anomalousSiteCount + '/' + d.mlStats.analyzedSiteCount +
+          ' sample sites flagged. Netzero 3-site consumer cap blocks ' +
+          d.commercials.netzeroComparison.sitesBlockedByNetzero + ' of your ' + d.inputs.siteCount + ' sites.';
+
+        var tbody = document.getElementById('energy-sites-body');
+        tbody.textContent = '';
+        (d.sites || []).forEach(function (s) {
+          var tr = document.createElement('tr');
+          var vals = [
+            s.siteId + ' ' + s.name,
+            s.actualKwh.toFixed(1) + ' / ' + s.expectedKwh.toFixed(1),
+            s.zScore.toFixed(2),
+            s.roundTripEffPct.toFixed(1) + '%',
+            s.ctMismatchPct.toFixed(1) + '%',
+            String(s.anomalyRiskScore) + '/100'
+          ];
+          vals.forEach(function (v) {
+            var td = document.createElement('td');
+            td.textContent = v;
+            tr.appendChild(td);
+          });
+          var sevTd = document.createElement('td');
+          var badge = document.createElement('span');
+          badge.className = 'sev-badge sev-' + s.severity;
+          badge.textContent = s.severity;
+          sevTd.appendChild(badge);
+          if (s.flags && s.flags.length) {
+            var flagTxt = document.createElement('div');
+            flagTxt.style.fontSize = '0.75rem';
+            flagTxt.style.color = '#9eb0c4';
+            flagTxt.style.marginTop = '4px';
+            flagTxt.textContent = s.flags.join(', ');
+            sevTd.appendChild(flagTxt);
+          }
+          tr.appendChild(sevTd);
+          tbody.appendChild(tr);
+        });
+
+        var csvText = [d.omActionCsvHeader].concat(d.omActionCsvRows || []).join('\n');
+        document.getElementById('energy-csv-preview').textContent = csvText;
+      }
+
+      function runAudit() {
+        var seq = ++reqSeq;
+        fetch('/api/tesla/energy/ml-audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(readPayload())
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (seq !== reqSeq || !d || !d.ok) return;
+          renderAudit(d);
+        }).catch(function () {
+          document.getElementById('energy-export-status').textContent = 'Could not refresh ML audit. Adjust inputs to retry.';
+        });
+      }
+
+      function buildCsvText() {
+        if (!latestAudit) return '';
+        return [latestAudit.omActionCsvHeader].concat(latestAudit.omActionCsvRows || []).join('\n') + '\n';
+      }
+
+      document.querySelectorAll('.preset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.preset-btn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          document.getElementById('en-region').value = btn.getAttribute('data-region');
+          runAudit();
+        });
+      });
+
+      document.getElementById('energy-ml-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (typeof window.wcTrack === 'function') window.wcTrack('calculator_used', { offer: 'energy_ml_audit' });
+        runAudit();
+      });
+
+      ['en-installer', 'en-region', 'en-sites', 'en-pws', 'en-kw', 'en-truck'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', function () {
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(runAudit, 90);
+        });
+        el.addEventListener('change', runAudit);
+      });
+
+      document.getElementById('btn-export-energy-csv').addEventListener('click', function () {
+        var csv = buildCsvText();
+        if (!csv) return;
+        if (typeof window.wcTrack === 'function') window.wcTrack('pdf_exported', { offer: 'energy_om_csv' });
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'powerwall-om-ml-dispatch.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        document.getElementById('energy-export-status').textContent = 'Exported O&M Action CSV (' + (latestAudit.omActionCsvRows || []).length + ' ranked sites).';
+      });
+
+      document.getElementById('btn-copy-energy-csv').addEventListener('click', function () {
+        var csv = buildCsvText();
+        if (!csv) return;
+        var st = document.getElementById('energy-export-status');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(csv).then(function () {
+            st.textContent = 'Copied O&M Action CSV to clipboard.';
+          }).catch(function () {
+            st.textContent = 'Clipboard blocked; use 1-Click Export O&M CSV.';
+          });
+        } else {
+          st.textContent = 'Clipboard unavailable; use 1-Click Export O&M CSV.';
+        }
+      });
+
+      document.getElementById('energy-audit-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var form = e.currentTarget;
+        var status = document.getElementById('energy-audit-status');
+        if (!form.reportValidity()) return;
+        status.textContent = 'Submitting multi-site audit request...';
+        var body = new URLSearchParams(new FormData(form));
+        fetch('/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: body.toString()
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          status.textContent = (d && d.message) || 'Audit request received.';
+          if (d && d.ok) {
+            if (typeof window.wcTrack === 'function') window.wcTrack('lead_submitted', { offer: 'energy_om_audit' });
+            form.reset();
+          }
+        }).catch(function () {
+          status.textContent = 'Could not save right now. Email igor+wristcrew@igorganapolsky.com instead.';
+        });
+      });
+
+      runAudit();
+    })();
+  </script>
+</body>
+</html>
