@@ -414,6 +414,14 @@
             <label for="tw-end-odo">End odometer (mi)</label>
             <input id="tw-end-odo" name="endOdometerMi" type="number" min="0" step="1" value="15120" placeholder="Optional, e.g. 15120" />
           </div>
+          <div class="field">
+            <label for="tw-included-mi">Included miles / day</label>
+            <input id="tw-included-mi" name="includedMilesPerDay" type="number" min="0" max="5000" step="25" value="200" />
+          </div>
+          <div class="field">
+            <label for="tw-overage-rate">Overage rate (USD/mi)</label>
+            <input id="tw-overage-rate" name="overageRatePerMileUsd" type="number" min="0" max="50" step="0.05" value="0.35" />
+          </div>
           <div class="field full">
             <label for="tw-return-at">Trip return date and time (UTC, sets 72h Turo cutoff)</label>
             <input id="tw-return-at" name="returnAtIso" type="datetime-local" value="2027-01-02T17:15" />
@@ -939,6 +947,8 @@
         tollUsd: optionalNum('tw-tolls'),
         startOdometerMi: optionalNum('tw-start-odo'),
         endOdometerMi: optionalNum('tw-end-odo'),
+        includedMilesPerDay: optionalNum('tw-included-mi'),
+        overageRatePerMileUsd: optionalNum('tw-overage-rate'),
         whPerMile: optionalNum('tw-wh'),
         tirePressurePsi: {
           fl: optionalNum('tw-psi-fl'),
@@ -964,6 +974,8 @@
       document.getElementById('tw-tolls').value = preset.tollUsd.toFixed(2);
       document.getElementById('tw-start-odo').value = preset.startOdometerMi === undefined ? '' : preset.startOdometerMi;
       document.getElementById('tw-end-odo').value = preset.endOdometerMi === undefined ? '' : preset.endOdometerMi;
+      document.getElementById('tw-included-mi').value = preset.includedMilesPerDay === undefined ? 200 : preset.includedMilesPerDay;
+      document.getElementById('tw-overage-rate').value = Number(preset.overageRatePerMileUsd === undefined ? 0.35 : preset.overageRatePerMileUsd).toFixed(2);
       document.getElementById('tw-wh').value = preset.whPerMile;
       document.getElementById('tw-psi-fl').value = preset.tirePressurePsi.fl;
       document.getElementById('tw-psi-fr').value = preset.tirePressurePsi.fr;

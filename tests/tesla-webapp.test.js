@@ -880,6 +880,8 @@ test('conversion pages, FAQPage JSON-LD, fleet audit form, llms.txt, and deploy 
     assert.match(teslaHtml, /id="tw-idle-usd"/);
     assert.match(teslaHtml, /id="tw-start-odo"/);
     assert.match(teslaHtml, /id="tw-end-odo"/);
+    assert.match(teslaHtml, /id="tw-included-mi"/);
+    assert.match(teslaHtml, /id="tw-overage-rate"/);
     assert.match(teslaHtml, /id="tw-return-at"/);
     assert.match(teslaHtml, /id="btn-print-pdf"/);
     assert.match(teslaHtml, /@media print/);
