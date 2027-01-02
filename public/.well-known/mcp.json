@@ -1,8 +1,8 @@
 {
   "schema_version": "2026-07-28",
-  "name": "wristcrew-site",
-  "title": "Wristcrew Beta",
-  "description": "Public read-only MCP server for Wristcrew Beta (iPhone TestFlight & Mac app waitlist, features, and release updates).",
+  "name": "wristcrew-tesla-fleet-mcp",
+  "title": "Wristcrew Tesla Fleet & Beta MCP",
+  "description": "Public MCP server for Wristcrew zero-wake Tesla Fleet Telemetry economics, Turo 72-hour Supercharger + SunPass packets, Uber/Lyft weekly Friday ACH audits, Used Tesla Battery SoH appraisals, HTTP 402 checkout catalog, and Wristcrew Beta.",
   "endpoint": "https://wristcrew.app/mcp",
   "transport": "streamable-http",
   "authentication": {
@@ -14,15 +14,35 @@
   "tools": [
     {
       "name": "get_wristcrew_beta_overview",
-      "description": "Return Wristcrew Beta overview, iPhone TestFlight & Mac beta status, privacy controls, and waitlist link."
+      "description": "Return Wristcrew Beta overview, iPhone TestFlight & Mac beta status, privacy controls, and live services links."
     },
     {
       "name": "get_wristcrew_whats_new",
-      "description": "Return recent Wristcrew Beta development updates and their testing scope."
+      "description": "Return recent Wristcrew Beta and Tesla Fleet production updates."
     },
     {
       "name": "get_wristcrew_waitlist_info",
       "description": "Return how to join the Wristcrew Beta waitlist for iPhone and Mac."
+    },
+    {
+      "name": "estimate_tesla_fleet_economics",
+      "description": "Compute 2027 zero-wake Tesla Fleet Telemetry vs active polling monthly API costs, $10/mo free credit coverage, and net margin for 1 to 500 Teslas."
+    },
+    {
+      "name": "build_turo_turnover_packet",
+      "description": "Generate an itemized Turo 72-hour Tesla reimbursement packet (Supercharging, idle fees, tolls, EV recharge tier, mileage overage, guest message, and RFC-4180 CSV)."
+    },
+    {
+      "name": "audit_rideshare_tesla_fleet",
+      "description": "Calculate Uber and Lyft weekly Tesla fleet Supercharging pass-through volume, Friday ACH leakage prevented, zero-wake API savings, and settlement CSV."
+    },
+    {
+      "name": "appraise_used_tesla_battery",
+      "description": "Compute Used Tesla Battery State of Health (SoH %), remaining 8-year HV warranty, AI4/HW4 Turo $15/day FSD Extra eligibility, and FL trade-in tax credit."
+    },
+    {
+      "name": "get_wristcrew_live_offers_and_checkout",
+      "description": "Return live B2B and B2C Wristcrew Tesla Fleet SaaS, 48h Setup Sprint ($499), Pro Pass ($19/mo), Agent Kit ($49), and HTTP 402 checkout endpoints."
     }
   ]
 }

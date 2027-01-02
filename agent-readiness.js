@@ -1,3 +1,11 @@
+import {
+  buildAgent402Catalog,
+  buildRideshareFleetAudit,
+  buildTuroTurnoverPacket,
+  estimateFleetApiMonthlyCost,
+  evaluateUsedTeslaAppraisal,
+} from './tesla-fleet.js';
+
 const SITE_MCP_TOOLS = [
   {
     name: 'get_wristcrew_beta_overview',
@@ -14,6 +22,80 @@ const SITE_MCP_TOOLS = [
     description: 'Return how to join the Wristcrew Beta waitlist for iPhone (TestFlight) and Mac (macOS).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
+  {
+    name: 'estimate_tesla_fleet_economics',
+    description: 'Compute 2027 zero-wake Tesla Fleet Telemetry vs active polling monthly API costs, $10/mo free credit coverage, and net margin for 1 to 500 Teslas.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        vehicles: { type: 'integer', minimum: 1, maximum: 500, description: 'Number of Teslas in the fleet (default 10).' },
+        signalsPerVehiclePerDay: { type: 'number', minimum: 0, maximum: 50000 },
+        commandsPerVehiclePerDay: { type: 'number', minimum: 0, maximum: 500 },
+        wakesPerVehiclePerDay: { type: 'number', minimum: 0, maximum: 100 },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'build_turo_turnover_packet',
+    description: 'Generate an itemized Turo 72-hour Tesla reimbursement packet (Supercharging, idle fees, tolls, EV recharge tier, mileage overage, guest message, and reconciled RFC-4180 CSV row).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tripDays: { type: 'integer', minimum: 1, maximum: 90 },
+        startSocPct: { type: 'number', minimum: 0, maximum: 100 },
+        endSocPct: { type: 'number', minimum: 0, maximum: 100 },
+        superchargingUsd: { type: 'number', minimum: 0, maximum: 5000 },
+        idleFeeUsd: { type: 'number', minimum: 0, maximum: 1000 },
+        tollUsd: { type: 'number', minimum: 0, maximum: 1000 },
+        startOdometerMi: { type: 'number', minimum: 0 },
+        endOdometerMi: { type: 'number', minimum: 0 },
+        includedMilesPerDay: { type: 'number', minimum: 0, maximum: 1000 },
+        overageRatePerMileUsd: { type: 'number', minimum: 0, maximum: 5 },
+      },
+      additionalProperties: true,
+    },
+  },
+  {
+    name: 'audit_rideshare_tesla_fleet',
+    description: 'Calculate Uber and Lyft weekly Tesla fleet Supercharging pass-through volume, Friday ACH leakage prevented, zero-wake API savings, commercial pricing, and reconciled Friday ACH settlement CSV.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        fleetSize: { type: 'integer', minimum: 1, maximum: 1000 },
+        weeklyRentUsd: { type: 'number', minimum: 100, maximum: 5000 },
+        avgWeeklySuperchargingUsd: { type: 'number', minimum: 0, maximum: 1000 },
+        avgWeeklyTollsUsd: { type: 'number', minimum: 0, maximum: 500 },
+        latePaymentPct: { type: 'number', minimum: 0, maximum: 50 },
+        companyName: { type: 'string' },
+        market: { type: 'string' },
+      },
+      additionalProperties: true,
+    },
+  },
+  {
+    name: 'appraise_used_tesla_battery',
+    description: 'Compute Used Tesla Battery State of Health (SoH %), remaining 8-year HV warranty, AI4/HW4 Turo $15/day FSD Extra eligibility, and Florida 2027 trade-in sales tax credit.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        modelTrim: { type: 'string', description: 'e.g. Model Y Long Range AWD' },
+        modelYear: { type: 'integer', minimum: 2016, maximum: 2027 },
+        odometerMi: { type: 'number', minimum: 0, maximum: 500000 },
+        currentFullRangeMi: { type: 'number', minimum: 80, maximum: 500 },
+        ratedRangeNewMi: { type: 'number', minimum: 150, maximum: 500 },
+        fastChargePct: { type: 'number', minimum: 0, maximum: 100 },
+        tradeInUsd: { type: 'number', minimum: 0, maximum: 250000 },
+        askingPriceUsd: { type: 'number', minimum: 5000, maximum: 250000 },
+      },
+      additionalProperties: true,
+    },
+  },
+  {
+    name: 'get_wristcrew_live_offers_and_checkout',
+    description: 'Return live B2B and B2C Wristcrew Tesla Fleet SaaS, 48h Setup Sprint ($499), Pro Pass ($19/mo), Autonomous Agent & Zero-Wake Tesla Fleet Kit ($49), and HTTP 402 checkout endpoints.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
 ];
 
 export const HOME_MARKDOWN = `# Wristcrew Beta — Ask about your projects by voice or text
@@ -25,9 +107,11 @@ export const HOME_MARKDOWN = `# Wristcrew Beta — Ask about your projects by vo
 - **Mac (macOS, in development):** Fast keyboard search across local project notes and conversation history, menu-bar voice talk, and AI answers.
 - **Apple Watch (Planned):** Quick voice questions from the wrist; not yet promised for the first iPhone beta.
 
-## Join the Wristcrew Beta waitlist
-- Web sign-up form (iPhone beta, Mac beta, or both): https://wristcrew.app/#waitlist
-- Eligibility: 18 or older. Nothing is for sale today; no subscription or trial.
+## Join the Wristcrew Beta waitlist & Live Tesla Fleet Services
+- iPhone/Mac beta waitlist (free, 18+): https://wristcrew.app/#waitlist
+- Live Tesla Fleet SaaS ($29/car/mo), 48h Setup Sprint ($499), Pro Founding Pass ($19/mo), and Agent Kit ($49): https://wristcrew.app/services
+- Live Tesla Workbenches (no login): https://wristcrew.app/tesla | https://wristcrew.app/rideshare | https://wristcrew.app/dealer
+- HTTP 402 Machine Catalog: https://wristcrew.app/.well-known/402.json
 - Support & removal requests: igor+wristcrew@igorganapolsky.com
 
 ## Links
@@ -48,7 +132,7 @@ export function prefersMarkdown(req, pathname) {
   return accept.includes('text/markdown');
 }
 
-export function handleSiteMcpRequest(payload) {
+export function handleSiteMcpRequest(payload, env = process.env) {
   if (!payload || typeof payload !== 'object' || payload.jsonrpc !== '2.0') {
     return { status: 400, body: { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } } };
   }
@@ -66,8 +150,8 @@ export function handleSiteMcpRequest(payload) {
         result: {
           protocolVersion: requested === '2026-07-28' ? '2026-07-28' : '2025-03-26',
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'wristcrew-site', version: '1.1.0' },
-          instructions: 'Public read-only MCP server for Wristcrew Beta (https://wristcrew.app).',
+          serverInfo: { name: 'wristcrew-tesla-fleet-mcp', version: '1.5.0' },
+          instructions: 'Public MCP server for Wristcrew Tesla Fleet, Turo 72h Supercharger packets, Commercial Uber/Lyft Friday ACH audits, Used Tesla Battery SoH appraisals, and HTTP 402 checkout (https://wristcrew.app).',
         },
       },
     };
@@ -80,6 +164,7 @@ export function handleSiteMcpRequest(payload) {
   }
   if (method === 'tools/call') {
     const name = params?.name;
+    const args = params?.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments) ? params.arguments : {};
     let data = null;
     if (name === 'get_wristcrew_beta_overview') {
       data = {
@@ -91,8 +176,9 @@ export function handleSiteMcpRequest(payload) {
           watch: 'planned',
         },
         privacy: 'The iPhone beta signs in with Google and asks for access to Google Drive, Gmail and Calendar. Website privacy policy: https://wristcrew.app/privacy',
-        pricing: 'Nothing for sale today; no subscription or trial.',
+        pricing: 'iPhone/Mac beta waitlist is free; live Tesla Fleet SaaS ($29/car/mo), 48h Setup Sprint ($499), Pro Pass ($19/mo), and Agent Kit ($49) are available at https://wristcrew.app/services.',
         waitlistUrl: 'https://wristcrew.app/#waitlist',
+        servicesUrl: 'https://wristcrew.app/services',
         demoRepo: 'https://github.com/IgorGanapolsky/wristcrew',
       };
     } else if (name === 'get_wristcrew_whats_new') {
@@ -100,11 +186,11 @@ export function handleSiteMcpRequest(payload) {
         url: 'https://wristcrew.app/whats-new',
         installable: false,
         highlights: [
+          { date: '2027-01-02', title: 'Live Tesla Fleet MCP, Rideshare Friday ACH, and Dealer Battery SoH Tools', scope: 'Live in production at https://wristcrew.app/tesla, /rideshare, /dealer, and /mcp' },
           { date: '2026-12-30', title: 'Add a language', scope: 'Simulated iPhone; real-device voice check pending' },
           { date: '2026-12-30', title: 'Easier on the battery', scope: 'Home screen CPU fell from 1.67% to 0.01% in one iPhone measurement' },
           { date: '2026-12-29', title: 'Several photos in one message', scope: 'Simulated iPhone' },
           { date: '2026-12-29', title: "Type when you can't talk", scope: 'Simulated iPhone' },
-          { date: '2026-12-29', title: 'Search', scope: 'Simulated iPhone' },
         ],
       };
     } else if (name === 'get_wristcrew_waitlist_info') {
@@ -115,6 +201,21 @@ export function handleSiteMcpRequest(payload) {
         eligibility: '18 or older',
         fallbackEmail: 'igor+wristcrew@igorganapolsky.com',
       };
+    } else if (name === 'estimate_tesla_fleet_economics') {
+      data = estimateFleetApiMonthlyCost({
+        vehicles: args.vehicles ?? 10,
+        signalsPerVehiclePerDay: args.signalsPerVehiclePerDay ?? 300,
+        commandsPerVehiclePerDay: args.commandsPerVehiclePerDay ?? 2,
+        wakesPerVehiclePerDay: args.wakesPerVehiclePerDay ?? 0,
+      });
+    } else if (name === 'build_turo_turnover_packet') {
+      data = buildTuroTurnoverPacket(args);
+    } else if (name === 'audit_rideshare_tesla_fleet') {
+      data = buildRideshareFleetAudit(args);
+    } else if (name === 'appraise_used_tesla_battery') {
+      data = evaluateUsedTeslaAppraisal(args);
+    } else if (name === 'get_wristcrew_live_offers_and_checkout') {
+      data = buildAgent402Catalog(env);
     } else {
       return {
         status: 200,
