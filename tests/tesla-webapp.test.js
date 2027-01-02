@@ -12,6 +12,7 @@ import {
   sanitizeFunnelEvent,
 } from '../analytics.js';
 import {
+  buildLiveOauthAuditSummary,
   buildTeslaOAuthStart,
   buildTeslaStatus,
   buildTuroTurnoverPacket,
@@ -21,7 +22,12 @@ import {
   evaluateFleetTelemetryAnomaly,
   evaluateGuestConciergeQuestion,
   evaluateTeslaCommuteEvent,
+  maskTeslaVin,
   normalizePublicKeyPem,
+  resolveTeslaOAuthReturnTo,
+  signTeslaAuditSession,
+  signTeslaOAuthState,
+  verifyTeslaAuditSession,
   verifyTeslaWebhookSignature,
 } from '../tesla-fleet.js';
 
@@ -625,47 +631,139 @@ test('GET /fleet redirects to /tesla, new fleet API routes validate input, and /
   });
 });
 
-test('GET /api/tesla/oauth/start and /api/tesla/oauth/callback enforce signed state and exchange code without leaking tokens', async () => {
+test('GET /api/tesla/oauth/start, /callback, and /audit-session enforce returnTo allowlist, zero-wake reads, and zero token leaks', async () => {
   const clientId = '363201ae-test-client-id';
   const clientSecret = `sec-${crypto.randomBytes(8).toString('hex')}`;
   const webhookSecret = makeRuntimeHmacKey();
   const fakeAccessToken = `tok-${crypto.randomBytes(8).toString('hex')}`;
+  const fakeRefreshToken = `ref-${crypto.randomBytes(8).toString('hex')}`;
+  const primaryVin = '7SAYGDEE4RF412088';
 
+  assert.deepEqual(resolveTeslaOAuthReturnTo(undefined), { ok: true, returnTo: '/tesla' });
+  assert.deepEqual(resolveTeslaOAuthReturnTo(''), { ok: true, returnTo: '/tesla' });
+  assert.deepEqual(resolveTeslaOAuthReturnTo('/tesla'), { ok: true, returnTo: '/tesla' });
+  assert.deepEqual(resolveTeslaOAuthReturnTo('/dealer'), { ok: true, returnTo: '/dealer' });
+  for (const badReturn of ['https://evil.com', '//evil.com', '//evil.com/tesla', '/admin', '/tesla?next=evil', 'javascript:alert(1)']) {
+    const check = resolveTeslaOAuthReturnTo(badReturn);
+    assert.equal(check.ok, false, `must reject ${badReturn}`);
+    assert.equal(check.error, 'invalid_return_to');
+  }
+  assert.equal(maskTeslaVin(primaryVin), '***412088');
+
+  const unitAudit = buildLiveOauthAuditSummary({
+    vehicleCheckOk: true,
+    vehicles: [{ id_s: '101', vin: primaryVin, display_name: 'Model Y MIA 1', state: 'online' }],
+    cachedVehicleData: {
+      response: {
+        charge_state: { battery_level: 79, battery_range: 227.52 },
+        vehicle_state: { odometer: 14880.4 },
+      },
+    },
+    cachedDataStatus: 'ok',
+    cachedHttpStatus: 200,
+  });
+  assert.equal(unitAudit.vehicleCount, 1);
+  assert.equal(unitAudit.primaryDisplayName, 'Model Y MIA 1');
+  assert.equal(unitAudit.maskedVin, '***412088');
+  assert.equal(unitAudit.batterySocPct, 79);
+  assert.equal(unitAudit.odometerMi, 14880.4);
+  assert.equal(unitAudit.fullRatedRangeMi, 288);
+  assert.equal(unitAudit.ai4Likely, true);
+  assert.match(unitAudit.fsdReadinessHint, /AI4.*\$15\/day/i);
+  assert.equal(unitAudit.virtualKeyPairingUrl, 'https://tesla.com/_ak/wristcrew.app');
+  assert.equal(unitAudit.wakesUsed, 0);
+  assert.equal(unitAudit.wakeCostUsd, 0);
+  assert.ok(!JSON.stringify(unitAudit).includes(primaryVin));
+
+  const vinNameAudit = buildLiveOauthAuditSummary({
+    vehicleCheckOk: true,
+    vehicles: [{ id_s: '102', vin: primaryVin, display_name: primaryVin, state: 'asleep' }],
+  });
+  assert.equal(vinNameAudit.primaryDisplayName, '***412088');
+  assert.ok(!JSON.stringify(vinNameAudit).includes(primaryVin));
+
+  const signedAuditNow = signTeslaAuditSession(unitAudit, webhookSecret, { nowMs: 1_700_000_000_000, ttlSeconds: 900 });
+  assert.equal(verifyTeslaAuditSession(signedAuditNow, webhookSecret, { nowMs: 1_700_000_100_000 }).ok, true);
+  assert.equal(verifyTeslaAuditSession(signedAuditNow, webhookSecret, { nowMs: 1_700_001_000_000 }).ok, false);
+  const stateCookieForCrossTest = signTeslaOAuthState('nonce123', webhookSecret, '/tesla');
+  assert.equal(verifyTeslaAuditSession(stateCookieForCrossTest, webhookSecret).ok, false);
+
+  const fetchedUrls = [];
   await withServer({
     teslaClientId: clientId,
     teslaClientSecret: clientSecret,
     teslaWebhookSecret: webhookSecret,
     teslaFetch: async (url) => {
-      if (String(url).includes('/oauth2/v3/token')) {
+      const target = String(url);
+      fetchedUrls.push(target);
+      if (target.includes('/oauth2/v3/token')) {
         return {
           ok: true,
           status: 200,
-          json: async () => ({ access_token: fakeAccessToken, refresh_token: 'ref-hidden', expires_in: 28800 }),
+          json: async () => ({ access_token: fakeAccessToken, refresh_token: fakeRefreshToken, expires_in: 28800 }),
         };
       }
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          response: [
-            { id_s: '101', display_name: 'Model Y MIA 1', state: 'asleep' },
-            { id_s: '102', display_name: 'Model 3 FLL 2', state: 'online' },
-          ],
-        }),
-      };
+      if (target.endsWith('/api/1/vehicles')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            response: [
+              { id_s: '101', vin: primaryVin, display_name: 'Model Y MIA 1', state: 'asleep' },
+              { id_s: '102', vin: '5YJ3E1EA8PF551234', display_name: 'Model 3 FLL 2', state: 'online' },
+            ],
+          }),
+        };
+      }
+      if (target.includes(`/api/1/vehicles/${primaryVin}/vehicle_data_cached`)) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            response: {
+              charge_state: { battery_level: 79, battery_range: 227.52 },
+              vehicle_state: { odometer: 14880 },
+            },
+          }),
+        };
+      }
+      throw new Error(`Unexpected Tesla URL called: ${target}`);
     },
   }, async (base) => {
     const status = await (await fetch(`${base}/api/tesla/status`)).json();
     assert.equal(status.readiness.oauthCallbackReady, true);
     assert.equal(status.readiness.clientSecretConfigured, true);
 
-    const startRes = await fetch(`${base}/api/tesla/oauth/start`, { redirect: 'manual' });
+    const emptySession = await (await fetch(`${base}/api/tesla/oauth/audit-session`)).json();
+    assert.deepEqual(emptySession, { ok: true, connected: false, audit: null });
+
+    for (const badTarget of ['https://evil.com', '//evil.com']) {
+      const badStart = await fetch(`${base}/api/tesla/oauth/start?returnTo=${encodeURIComponent(badTarget)}`, { redirect: 'manual' });
+      assert.equal(badStart.status, 400);
+      const badBody = await badStart.json();
+      assert.equal(badBody.ok, false);
+      assert.equal(badBody.error, 'invalid_return_to');
+    }
+
+    const startRes = await fetch(`${base}/api/tesla/oauth/start?returnTo=/tesla`, { redirect: 'manual' });
     assert.equal(startRes.status, 302);
     const loc = new URL(startRes.headers.get('location'));
     const state = loc.searchParams.get('state');
     const setCookie = startRes.headers.get('set-cookie') || '';
     assert.match(setCookie, /^wc_tesla_oauth_state=/);
+    assert.match(setCookie, /HttpOnly/i);
+    assert.match(setCookie, /SameSite=Lax/i);
     const cookiePair = setCookie.split(';')[0];
+
+    const httpsStartRes = await fetch(`${base}/api/tesla/oauth/start?returnTo=/dealer`, {
+      redirect: 'manual',
+      headers: { 'X-Forwarded-Proto': 'https' },
+    });
+    assert.equal(httpsStartRes.status, 302);
+    const httpsState = new URL(httpsStartRes.headers.get('location')).searchParams.get('state');
+    const httpsStateCookie = httpsStartRes.headers.get('set-cookie') || '';
+    assert.match(httpsStateCookie, /Secure/i);
+    const httpsCookiePair = httpsStateCookie.split(';')[0];
 
     const badStateRes = await fetch(`${base}/api/tesla/oauth/callback?code=abc&state=tampered`, {
       redirect: 'manual',
@@ -680,10 +778,200 @@ test('GET /api/tesla/oauth/start and /api/tesla/oauth/callback enforce signed st
     });
     assert.equal(okRes.status, 302);
     const okLoc = okRes.headers.get('location') || '';
-    assert.equal(okLoc, '/tesla?tesla_verified=1&vehicles=2');
-    assert.ok(!okLoc.includes(fakeAccessToken));
-    assert.ok(!okLoc.includes(clientSecret));
+    assert.equal(okLoc, '/tesla?connected=1');
+
+    const setCookies = okRes.headers.getSetCookie();
+    const auditSetCookie = setCookies.find((c) => c.startsWith('wc_tesla_audit_session=')) || '';
+    assert.ok(auditSetCookie, 'callback must set wc_tesla_audit_session cookie');
+    assert.match(auditSetCookie, /HttpOnly/i);
+    assert.match(auditSetCookie, /SameSite=Lax/i);
+    assert.match(auditSetCookie, /Max-Age=900/i);
+    assert.doesNotMatch(auditSetCookie, /Secure/i);
+
+    const auditCookiePair = auditSetCookie.split(';')[0];
+    const auditPayloadB64 = auditCookiePair.split('=')[1].split('.')[0];
+    const decodedCookieJson = Buffer.from(auditPayloadB64, 'base64url').toString('utf8');
+
+    for (const secret of [fakeAccessToken, fakeRefreshToken, clientSecret, primaryVin]) {
+      assert.ok(!okLoc.includes(secret), 'redirect must not leak secrets or full VIN');
+      assert.ok(!auditSetCookie.includes(secret), 'cookie must not leak secrets or full VIN');
+      assert.ok(!decodedCookieJson.includes(secret), 'decoded cookie must not leak secrets or full VIN');
+    }
+
+    assert.ok(fetchedUrls.some((u) => u.endsWith('/api/1/vehicles')));
+    assert.ok(fetchedUrls.some((u) => u.includes(`/api/1/vehicles/${primaryVin}/vehicle_data_cached?endpoints=charge_state;vehicle_state`)));
+    assert.ok(fetchedUrls.every((u) => !u.includes('wake_up')), 'must never call Tesla wake_up');
+
+    const sessionRes = await fetch(`${base}/api/tesla/oauth/audit-session`, {
+      headers: { Cookie: auditCookiePair },
+    });
+    assert.equal(sessionRes.status, 200);
+    assert.equal(sessionRes.headers.get('cache-control'), 'no-store');
+    const sessionJson = await sessionRes.json();
+    const sessionRaw = JSON.stringify(sessionJson);
+    for (const secret of [fakeAccessToken, fakeRefreshToken, clientSecret, primaryVin]) {
+      assert.ok(!sessionRaw.includes(secret), 'audit-session JSON must not leak secrets or full VIN');
+    }
+    assert.equal(sessionJson.ok, true);
+    assert.equal(sessionJson.connected, true);
+    assert.equal(sessionJson.audit.vehicleCount, 2);
+    assert.equal(sessionJson.audit.primaryDisplayName, 'Model Y MIA 1');
+    assert.equal(sessionJson.audit.maskedVin, '***412088');
+    assert.equal(sessionJson.audit.batterySocPct, 79);
+    assert.equal(sessionJson.audit.odometerMi, 14880);
+    assert.equal(sessionJson.audit.fullRatedRangeMi, 288);
+    assert.equal(sessionJson.audit.wakesUsed, 0);
+    assert.equal(sessionJson.audit.virtualKeyPairingUrl, 'https://tesla.com/_ak/wristcrew.app');
+
+    const tamperedSession = await (await fetch(`${base}/api/tesla/oauth/audit-session`, {
+      headers: { Cookie: `${auditCookiePair}tampered` },
+    })).json();
+    assert.deepEqual(tamperedSession, { ok: true, connected: false, audit: null });
+
+    const dealerCbRes = await fetch(`${base}/api/tesla/oauth/callback?code=valid-code&state=${encodeURIComponent(httpsState)}`, {
+      redirect: 'manual',
+      headers: { Cookie: httpsCookiePair, 'X-Forwarded-Proto': 'https' },
+    });
+    assert.equal(dealerCbRes.status, 302);
+    assert.equal(dealerCbRes.headers.get('location'), '/dealer?connected=1');
+    const dealerAuditCookie = dealerCbRes.headers.getSetCookie().find((c) => c.startsWith('wc_tesla_audit_session=')) || '';
+    assert.match(dealerAuditCookie, /HttpOnly/i);
+    assert.match(dealerAuditCookie, /Secure/i);
+    assert.match(dealerAuditCookie, /SameSite=Lax/i);
+    assert.match(dealerAuditCookie, /Max-Age=900/i);
+
+    const teslaPageHtml = await (await fetch(`${base}/tesla`)).text();
+    assert.match(teslaPageHtml, /Connect 1 Tesla Free \(Zero-Wake, 60s\)/);
+    assert.match(teslaPageHtml, /href="\/api\/tesla\/oauth\/start\?returnTo=\/tesla"/);
+    assert.match(teslaPageHtml, /Connected Zero-Wake Tesla Audit/);
+    assert.match(teslaPageHtml, /\/api\/tesla\/oauth\/audit-session/);
+    assert.match(teslaPageHtml, /https:\/\/tesla\.com\/_ak\/wristcrew\.app/);
+    for (const m of teslaPageHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      assert.doesNotThrow(() => new vm.Script(m[1], { filename: 'public/tesla.html' }));
+    }
+
+    const dealerPageHtml = await (await fetch(`${base}/dealer`)).text();
+    assert.match(dealerPageHtml, /Connect 1 Tesla Free \(Zero-Wake, 60s\)/);
+    assert.match(dealerPageHtml, /href="\/api\/tesla\/oauth\/start\?returnTo=\/dealer"/);
+    assert.match(dealerPageHtml, /Connected Zero-Wake Tesla Audit/);
+    assert.match(dealerPageHtml, /\/api\/tesla\/oauth\/audit-session/);
+    assert.match(dealerPageHtml, /https:\/\/tesla\.com\/_ak\/wristcrew\.app/);
+    assert.match(dealerPageHtml, /https:\/\/buy\.stripe\.com\/eVq3cvgH26zccSdfSH3sJ17/);
+    assert.match(dealerPageHtml, /https:\/\/buy\.stripe\.com\/bJe7sLeyU7DgaK5eOD3sJ15/);
+
+    const dealerScriptMatch = dealerPageHtml.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(dealerScriptMatch);
+    const dealerEls = new Map();
+    const makeDealerEl = (id, initial = {}) => {
+      const el = {
+        id,
+        value: initial.value ?? '',
+        textContent: '',
+        href: initial.href ?? '',
+        style: { display: initial.display ?? '' },
+        addEventListener() {},
+        appendChild() {},
+      };
+      dealerEls.set(id, el);
+      return el;
+    };
+    for (const [id, val] of [
+      ['d-vin', '7SAYGDEE4RF412088'],
+      ['d-year', '2024'],
+      ['d-trim', 'Model Y Long Range AWD'],
+      ['d-odo', '28500'],
+      ['d-fc', '34'],
+      ['d-new-range', '310'],
+      ['d-cur-range', '288'],
+      ['d-price', '34500'],
+      ['d-trade', '16500'],
+      ['d-fsd', 'subscription_ready'],
+    ]) makeDealerEl(id, { value: val });
+    for (const id of [
+      'dealer-form', 'btn-print-appraisal', 'out-grade', 'out-soh', 'out-deg', 'out-war', 'out-tax',
+      'out-meta', 'out-flags', 'dealer-oauth-banner', 'live-oauth-audit-card',
+      'audit-session-summary', 'audit-kpi-vehicles', 'audit-kpi-vin', 'audit-kpi-battery',
+      'audit-kpi-odometer', 'audit-kpi-range', 'audit-kpi-wakes', 'audit-session-fsd',
+      'audit-virtual-key-cta',
+    ]) makeDealerEl(id, { display: id === 'live-oauth-audit-card' ? 'none' : '' });
+    vm.runInNewContext(dealerScriptMatch[1], {
+      window: { location: { search: '?connected=1' }, print() {} },
+      URLSearchParams,
+      Number,
+      Math,
+      fetch: (u, opts = {}) => fetch(`${base}${u}`, {
+        ...opts,
+        headers: { ...(opts.headers || {}), Cookie: auditCookiePair },
+      }),
+      document: {
+        getElementById: (id) => dealerEls.get(id),
+        createElement: () => ({ className: '', textContent: '' }),
+      },
+    }, { filename: 'dealer-connected-harness.js' });
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(dealerEls.get('live-oauth-audit-card').style.display, 'block');
+    assert.equal(dealerEls.get('audit-kpi-vehicles').textContent, '2');
+    assert.equal(dealerEls.get('audit-kpi-vin').textContent, '***412088');
+    assert.equal(dealerEls.get('audit-kpi-battery').textContent, '79%');
+    assert.equal(dealerEls.get('audit-kpi-odometer').textContent, '14,880 mi');
+    assert.equal(dealerEls.get('audit-kpi-wakes').textContent, '0 wakes ($0.00 wake cost)');
+    assert.equal(dealerEls.get('audit-virtual-key-cta').href, 'https://tesla.com/_ak/wristcrew.app');
+    assert.equal(dealerEls.get('d-odo').value, '14880');
   });
+
+  for (const cacheErrStatus of [408, 404]) {
+    const asleepFetchedUrls = [];
+    await withServer({
+      teslaClientId: clientId,
+      teslaClientSecret: clientSecret,
+      teslaWebhookSecret: webhookSecret,
+      teslaFetch: async (url) => {
+        const target = String(url);
+        asleepFetchedUrls.push(target);
+        if (target.includes('/oauth2/v3/token')) {
+          return { ok: true, status: 200, json: async () => ({ access_token: fakeAccessToken }) };
+        }
+        if (target.endsWith('/api/1/vehicles')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              response: [{ id_s: '101', vin: primaryVin, display_name: 'Sleeping Model Y', state: 'asleep' }],
+            }),
+          };
+        }
+        if (target.includes('/vehicle_data_cached')) {
+          return { ok: false, status: cacheErrStatus, json: async () => ({ error: 'vehicle_cache_unavailable' }) };
+        }
+        throw new Error(`Unexpected Tesla URL called during ${cacheErrStatus} fallback: ${target}`);
+      },
+    }, async (base) => {
+      const startRes = await fetch(`${base}/api/tesla/oauth/start?returnTo=/dealer`, { redirect: 'manual' });
+      const state = new URL(startRes.headers.get('location')).searchParams.get('state');
+      const cookiePair = (startRes.headers.get('set-cookie') || '').split(';')[0];
+      const cbRes = await fetch(`${base}/api/tesla/oauth/callback?code=valid-code&state=${encodeURIComponent(state)}`, {
+        redirect: 'manual',
+        headers: { Cookie: cookiePair },
+      });
+      assert.equal(cbRes.status, 302);
+      assert.equal(cbRes.headers.get('location'), '/dealer?connected=1');
+      assert.ok(asleepFetchedUrls.every((u) => !u.includes('wake_up')));
+
+      const auditCookiePair = (cbRes.headers.getSetCookie().find((c) => c.startsWith('wc_tesla_audit_session=')) || '').split(';')[0];
+      const session = await (await fetch(`${base}/api/tesla/oauth/audit-session`, {
+        headers: { Cookie: auditCookiePair },
+      })).json();
+      assert.equal(session.ok, true);
+      assert.equal(session.connected, true);
+      assert.equal(session.audit.vehicleCount, 1);
+      assert.equal(session.audit.maskedVin, '***412088');
+      assert.equal(session.audit.batterySocPct, null);
+      assert.equal(session.audit.odometerMi, null);
+      assert.equal(session.audit.wakesUsed, 0);
+      assert.equal(session.audit.cachedDataStatus, 'asleep_or_unavailable');
+      assert.equal(session.audit.cachedHttpStatus, cacheErrStatus);
+    });
+  }
 
   await withServer({
     teslaClientId: clientId,
@@ -704,7 +992,14 @@ test('GET /api/tesla/oauth/start and /api/tesla/oauth/callback enforce signed st
       headers: { Cookie: cookiePair },
     });
     assert.equal(degradedRes.status, 302);
-    assert.equal(degradedRes.headers.get('location'), '/tesla?tesla_verified=1&vehicle_check=unavailable');
+    assert.equal(degradedRes.headers.get('location'), '/tesla?connected=1');
+    const auditCookiePair = (degradedRes.headers.getSetCookie().find((c) => c.startsWith('wc_tesla_audit_session=')) || '').split(';')[0];
+    const session = await (await fetch(`${base}/api/tesla/oauth/audit-session`, {
+      headers: { Cookie: auditCookiePair },
+    })).json();
+    assert.equal(session.connected, true);
+    assert.equal(session.audit.vehicleCheckOk, false);
+    assert.equal(session.audit.wakesUsed, 0);
   });
 
   await withServer({

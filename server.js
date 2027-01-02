@@ -46,7 +46,10 @@ import {
   manageTeslaGuestKey,
   matchSunPassCsv,
   normalizePublicKeyPem,
+  parseTeslaOAuthStateCookie,
+  signTeslaAuditSession,
   signTeslaOAuthState,
+  verifyTeslaAuditSession,
   verifyTeslaOAuthState,
   verifyTeslaWebhookSignature,
 } from './tesla-fleet.js';
@@ -165,6 +168,19 @@ export function createServer({
   funnelStore = new FunnelAnalyticsStore({ logPath: analyticsLogPath }),
 } = {}) {
   const oauthStateKey = String(teslaWebhookSecret || teslaClientSecret || crypto.randomBytes(32).toString('hex'));
+  const isSecureRequest = (req) => {
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    if (proto === 'https' || Boolean(req.socket?.encrypted)) return true;
+    const rawHost = String(req.headers.host || '').trim().toLowerCase();
+    const host = rawHost.startsWith('[') ? rawHost.slice(0, rawHost.indexOf(']') + 1) : rawHost.split(':')[0];
+    return host !== 'localhost' && host !== '127.0.0.1' && host !== '[::1]';
+  };
+  const formatOAuthCookie = (req, name, value, maxAge) => {
+    const attrs = [`${name}=${value}`, 'HttpOnly'];
+    if (isSecureRequest(req)) attrs.push('Secure');
+    attrs.push('SameSite=Lax', 'Path=/api/tesla/oauth', `Max-Age=${maxAge}`);
+    return attrs.join('; ');
+  };
   const readCookie = (req, name) => {
     const raw = String(req.headers.cookie || '');
     for (const part of raw.split(';')) {
@@ -718,28 +734,46 @@ export function createServer({
     }
 
     if (pathname === '/api/tesla/oauth/start' && req.method === 'GET') {
-      const start = buildTeslaOAuthStart({ clientId: teslaClientId });
+      const start = buildTeslaOAuthStart({
+        clientId: teslaClientId,
+        returnTo: url.searchParams.get('returnTo'),
+      });
       if (!start.ok) {
         res.writeHead(start.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify({ error: start.error, hint: start.hint }));
+        res.end(JSON.stringify({ ok: false, error: start.error, hint: start.hint }));
         return;
       }
-      const signedState = signTeslaOAuthState(start.state, oauthStateKey);
+      const signedState = signTeslaOAuthState(start.state, oauthStateKey, start.returnTo);
       res.writeHead(302, {
         Location: start.location,
         'Cache-Control': 'no-store',
-        'Set-Cookie': `wc_tesla_oauth_state=${signedState}; HttpOnly; Secure; SameSite=Lax; Path=/api/tesla/oauth; Max-Age=600`,
+        'Set-Cookie': formatOAuthCookie(req, 'wc_tesla_oauth_state', signedState, 600),
       });
       res.end();
       return;
     }
 
+    if (pathname === '/api/tesla/oauth/audit-session' && req.method === 'GET') {
+      const auditCookie = readCookie(req, 'wc_tesla_audit_session');
+      const verified = verifyTeslaAuditSession(auditCookie, oauthStateKey);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        connected: verified.ok,
+        audit: verified.ok ? verified.audit : null,
+      }));
+      return;
+    }
+
     if (pathname === '/api/tesla/oauth/callback' && req.method === 'GET') {
-      const clearStateCookie = 'wc_tesla_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/api/tesla/oauth; Max-Age=0';
+      const clearStateCookie = formatOAuthCookie(req, 'wc_tesla_oauth_state', '', 0);
+      const cookieVal = readCookie(req, 'wc_tesla_oauth_state');
+      const parsedState = parseTeslaOAuthStateCookie(cookieVal, oauthStateKey);
+      const returnTo = parsedState.ok ? parsedState.returnTo : '/tesla';
       const oauthErr = url.searchParams.get('error');
       if (oauthErr) {
         res.writeHead(302, {
-          Location: '/tesla?tesla_error=access_denied',
+          Location: `${returnTo}?tesla_error=access_denied`,
           'Cache-Control': 'no-store',
           'Set-Cookie': clearStateCookie,
         });
@@ -748,7 +782,6 @@ export function createServer({
       }
       const code = url.searchParams.get('code') || '';
       const state = url.searchParams.get('state') || '';
-      const cookieVal = readCookie(req, 'wc_tesla_oauth_state');
       if (!code || !verifyTeslaOAuthState(cookieVal, state, oauthStateKey)) {
         res.writeHead(302, {
           Location: '/tesla?tesla_error=invalid_state',
@@ -769,20 +802,21 @@ export function createServer({
           ? 'client_secret_missing'
           : 'token_exchange_failed';
         res.writeHead(302, {
-          Location: `/tesla?tesla_error=${errCode}`,
+          Location: `${returnTo}?tesla_error=${errCode}`,
           'Cache-Control': 'no-store',
           'Set-Cookie': clearStateCookie,
         });
         res.end();
         return;
       }
-      const nextQuery = result.vehicleCheckOk
-        ? `tesla_verified=1&vehicles=${result.vehicleCount}`
-        : 'tesla_verified=1&vehicle_check=unavailable';
+      const signedAudit = signTeslaAuditSession(result.audit, oauthStateKey);
+      const cookies = signedAudit
+        ? [clearStateCookie, formatOAuthCookie(req, 'wc_tesla_audit_session', signedAudit, 900)]
+        : clearStateCookie;
       res.writeHead(302, {
-        Location: `/tesla?${nextQuery}`,
+        Location: `${returnTo}?connected=1`,
         'Cache-Control': 'no-store',
-        'Set-Cookie': clearStateCookie,
+        'Set-Cookie': cookies,
       });
       res.end();
       return;
