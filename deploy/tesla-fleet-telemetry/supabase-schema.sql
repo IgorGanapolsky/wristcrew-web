@@ -22,13 +22,15 @@ create table if not exists public.vehicles (
   last_soc_pct numeric(5,2),
   last_odometer_mi numeric(10,1),
   readiness_state text not null default 'ready_for_next_guest',
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (id, fleet_id)
 );
 
 create table if not exists public.trips (
   id uuid primary key default gen_random_uuid(),
   fleet_id uuid not null references public.fleets(id) on delete cascade,
-  vehicle_id uuid not null references public.vehicles(id) on delete cascade,
+  vehicle_id uuid not null,
+  foreign key (vehicle_id, fleet_id) references public.vehicles(id, fleet_id) on delete cascade,
   external_trip_id text not null,
   channel text not null default 'turo',
   guest_name text not null,
@@ -41,13 +43,15 @@ create table if not exists public.trips (
   included_miles_per_day int not null default 200,
   overage_rate_usd numeric(6,2) not null default 0.35,
   guest_key_revoked_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (id, fleet_id)
 );
 
 create table if not exists public.telemetry_events (
   id bigserial primary key,
   fleet_id uuid not null references public.fleets(id) on delete cascade,
-  vehicle_id uuid not null references public.vehicles(id) on delete cascade,
+  vehicle_id uuid not null,
+  foreign key (vehicle_id, fleet_id) references public.vehicles(id, fleet_id) on delete cascade,
   event_type text not null,
   soc_pct numeric(5,2),
   energy_remaining_kwh numeric(6,2),
@@ -61,7 +65,8 @@ create table if not exists public.telemetry_events (
 create table if not exists public.reimbursement_packets (
   id uuid primary key default gen_random_uuid(),
   fleet_id uuid not null references public.fleets(id) on delete cascade,
-  trip_id uuid not null references public.trips(id) on delete cascade,
+  trip_id uuid not null,
+  foreign key (trip_id, fleet_id) references public.trips(id, fleet_id) on delete cascade,
   supercharging_usd numeric(10,2) not null default 0,
   idle_fee_usd numeric(10,2) not null default 0,
   toll_usd numeric(10,2) not null default 0,

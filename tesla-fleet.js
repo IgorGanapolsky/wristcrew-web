@@ -737,36 +737,59 @@ export function evaluateFleetExpansionEconomics(input = {}) {
   };
 }
 
+function buildGuestEscalationAnswer({ isLowBattery, batterySocPct, vehicleName, status, receipt }) {
+  const baseLead = isLowBattery
+    ? `Your ${vehicleName} is at ${batterySocPct}% battery. Navigate immediately to the nearest Supercharger via the lightning icon on screen, or pull over safely.`
+    : 'Pull over to a safe location first and dial 911 for any medical or traffic emergency. Contact Roadside Assistance inside the Turo app.';
+  if (status === 'confirmed' && receipt && receipt.receiptId) {
+    return `${baseLead} Host alert CONFIRMED (receipt ${receipt.receiptId} via ${receipt.channel || 'webhook'}).`;
+  }
+  if (status === 'rejected') {
+    return `${baseLead} Host notification FAILED / UNCONFIRMED (delivery rejected; no receipt). Message your host directly inside the Turo app right now.`;
+  }
+  return `${baseLead} Host notification is UNCONFIRMED (no delivery receipt). Message your host directly inside the Turo app right now.`;
+}
+
 export function evaluateGuestConciergeQuestion(input = {}) {
   const question = String(input.question || '').trim().slice(0, 400);
   const vehicleName = String(input.vehicleName || 'Tesla Model Y').trim().slice(0, 80);
   const airport = String(input.airport || 'MIA / FLL').trim().slice(0, 60);
   const batterySocPct = Math.round(clampNumber(input.batterySocPct, 78, 0, 100));
-  const returnSocPct = Math.round(clampNumber(input.returnSocPct, 80, 20, 95));
-  const milesPerDay = Math.round(clampNumber(input.milesPerDay, 200, 50, 1000));
+  const defaultReturnSoc = Math.max(0, batterySocPct - 10);
+  const hasReturnSoc = input.returnSocPct !== undefined && input.returnSocPct !== null && String(input.returnSocPct).trim() !== '';
+  const returnSocPct = hasReturnSoc
+    ? Math.round(clampNumber(input.returnSocPct, defaultReturnSoc, 0, 100))
+    : defaultReturnSoc;
+  const hasMiles = input.milesPerDay !== undefined && input.milesPerDay !== null && String(input.milesPerDay).trim() !== '';
+  const milesPerDay = hasMiles
+    ? Math.round(clampNumber(input.milesPerDay, 200, 0, 5000))
+    : 200;
   const fsdEnabled = Boolean(input.fsdEnabled);
   const q = question.toLowerCase();
 
   let category = 'general_guidance';
   let escalateToHost = false;
   let escalationReason = null;
+  let hostNotified = false;
+  let escalationStatus = 'none';
+  let escalationReceipt = null;
   let answer = `For your ${vehicleName} (${batterySocPct}% battery, ${airport}), tap the touchscreen Controls menu for mirrors, wipers, and charging, or use the Tesla app to lock and unlock. Reply here if you need live help.`;
 
   if (/\b(accident|crash|hit|collision|tow|towing|flat|puncture|blowout|airbag|injured|911|police|stranded|dead battery)\b/.test(q) || batterySocPct < 15) {
     category = 'emergency_or_low_battery';
     escalateToHost = true;
-    escalationReason = batterySocPct < 15
-      ? `Critical battery (${batterySocPct}% SOC) or roadside incident requires immediate host escalation`
+    const isLowBattery = batterySocPct < 15;
+    escalationReason = isLowBattery
+      ? `Critical battery (${batterySocPct}% SOC) or roadside incident requires host attention`
       : 'Safety, accident, or roadside issue detected';
-    answer = batterySocPct < 15
-      ? `Your ${vehicleName} is at ${batterySocPct}% battery. Navigate immediately to the nearest Supercharger via the lightning icon on screen, or pull over safely. Your host has been flagged for urgent SMS escalation.`
-      : `Pull over to a safe location first and dial 911 for any medical or traffic emergency. Contact Roadside Assistance inside the Turo app and your host is flagged immediately for incident triage.`;
-  } else if (/\b(charge|charger|supercharg|plug|port|kwh|idle|cable|adapter)\b/.test(q)) {
+    escalationStatus = 'unconfirmed';
+    answer = buildGuestEscalationAnswer({ isLowBattery, batterySocPct, vehicleName, status: 'unconfirmed', receipt: null });
+  } else if (/\b(charg(?:e|ed|es|ing)|charger|chargers|supercharg(?:e|ed|er|ers|ing)|plug(?:ged|ging|s)?|port|kwh|idle|cable|adapter)\b/.test(q)) {
     category = 'charging_and_supercharging';
     answer = `Press the Supercharger handle button near the rear-left taillight or tap the lightning icon on screen to open the charge port. At ${batterySocPct}% battery, tap the map lightning icon near ${airport} to precondition and navigate to the nearest Supercharger. Move the car within 5 minutes after charging finishes to avoid Tesla idle fees.`;
   } else if (/\b(key|unlock|lock|bluetooth|phone|door|card|pin|access)\b/.test(q)) {
     category = 'virtual_key_and_access';
-    answer = `Keep Bluetooth turned on and the official Tesla app open in the background. If the ${vehicleName} does not unlock on walk-up, toggle Bluetooth off and on or tap Unlock inside the Tesla app. Key access pairs via https://tesla.com/_ak/wristcrew.app and revokes 15 minutes after trip end.`;
+    answer = `Ask your host to send a Tesla driver invite in the Tesla app, keep Bluetooth turned on, and keep the official Tesla app open in the background. If the ${vehicleName} does not unlock on walk-up, toggle Bluetooth off and on or tap Unlock inside the Tesla app.`;
   } else if (/\b(fsd|autopilot|self[- ]driving|navigate on autopilot|supervised)\b/.test(q)) {
     category = 'fsd_supervised';
     answer = fsdEnabled
@@ -774,18 +797,118 @@ export function evaluateGuestConciergeQuestion(input = {}) {
       : `Standard Autopilot / Traffic-Aware Cruise Control is available on highway stretches. Confirm inside your booking whether the Turo \$15/day Full Self-Driving (Supervised) Extra is active on this vehicle.`;
   } else if (/\b(return|drop|garage|airport|park|toll|sunpass|mile|mileage|overage|battery)\b/.test(q)) {
     category = 'return_and_billing';
-    answer = `Return the ${vehicleName} to your assigned ${airport} pickup zone at or above ${returnSocPct}% charge (within 10% of starting battery) to avoid EV recharge fees. Included mileage is ${milesPerDay} mi/day. Supercharging and SunPass tolls post automatically and are itemized within Turo's 72-hour reimbursement window.`;
+    answer = `Return the ${vehicleName} to your assigned ${airport} pickup zone at or above ${returnSocPct}% charge (within 10% of your starting charge) to avoid EV recharge fees. Included mileage is ${milesPerDay} mi/day. Supercharging and SunPass tolls post automatically and are itemized within Turo's 72-hour reimbursement window.`;
   }
 
   return {
     ok: true,
     category,
     escalateToHost,
+    hostNotified,
+    escalationStatus,
+    escalationReceipt,
     escalationReason,
     vehicleContext: { vehicleName, airport, batterySocPct, returnSocPct, milesPerDay, fsdEnabled },
     answer,
     respondedAt: new Date().toISOString(),
   };
+}
+
+export async function dispatchGuestConciergeEscalation(reply, input = {}, { notifier = null } = {}) {
+  if (!reply || !reply.escalateToHost) return reply;
+  const escalationId = crypto.randomUUID();
+  const ctx = reply.vehicleContext || {};
+  const isLowBattery = Number(ctx.batterySocPct) < 15;
+  if (typeof notifier !== 'function') {
+    return {
+      ...reply,
+      hostNotified: false,
+      escalationStatus: 'unconfirmed',
+      escalationReceipt: null,
+      answer: buildGuestEscalationAnswer({
+        isLowBattery,
+        batterySocPct: ctx.batterySocPct,
+        vehicleName: ctx.vehicleName || 'Tesla Model Y',
+        status: 'unconfirmed',
+        receipt: null,
+      }),
+    };
+  }
+  try {
+    const res = await notifier({
+      escalationId,
+      question: String(input.question || '').trim().slice(0, 400),
+      reason: reply.escalationReason,
+      vehicleName: ctx.vehicleName,
+      airport: ctx.airport,
+      batterySocPct: ctx.batterySocPct,
+    });
+    const receiptId = res && typeof res.receiptId === 'string' ? res.receiptId.trim() : '';
+    const idMatches = !res || res.escalationId === undefined || res.escalationId === escalationId;
+    if (res && res.ok === true && receiptId && idMatches) {
+      const confirmedReceipt = {
+        status: 'confirmed',
+        escalationId,
+        receiptId,
+        channel: String(res.channel || 'webhook').trim() || 'webhook',
+        deliveredAt: String(res.deliveredAt || new Date().toISOString()),
+      };
+      return {
+        ...reply,
+        hostNotified: true,
+        escalationStatus: 'confirmed',
+        escalationReceipt: confirmedReceipt,
+        answer: buildGuestEscalationAnswer({
+          isLowBattery,
+          batterySocPct: ctx.batterySocPct,
+          vehicleName: ctx.vehicleName || 'Tesla Model Y',
+          status: 'confirmed',
+          receipt: confirmedReceipt,
+        }),
+      };
+    }
+    const rejectedReceipt = {
+      status: 'rejected',
+      escalationId,
+      receiptId: null,
+      channel: res && res.channel ? String(res.channel) : null,
+      error: (res && res.error) ? String(res.error) : 'unmatched_or_rejected_receipt',
+    };
+    return {
+      ...reply,
+      hostNotified: false,
+      escalationStatus: 'rejected',
+      escalationReceipt: rejectedReceipt,
+      answer: buildGuestEscalationAnswer({
+        isLowBattery,
+        batterySocPct: ctx.batterySocPct,
+        vehicleName: ctx.vehicleName || 'Tesla Model Y',
+        status: 'rejected',
+        receipt: rejectedReceipt,
+      }),
+    };
+  } catch (err) {
+    const rejectedReceipt = {
+      status: 'rejected',
+      escalationId,
+      receiptId: null,
+      channel: null,
+      error: err && err.message ? String(err.message) : 'notifier_error',
+    };
+    return {
+      ...reply,
+      hostNotified: false,
+      escalationStatus: 'rejected',
+      escalationReceipt: rejectedReceipt,
+      answer: buildGuestEscalationAnswer({
+        isLowBattery,
+        batterySocPct: ctx.batterySocPct,
+        vehicleName: ctx.vehicleName || 'Tesla Model Y',
+        status: 'rejected',
+        receipt: rejectedReceipt,
+      }),
+    };
+  }
 }
 
 export function evaluateUsedTeslaAppraisal(input = {}) {
@@ -927,12 +1050,17 @@ function parseCsvLine(line) {
   return cells;
 }
 
+function normalizeSunPassTag(value) {
+  return String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 export function matchSunPassCsv({ identifier, tripStartIso, tripEndIso, csvText } = {}) {
   const cleanId = String(identifier || '').trim().toUpperCase();
+  const normCleanId = normalizeSunPassTag(cleanId);
   const startMs = Date.parse(String(tripStartIso || ''));
   const endMs = Date.parse(String(tripEndIso || ''));
   const raw = String(csvText || '').replace(/^\uFEFF/, '').trim();
-  if (!cleanId || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs || !raw) {
+  if (!cleanId || !normCleanId || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs || !raw) {
     return { ok: false, status: 400, error: 'invalid_sunpass_match_input' };
   }
   const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0);
@@ -952,8 +1080,8 @@ export function matchSunPassCsv({ identifier, tripStartIso, tripEndIso, csvText 
   let total = 0;
   for (let i = 1; i < lines.length && lineItems.length < 500; i += 1) {
     const cols = parseCsvLine(lines[i]);
-    const tag = String(cols[tagIdx] || '').toUpperCase();
-    if (!tag.includes(cleanId)) continue;
+    const normTag = normalizeSunPassTag(cols[tagIdx]);
+    if (!normTag || normTag !== normCleanId) continue;
     const txMs = Date.parse(String(cols[dateIdx] || ''));
     if (!Number.isFinite(txMs) || txMs < startMs || txMs > endMs) continue;
     const rawAmt = Number(String(cols[amtIdx] || '0').replace(/[^0-9.-]/g, ''));
