@@ -1,0 +1,60 @@
+{
+  "host": "0.0.0.0",
+  "port": 443,
+  "log_level": "info",
+  "json_log_enable": true,
+  "namespace": "wristcrew_zero_wake_fleet",
+  "tls": {
+    "server_cert": "/etc/tesla/certs/fullchain.pem",
+    "server_key": "/etc/tesla/certs/privkey.pem"
+  },
+  "records": {
+    "V": ["webhook"],
+    "alerts": ["webhook"]
+  },
+  "webhooks": [
+    {
+      "name": "wristcrew_fleet_telemetry",
+      "url": "https://wristcrew.app/api/tesla/fleet/telemetry",
+      "signature_header": "X-Tesla-Signature",
+      "secret_env": "TESLA_WEBHOOK_HMAC_SECRET",
+      "timeout_seconds": 10
+    }
+  ],
+  "fields": {
+    "Odometer": {
+      "interval_seconds": 300,
+      "minimum_delta": 1
+    },
+    "ChargeState": {
+      "interval_seconds": 60
+    },
+    "Soc": {
+      "interval_seconds": 300,
+      "minimum_delta": 2
+    },
+    "TpmsPressureFl": {
+      "interval_seconds": 600,
+      "minimum_delta": 1
+    },
+    "TpmsPressureFr": {
+      "interval_seconds": 600,
+      "minimum_delta": 1
+    },
+    "TpmsPressureRl": {
+      "interval_seconds": 600,
+      "minimum_delta": 1
+    },
+    "TpmsPressureRr": {
+      "interval_seconds": 600,
+      "minimum_delta": 1
+    },
+    "Location": {
+      "interval_seconds": 300,
+      "minimum_delta": 100
+    },
+    "Locked": {
+      "interval_seconds": 60
+    }
+  }
+}
